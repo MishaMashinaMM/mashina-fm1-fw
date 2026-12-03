@@ -10,8 +10,6 @@
 #define ENGI_DRUM 10u
 #define SMP_SET_PERC 4u
 static uint8_t fx_lowcut;
-static volatile uint8_t audio_out_mono;
-static inline int32_t audio_mono_sample(int32_t l,int32_t r) { return (l+r)/2; }
 static void fm1_led_key(unsigned k, int on) { (void)k; (void)on; }
 static int fm1_enc_take(unsigned k) { (void)k; return 0; }
 static void lcd_sync(void) {}

@@ -55,6 +55,7 @@ static void fresh(void)
     host_clock = host_us = host_half_reads = host_dma_advanced = host_acks = host_nest = 0;
     host_pending = FM1_AUDIO_HALF;
     transport_req = panic_req = 0;
+    audio_out_mono = 0;
 }
 static voice_t *held(track_t *t, uint32_t note)
 {
@@ -388,8 +389,31 @@ static void governor(void)
     gov_cap = 16u; gov_lite = 0; gov_hot = gov_calm = gov_win = gov_lcalm = 0; gov_sheds = gov_floor = 0;
 }
 
+static void mono_output_test(void)
+{
+    int32_t out[2 * CTL];
+    uint32_t different=0, correct=1;
+    fresh();
+    trk[0].p[P_PAN]=0; /* hard left */
+    trk[0].p[P_LEVEL]=100;
+    trk_note_on(&trk[0],60,100);
+    audio_out_mono=1;
+    for (unsigned b=0; b<80u; ++b) {
+        audio_block(out, CTL);
+        for (unsigned i=0; i<CTL; ++i) {
+            int32_t l=host_tap[2*i], r=host_tap[2*i+1];
+            different |= l!=r;
+            correct &= out[2*i]==out[2*i+1] &&
+                out[2*i]==audio_mono_sample(l,r)*(1<<OUT_SHIFT);
+        }
+    }
+    check("mono analog downmix, stereo USB unchanged", different && correct);
+    audio_out_mono=0;
+}
+
 int main(void)
 {
+    mono_output_test();
     setvbuf(stdout, NULL, _IONBF, 0);
     usb_level();
     boot_keys();

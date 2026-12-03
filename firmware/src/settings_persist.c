@@ -12,6 +12,7 @@
  * MENU's flags (ui.c PREF_*) are append-only bits whose 0 is the default: BPM LOCK (16) is clear in every older setting
  * = unlocked. Live enforces ANIMATION OFF (2) and LARGE ON (32) on import/export; all other flag bits remain as saved. */
 #include "midi_rx.h"
+#include "audio_output.h"
 
 typedef struct {
     uint32_t magic, palette, lowcut, zoom;
