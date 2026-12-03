@@ -440,12 +440,34 @@ int main(void)
                    mpr_get32(baseline)==MPR_MAGIC &&
                    baseline[8]==0 && baseline[9]==UP_SLOTS &&
                    as.writes>=1u);
+        /* EQ-only changes must trigger a new snapshot after the existing
+         * wear protection interval, without touching either preset bank. */
+        {
+            uint32_t sig=autosave_sig(), count=as.writes;
+            int8_t gain=(global_eq_gain[0]==7)?-7:7;
+            global_eq_gain[0]=gain;
+            bad+=check("EQ-only adjustment changes autosave signature",autosave_sig()!=sig);
+            fm1_ms=180000u;
+            autosave_poll();
+            fm1_ms=191000u;
+            autosave_poll();
+            n=st_load(OBJ_AUTOSAVE,baseline,sizeof baseline);
+            bad+=check("EQ-only adjustment commits new idle snapshot",
+                       n==MPR_MAX_RECORD && as.writes==count+1u);
+            global_eq_gain[0]=0;
+            bad+=check("RESTORE LAST restores EQ-only adjustment",
+                       autosave_boot(1)==1 && global_eq_gain[0]==gain);
+            sig=autosave_sig();
+            macro_v[0]^=1u;
+            bad+=check("macro adjustment changes autosave signature",autosave_sig()!=sig);
+            macro_v[0]^=1u;
+        }
         /* An unsaved tone edit must NEVER replace the last good autosave:
          * this would otherwise silently serialize an inaccurate reference. */
         trk[0].p[P_ATK]=(int16_t)(trk[0].p[P_ATK]+1);
-        fm1_ms=122000u;
+        fm1_ms=260000u;
         autosave_poll();
-        fm1_ms=133000u;
+        fm1_ms=271000u;
         autosave_poll();
         n=st_load(OBJ_AUTOSAVE,after,sizeof after);
         bad+=check("unsaved sound edit cannot overwrite reference-only autosave",

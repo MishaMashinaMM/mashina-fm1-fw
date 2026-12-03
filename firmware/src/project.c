@@ -3518,6 +3518,24 @@ static uint32_t autosave_sig(void)
     h = as_mix(h, midi_zone, sizeof midi_zone);
     h = as_mix(h, &cm_count, sizeof cm_count);
     h = as_mix(h, cm_rows, sizeof cm_rows);
+    /* Project-owned controls must independently mark RESTORE LAST dirty.
+     * Keep the existing serialized format and preset references unchanged. */
+    h = as_mix(h, global_eq_gain, sizeof global_eq_gain);
+    h = as_mix(h, &global_eq_on, sizeof global_eq_on);
+    h = as_mix(h, drum_midi_custom, sizeof drum_midi_custom);
+    h = as_mix(h, drum_midi_note, sizeof drum_midi_note);
+    h = as_mix(h, drumlab_midi_custom, sizeof drumlab_midi_custom);
+    h = as_mix(h, drumlab_midi_note, sizeof drumlab_midi_note);
+    h = as_mix(h, drum_pad_pan, sizeof drum_pad_pan);
+    h = as_mix(h, drum_pad_pitch, sizeof drum_pad_pitch);
+    h = as_mix(h, drum_perf_curve, sizeof drum_perf_curve);
+    h = as_mix(h, drum_perf_sound, sizeof drum_perf_sound);
+    h = as_mix(h, drum_perf_choke, sizeof drum_perf_choke);
+    h = as_mix(h, drum_retrigger, sizeof drum_retrigger);
+    h = as_mix(h, &dx_mute, sizeof dx_mute);
+    h = as_mix(h, macro_v, sizeof macro_v);
+    h = as_mix(h, pfx_lane, sizeof pfx_lane);
+    h = as_mix(h, &pfx_ltgt, sizeof pfx_ltgt);
     for (i = 0; i < NTRK; i++) {
         const track_t *t = &trk[i];
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
