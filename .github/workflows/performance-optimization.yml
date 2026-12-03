@@ -116,58 +116,7 @@ jobs:
           (cd build/site/firmware && sha256sum felucca-1.0.fwsc | cut -d' ' -f1 | cmp - RELEASE_SHA256)
           ! grep -q '/\\*BUILD_TAG\\*/' build/site/webapp/installer/index.html
           cp -r build/site/webapp build/site/firmware build/site/web-library build/emu/
-      # (JIANT 0.7.9) the stems app's phase-0 probe (android/probe), next to the installer: app/jiant-probe.apk
-      - uses: actions/setup-java@v4
-        continue-on-error: true
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
-        continue-on-error: true
-        with:
-          gradle-version: "8.9"
-      - name: the Android probe
-        continue-on-error: true
-        run: |
-          gradle -p android/probe assembleDebug --no-daemon
-          mkdir -p build/emu/app
-          cp android/probe/app/build/outputs/apk/debug/app-debug.apk build/emu/app/jiant-probe.apk
-      # (JIANT 0.8.1) the site's front page (web/landing: what JIANT is, install / try / edit, what comes next) at the
-      # root, for people who just want to play; the emulator moves to emu/ (its links go up one level)
-      - name: the front page and the emulator under emu/
-        run: |
-          mkdir -p build/pages/emu
-          for f in index.html worklet.js sample-bank.js fm1backup.js felucca.wasm fonts stems.js emulator-flash-backup.mjs factory-voices.json factory-samples.json; do
-            if [ -e "build/emu/$f" ]; then mv "build/emu/$f" build/pages/emu/; fi
-          done
-          cp -r build/emu/. build/pages/
-          cp web/mashina-nav.js web/mashina-nav.css web/mashina-translations.js web/mashina-emu-locale.js web/mashina-manual-locale.js web/mashina-editor-locales.js build/pages/
-          cp web/drums-home.html build/pages/index.html
-          cp web/landing/frecuencia.html build/pages/frecuencia.html
-          # (0.9.12) the front page's animations, recorded from the firmware's drawing code (tools/landing_anim)
-          cp -r web/landing/anim build/pages/anim
-          # (0.9.11) old and mistyped links (/installer/, /webapp/, a link with ":1:1" stuck to it) to the page they meant
-          cp web/404.html build/pages/404.html
-          # Only the current MASHINA usage manual is published; old upstream maps and sheets are not current operating guides.
-          # (0.9.12) the interactive manual (web/manual: the panel, every command, the map, what's new) at manual/
-          python3 web/make_site.py manual build/pages
-      - name: Verify all README navigation links exist in the generated site
-        run: python3 tools/check_pages_links.py
-      - name: Verify six-language navigation on all five published pages
-        run: python3 tools/check_site_languages.py
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/pages
-  deploy:
-    if: github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4      - name: Mark isolated development package and collect matching apps
+      - name: Mark isolated development package and collect matching apps
         run: |
           python3 - <<'PY'
           from pathlib import Path
