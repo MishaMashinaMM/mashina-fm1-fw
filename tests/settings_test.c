@@ -110,6 +110,20 @@ int main(void)
         settings_hold = 2;
         assert(settings_import(&p, 8 + sizeof(panel_t)) == 2 && settings_hold == HOLD_DEF);
     }
+    {   /* Audio mode uses the retired category byte, not the record layout. */
+        persist_t q = original;
+        q.favorites.factory[15][18] = 0;
+        assert(settings_import(&q, sizeof q) && !audio_out_mono);
+        audio_out_mono = 1;
+        settings_export(&q);
+        assert(q.favorites.factory[15][18] == 0xA1u);
+        audio_out_mono = 0;
+        assert(settings_import(&q, sizeof q) && audio_out_mono);
+        assert(audio_mono_sample(32767,32767)==32767);
+        assert(audio_mono_sample(-32768,-32768)==-32768);
+        assert(audio_mono_sample(30000,-30000)==0);
+        audio_out_mono = 0;
+    }
     {   /* LEDS: in the retired zoom field; older records (zoom 0 / 1) are DIM, and stay as saved; idempotent */
         persist_t q;
         p = original;                                   /* zoom 1: an older record's large readout */

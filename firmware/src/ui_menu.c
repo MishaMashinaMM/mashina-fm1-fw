@@ -383,7 +383,8 @@ static const struct { uint8_t row, v; const char *s; } MI_HELP[] = {
     {MI_LARGE, 255, "BIG LABELS AND VALUES"},
     {MI_SCOPE, 255, "EDIT PAGES: A SCOPE BY THE BEING"},
     {MI_ANIM, 255, "OFF: VALUES SNAP, NOTHING ROLLS"},
-    {MI_LEDS, 255, "HOW IDLE KEYS AND BUTTONS GLOW"},
+    {MI_LEDS, 255, "LEGACY LED SETTING"},
+    {MI_AUDIO_OUT, 255, "ANALOG OUTPUT ONLY"},
     {MI_SCROFF, 255, "SCREEN DARK AFTER THIS LONG IDLE"},
     {MI_LOWCUT, 255, "EQ FOR THE BUILT-IN SPEAKER"},
     {MI_TRACKS, 0, "T5 AND T6 ASLEEP, LESS CPU"},
@@ -505,7 +506,7 @@ static void draw_menu(void)
             ui.hot_t--;
     }
     sig = ui.menu * 7u + ui.menu_sel * 131u + settings.palette * 1009u + settings.lowcut * 7919u + settings_hold * 3511u +
-          settings_leds * 6151u + ui_prefs * 4099u + ui_skin * 1543u + song.rec * 65537u + song.sel * 13u +
+          settings_leds * 6151u + audio_out_mono * 8191u + ui_prefs * 4099u + ui_skin * 1543u + song.rec * 65537u + song.sel * 13u +
           ui_rec_prefs * 92821u + ui_scr * 131071u + (ui.hot_t ? ui.hot_col + 1u : 0u) * 0x9E3779B1u +
           (ui.menu == 1 && ui.msg_t ? str_hash(0x70A57u, ui.msg) : 0u) + ml_count() * 977u + ml.on * 3u + usb_out * 61u +
           midi_out_mode * 89u + midi_rx[0] * 157u + midi_rx[1] * 471u + midi_rx[2] * 785u + midi_rx[3] * 1099u + midi_rx[4] * 1727u + midi_rx[5] * 2041u + cpu_cfg * 197u + ui_load * 433u + ui_scope * 71u +

@@ -88,7 +88,10 @@ static int settings_import(persist_t *p, int n)
         p->favorites.factory[15][17] = 0;
     if (p->favorites.factory[15][27] > 7u)         /* SCREEN OFF (1.1.5, ui.c SCR_CODE): unknown = 0 (NEVER since 1.1.5.1) */
         p->favorites.factory[15][27] = 0;
-    p->favorites.factory[15][18] = 0;              /* retired Jiant LIST categories; reserved byte, no longer used */
+    /* Retired LIST-category byte: only an explicit new tag means MONO.
+     * Old settings and backups default to stereo without changing record size. */
+    audio_out_mono = p->favorites.factory[15][18] == 0xA1u;
+    p->favorites.factory[15][18] = audio_out_mono ? 0xA1u : 0u;
     p->favorites.factory[15][30] |= 34u; /* Live: ANIMATION OFF (2), LARGE ON (32). */
     p->magic = PERSIST_MAGIC;
     p->palette = palette_to_stored(UI_JIANT_INDEX);
@@ -132,6 +135,7 @@ static void settings_jiant_once(persist_t *p)
 /* At power-on with no settings saved: independent RX defaults and the fixed display profile. */
 static void settings_fresh(void)
 {
+    audio_out_mono = 0;
     for (uint32_t i = 0; i < 6u; i++) midi_rx[i] = (uint8_t)(i + 1u);
 #ifdef FELUCCA_MIDI_LEARN
     memset(ml_table, 0, sizeof ml_table);
@@ -172,4 +176,5 @@ static void settings_export(persist_t *p)
     p->favorites.factory[15][30] |= 34u; /* Live display policy, including builds without favorites. */
     p->favorites.factory[15][29] = 0;
     p->favorites.factory[15][20] = 3u;
+    p->favorites.factory[15][18] = audio_out_mono ? 0xA1u : 0u;
 }
