@@ -977,7 +977,11 @@ static void trk_note_off_raw(track_t *t, uint32_t note)
     for (i = 0; i < NVOICE; i++)                        /* a fallback above already has its new pitch */
         if (t->v[i].note == note && t->v[i].gate) {
             t->v[i].gate = 0;
-            t->v[i].stage = 3;
+            /* One-shot percussion owns its decay, including hits whose Note
+             * Off arrives before their first audio block. Melodic release,
+             * explicit choke and panic retain their existing behavior. */
+            if (!ENGINES[t->engine]->oneshot)
+                t->v[i].stage = 3;
         }
 }
 
