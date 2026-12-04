@@ -31,7 +31,7 @@ On most sections, **press a section button once** to open it, turn **SELECT** to
 
 | Page | Controls |
 | --- | --- |
-| **SCREEN** | Scope, screen sleep, LED glow, scale LEDs |
+| **SCREEN** | Scope, screen sleep, **AUDIO OUT (STEREO / MONO)**, scale LEDs |
 | **AUDIO** | Speaker EQ, active tracks (4/6), load, BPM lock |
 | **MIDI** | MIDI output, MIDI Learn, clear learned controls |
 | **USB** | USB audio, USB level |
@@ -39,6 +39,12 @@ On most sections, **press a section button once** to open it, turn **SELECT** to
 | **SYSTEM** | Restore last, CPU cores, CPU clock, ABOUT |
 
 Use the displayed K knob to adjust a setting. HOME exits the menu. **LEARN CLEAR** removes MIDI mappings; confirm only if you intend to erase them.
+
+**AUDIO OUT (K3 on SCREEN):** choose **STEREO** for the normal stereo output or **MONO** to hear the combined left and right signals on both analog channels. USB audio stays stereo when using its stereo mode. The choice is remembered. Active controls use a fixed bright LED indication; LED glow is no longer adjustable.
+
+**RESTORE LAST (SYSTEM):** when enabled, FM1 remembers your latest eligible performance setup, including mixer, EQ, routing, tuning, timing and macros, after you stop playing and leave it idle. Give it time to save before switching off; it does not save every adjustment immediately. Save edited sounds to USER and save important projects explicitly. RESTORE LAST is not a substitute for a complete backup.
+
+Rapid drum hits from an external MIDI controller retain their natural decay even when the controller sends a very short note. Choke groups, retrigger settings and available polyphony still apply.
 
 ## 2. External MIDI and the six-track mixer
 

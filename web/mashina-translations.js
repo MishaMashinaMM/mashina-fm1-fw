@@ -30,14 +30,14 @@
     "macroTitle": "Live MIDI control",
     "macro": "32 MIDI CC macros, MIDI Learn and live commands for adjusting and varying sounds from an external controller.",
     "mixTitle": "Mixer, EQ and performance interface",
-    "mix": "Six-track live mixer, shared three-band EQ, streamlined orange-and-gray controls and a quick panic function.",
+    "mix": "Six-track live mixer, shared three-band EQ, streamlined orange-and-gray controls and a quick panic function. Choose stereo or mono analog output; USB audio retains its selected mode.",
     "safetyTitle": "Before flashing",
     "safety": "Installing from another firmware or incompatible older MASHINA version clears saved sounds, projects and settings automatically. Save anything you want to keep first. Compatible updates retain data.",
     "readManual": "Read the MASHINA user manual",
     "credit": "MASHINA by Misha Mashina, based on JIANT by Juan Jiant and Felucca. GPL-3.0-only.",
     "source": "Source and licenses",
     "projectTitle": "Projects and live recall",
-    "project": "Eight projects, four A–D sections each: shared numbered sound references and independent performance settings."
+    "project": "Eight projects, four A–D sections each: shared numbered sound references and independent performance settings. RESTORE LAST remembers eligible performance adjustments after idle time."
   },
   "es": {
     "timingTitle": "Tiempo de disparo aditivo para todos los motores",
@@ -67,14 +67,14 @@
     "macroTitle": "Control MIDI en vivo",
     "macro": "32 macros MIDI CC, MIDI Learn y comandos para modificar y variar sonidos desde un controlador externo.",
     "mixTitle": "Mezclador, EQ e interfaz de actuación",
-    "mix": "Mezclador de seis pistas, EQ compartido de tres bandas, controles naranja y gris, y función pánico.",
+    "mix": "Mezclador de seis pistas, EQ compartido de tres bandas, controles naranja y gris, y función pánico. Elegí salida analógica estéreo o mono sin cambiar el modo de audio USB.",
     "safetyTitle": "Antes de instalar",
     "safety": "Al instalar desde otro firmware o una versión anterior incompatible, se borran automáticamente sonidos, proyectos y ajustes. Guardá lo que quieras conservar. Las actualizaciones compatibles mantienen los datos.",
     "readManual": "Leer el manual de MASHINA",
     "credit": "MASHINA de Misha Mashina, basada en JIANT de Juan Jiant y Felucca. GPL-3.0-only.",
     "source": "Código fuente y licencias",
     "projectTitle": "Proyectos y acceso rápido",
-    "project": "Ocho proyectos, cuatro secciones A–D con referencias a sonidos y ajustes independientes."
+    "project": "Ocho proyectos, cuatro secciones A–D con referencias a sonidos y ajustes independientes. RESTORE LAST recuerda los ajustes de interpretación guardables tras un período de reposo."
   },
   "ja": {
     "timingTitle": "すべての音源に対応する加算式タイミング",
@@ -104,14 +104,14 @@
     "macroTitle": "ライブ MIDI コントロール",
     "macro": "32 個の MIDI CC マクロ、MIDI Learn、外部コントローラーから音色を変化させるライブ操作。",
     "mixTitle": "ミキサー、EQ、演奏用 UI",
-    "mix": "6 トラックのミキサー、共通 3 バンド EQ、オレンジとグレーの操作画面、パニック機能。",
+    "mix": "6 トラックのミキサー、共通 3 バンド EQ、オレンジとグレーの操作画面、パニック機能。 アナログ出力をステレオまたはモノに切り替えても USB オーディオのモードは変わりません。",
     "safetyTitle": "書き込み前に",
     "safety": "別のファームウェアや互換性のない旧版から導入すると、音色・プロジェクト・設定は自動消去されます。必要なデータを先に保存してください。互換更新ではデータを保持します。",
     "readManual": "MASHINA マニュアルを読む",
     "credit": "Misha Mashina による MASHINA。Juan Jiant の JIANT と Felucca を基にしています。GPL-3.0-only。",
     "source": "ソースとライセンス",
     "projectTitle": "プロジェクトとライブ呼び出し",
-    "project": "8 プロジェクト各 A–D、音色番号を共有し独立した演奏設定を保存。"
+    "project": "8 プロジェクト各 A–D、音色番号を共有し独立した演奏設定を保存。 RESTORE LAST は待機中に保存可能な演奏設定を記憶します。"
   },
   "ru": {
     "timingTitle": "Суммарная задержка нот для всех движков",
@@ -141,14 +141,14 @@
     "macroTitle": "Управление MIDI на сцене",
     "macro": "32 MIDI CC-макроса, MIDI Learn и команды для изменения звуков с внешнего контроллера.",
     "mixTitle": "Микшер, EQ и сценический интерфейс",
-    "mix": "Шестидорожечный микшер, общий трёхполосный EQ, оранжево-серый интерфейс и экстренная остановка звука.",
+    "mix": "Шестидорожечный микшер, общий трёхполосный EQ, оранжево-серый интерфейс и экстренная остановка звука. Выбирайте стерео или моно для аналогового выхода независимо от режима USB-аудио.",
     "safetyTitle": "Перед прошивкой",
     "safety": "При установке другой или несовместимой старой прошивки MASHINA звуки, проекты и настройки автоматически удаляются. Сохраните нужные данные. Совместимые обновления сохраняют данные.",
     "readManual": "Читать руководство MASHINA",
     "credit": "MASHINA — работа Misha Mashina на основе JIANT от Juan Jiant и Felucca. GPL-3.0-only.",
     "source": "Исходный код и лицензии",
     "projectTitle": "Проекты и быстрый вызов",
-    "project": "Восемь проектов по четыре секции A–D с общими ссылками на звуки и независимыми настройками."
+    "project": "Восемь проектов по четыре секции A–D с общими ссылками на звуки и независимыми настройками. RESTORE LAST запоминает доступные настройки исполнения после периода покоя."
   },
   "sr": {
     "timingTitle": "Сабирање кашњења нота за све моторе",
@@ -178,14 +178,14 @@
     "macroTitle": "MIDI команде за наступ",
     "macro": "32 MIDI CC макроа, MIDI Learn и команде за промену звукова помоћу спољног контролера.",
     "mixTitle": "Миксер, EQ и интерфејс за наступ",
-    "mix": "Миксер са шест трака, заједнички тропојасни EQ, наранџасто-сиви интерфејс и команда за хитно утишавање.",
+    "mix": "Миксер са шест трака, заједнички тропојасни EQ, наранџасто-сиви интерфејс и команда за хитно утишавање. Изаберите стерео или моно аналогни излаз независно од режима USB звука.",
     "safetyTitle": "Пре инсталације",
     "safety": "При инсталацији преко другог фирмвера или некомпатибилне старије верзије MASHINA звукови, пројекти и подешавања се аутоматски бришу. Сачувајте потребне податке. Компатибилне надоградње задржавају податке.",
     "readManual": "Прочитај упутство за MASHINA",
     "credit": "MASHINA је рад Мише Машине, заснован на JIANT фирмверу Хуана Џијанта и Felucca. GPL-3.0-only.",
     "source": "Изворни код и лиценце",
     "projectTitle": "Пројекти и брзо позивање",
-    "project": "Осам пројеката са по четири A–D секције, заједничким референцама и независним подешавањима."
+    "project": "Осам пројеката са по четири A–D секције, заједничким референцама и независним подешавањима. RESTORE LAST памти подешавања наступа која могу да се сачувају после мировања."
   },
   "hi": {
     "timingTitle": "सभी इंजनों में जोड़कर नोट विलंब",
@@ -215,14 +215,14 @@
     "macroTitle": "लाइव MIDI नियंत्रण",
     "macro": "32 MIDI CC मैक्रो, MIDI Learn और बाहरी कंट्रोलर से ध्वनियों को बदलने के लाइव कमांड।",
     "mixTitle": "मिक्सर, EQ और प्रदर्शन इंटरफ़ेस",
-    "mix": "छह-ट्रैक लाइव मिक्सर, साझा तीन-बैंड EQ, नारंगी-ग्रे नियंत्रण और तुरंत मौन करने का पैनिक विकल्प।",
+    "mix": "छह-ट्रैक लाइव मिक्सर, साझा तीन-बैंड EQ, नारंगी-ग्रे नियंत्रण और तुरंत मौन करने का पैनिक विकल्प। USB ऑडियो मोड बदले बिना स्टीरियो या मोनो एनालॉग आउटपुट चुनें।",
     "safetyTitle": "इंस्टॉल करने से पहले",
     "safety": "दूसरे फ़र्मवेयर या असंगत पुराने MASHINA से इंस्टॉल करने पर ध्वनियाँ, प्रोजेक्ट और सेटिंग अपने आप मिटते हैं। ज़रूरी डेटा पहले सहेजें। संगत अपडेट डेटा रखते हैं।",
     "readManual": "MASHINA मार्गदर्शिका पढ़ें",
     "credit": "MASHINA को Misha Mashina ने Juan Jiant के JIANT और Felucca के आधार पर बनाया है। GPL-3.0-only।",
     "source": "स्रोत कोड और लाइसेंस",
     "projectTitle": "प्रोजेक्ट और लाइव रिकॉल",
-    "project": "आठ प्रोजेक्ट, प्रत्येक में चार A–D सेक्शन, साझा ध्वनि संदर्भ और स्वतंत्र प्रदर्शन सेटिंग।"
+    "project": "आठ प्रोजेक्ट, प्रत्येक में चार A–D सेक्शन, साझा ध्वनि संदर्भ और स्वतंत्र प्रदर्शन सेटिंग। RESTORE LAST निष्क्रिय समय के बाद सहेजने योग्य प्रदर्शन सेटिंग याद रखता है।"
   }
 };
   const lang = window.MashinaLocale?.code || "en";
