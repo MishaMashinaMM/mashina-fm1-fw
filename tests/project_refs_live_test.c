@@ -199,6 +199,15 @@ int main(void)
     midi_zone[2][Z_NOTE_MIN]=45;
     midi_zone[2][Z_NOTE_MAX]=79;
     cm_count=1u;cm_rows[0][0]=72u;
+    {
+        static uint8_t original[MPR_MAX_SETTINGS];
+        project_capture(&proj_scratch);
+        uint32_t n=mpr_project_settings_encode(&proj_scratch,original,sizeof original);
+        mpr_capture_settings(&proj_scratch);
+        uint32_t m=mpr_project_settings_encode(&proj_scratch,proj_wire_u.raw,MPR_MAX_SETTINGS);
+        bad+=check("short capture preserves exact project settings bytes",
+                   n && n==m && !memcmp(original,proj_wire_u.raw,n));
+    }
     int res=project_save_as(1,"SET B");
     bad+=check("save section B with only six preset references",res==0&&project_used(1));
     bad+=check("project record has compact MPR1 magic",

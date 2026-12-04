@@ -129,6 +129,60 @@ static int mpr_commit(uint32_t section)
     proj_wire_gen++;
     return 0;
 }
+/* Capture just the MPR1 fields, not the legacy full sound/step snapshot.
+ * Clear the scratch before the guard. No patch packing, engine initialization,
+ * settings encoding or CRC is needed while the timer/LED scan is stopped. */
+static void mpr_capture_settings(project_t *p)
+{
+    uint32_t i,k;
+    memset(p,0,sizeof *p);
+    uint32_t f=motion_guard();
+#ifdef FL_LED_QUIET
+    FL_LED_QUIET();
+#endif
+    for(i=0;i<G_COUNT;i++)p->g[i]=song.g[i];
+    p->g[G_DJF]=motion_djf_value();
+    p->sel=song.sel;
+    for(i=0;i<3u;i++)p->eq_gain[i]=(int8_t)clamp(global_eq_gain[i],-15,15);
+    p->eq_on=(uint8_t)!!global_eq_on;
+    p->eq_present=1u;
+    p->rx_on=p->zone_on=1u;
+    for(k=0;k<NTRK;k++){
+        const track_t *t=&trk[k];
+        for(i=0;i<P_COUNT;i++)
+            if(mpr_is_project_param(i))p->t[k].p[i]=motion_base_value(t,i);
+        p->rx[k]=(uint8_t)midi_rx_channel(k);
+    }
+    memcpy(p->transpose,midi_transpose,sizeof p->transpose);
+    memcpy(p->fine,midi_fine,sizeof p->fine);
+    memcpy(p->drum_timing,drum_track_delay,sizeof p->drum_timing);
+    memcpy(p->zone,midi_zone,sizeof p->zone);
+    memcpy(p->fixed_vel,midi_fixed_vel,sizeof p->fixed_vel);
+    p->cm_count=cm_count;
+    memcpy(p->cm_rows,cm_rows,sizeof p->cm_rows);
+    for(k=0;k<NPART;k++){
+        uint32_t e=trk[k].eng_req;
+        p->lab_note_on[k]=(e==ENGI_DRUMLAB || e==ENGI_DRUMAC || e==ENGI_DRUMIND)?drumlab_midi_custom[k]:0u;
+        if(p->lab_note_on[k])memcpy(p->lab_note[k],drumlab_midi_note[k],12u);
+        p->dx_note_on[k]=e==ENGI_DRUM?drum_midi_custom[k]:0u;
+        if(p->dx_note_on[k])memcpy(p->dx_note[k],drum_midi_note[k],12u);
+        if(e==ENGI_DRUM || e==ENGI_DRUMLAB || e==ENGI_DRUMAC || e==ENGI_DRUMIND){
+            memcpy(p->pad_pan[k],drum_pad_pan[k],12u);
+            memcpy(p->pad_pitch[k],drum_pad_pitch[k],12u);
+            memcpy(p->pad_timing[k],drum_pad_delay[k],12u);
+        }
+        memcpy(p->perf_curve[k],drum_perf_curve[k],12u);
+        memcpy(p->perf_sound[k],drum_perf_sound[k],12u);
+        memcpy(p->perf_choke[k],drum_perf_choke[k],12u);
+        memcpy(p->perf_retrigger[k],drum_retrigger[k],12u);
+    }
+    p->dx_mute=dx_mute;
+    memcpy(p->pfx_lane,pfx_lane,sizeof p->pfx_lane);
+    p->pfx_ltgt=pfx_ltgt;
+    memcpy(p->macro,macro_v,sizeof p->macro);
+    for(k=0;k<NTRK;k++)memcpy(p->lyr[k],lyr_get(k),LYR_LEN);
+    motion_unguard(f);
+}
 /* A non-destructive, byte-exact view of the current *unsaved* performance:
  * the existing backup command's ID 0. It never commits to a project slot. */
 static int mpr_capture_unsaved(uint32_t section)
@@ -149,7 +203,7 @@ static int mpr_capture_unsaved(uint32_t section)
     }
     for(uint32_t k=0;k<PROJ_NAME_LEN && proj_name[k];k++)
         name[k]=(uint8_t)proj_name[k];
-    project_capture(&proj_scratch);
+    mpr_capture_settings(&proj_scratch);
     return mpr_pack_live(&proj_scratch,section,refs,name);
 }
 static int mpr_live_save(uint32_t section,const char *rename)
@@ -184,7 +238,7 @@ static int mpr_live_save(uint32_t section,const char *rename)
     }
     for(uint32_t k=0;k<PROJ_NAME_LEN && name_source[k];k++)
         name[k]=(uint8_t)name_source[k];
-    project_capture(p);
+    mpr_capture_settings(p);
     if(!mpr_pack_live(p,section,refs,name)){
         ui_message("SECTION FULL");return 2;
     }
@@ -254,6 +308,9 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
     for(k=0;k<NTRK;k++)
         lyr_set(k,p->lyr[k]);
     fm1_irq_off();
+#ifdef FL_LED_QUIET
+    FL_LED_QUIET();
+#endif
     for(i=0;i<3u;i++)global_eq_gain[i]=p->eq_gain[i];
     global_eq_on=p->eq_on;
     memcpy(midi_rx,p->rx,sizeof p->rx);

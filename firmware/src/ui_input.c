@@ -413,6 +413,39 @@ static void ui_leds(void)
     }
     if (song.playing || (seq_counting() && cin_pos < click_beat_len() / 4u))   /* counting in: green on each beat */
         nl[LED_PLAY_GREEN >> 3] |= (uint8_t)(1u << (LED_PLAY_GREEN & 7u));
+#if FELUCCA_NO_SEQUENCER
+    /* Live MASHINA: one steady full/idle state per physical panel button.
+     * Modal editors replace the underlying page, not its keybed map.
+     * Keep ongoing FX and recall indicators and the actual octave shift;
+     * availability of a confirmation action is not an active button. */
+    {
+        uint32_t active;
+        if (ui.menu) active = 1u << B_HOME;
+        else if (cm_ui_open) active = 1u << B_REC;
+        else if (ui.drum_map_open) active = 1u << B_SEQ;
+        else if (ui.drum_perf_open) active = 1u << B_PLAY;
+        else if (ui.layer) active = 1u << layer_btn();
+        else active = 1u << FAM_BTN[fam];
+        if (live_recall_on || (!ui.menu && cm_wait == 2u)) active |= 1u << B_REC;
+        if (arp_led() != 2u) active |= 1u << B_ARP;
+        if (perf_latched || perf_m[0] || perf_m[1] || perf_m[2] || perf_m[3])
+            active |= 1u << B_FX;
+        if (!ui.menu && !ui.layer && !ui.confirm && !name_on() &&
+            !cm_ui_open && !act_cols() && !live_page()) {
+            if (song.octave < 0) active |= 1u << B_OCTDN;
+            if (song.octave > 0) active |= 1u << B_OCTUP;
+        }
+        uint32_t held = fm1_in.buttons;
+        for (k = 0; k < NB; k++) {
+            uint32_t id = panel.btn[k];
+            int on = !!((active & (1u << k)) || (held & (1u << id)));
+            led_clear(nl,id); led_clear(nd,id); led_clear(nb,id); led_clear(nm,id);
+            if (on) led_put(nl,id,1);
+            else led_put(nd,id,1);
+        }
+        nl[LED_PLAY_GREEN >> 3] &= (uint8_t)~(1u << (LED_PLAY_GREEN & 7u));
+    }
+#endif
     fm1_led_dim_level(mode == LEDS_DIM_LO);
     for (c = 0; c < FM1_NCOL; c++) {                    /* (0.6.96) DIM HI: the idle glow at the mid level (the pulse
                                                          * alone was too dim to find the keys: ~1/30 of lit; now ~15 %),

@@ -39,6 +39,28 @@ assert.equal((ex.web_lit_buttons() >> HOME) & 1, 1,
 ex.web_buttons(1 << GLO); render(80); ex.web_buttons(0); render(80);
 assert.equal((ex.web_lit_buttons() >> GLO) & 1, 1,
              'GLO button must return to the live mixer');
+// Actual panel masks: steady brightness, including modal editors and held keys.
+const panelMask=(1<<14)-1;
+function steadyPanel(active) {
+  assert.equal(ex.web_lit_buttons() & panelMask,active);
+  assert.equal(ex.web_dim_buttons() & panelMask,panelMask & ~active);
+  assert.equal(ex.web_breath_buttons() & panelMask,0);
+}
+function tapPanel(b){ex.web_buttons(1<<b);render(80);ex.web_buttons(0);render(80);}
+steadyPanel(1<<GLO);
+ex.web_buttons(1<<13);render(80);
+steadyPanel((1<<GLO)|(1<<13));
+ex.web_buttons(0);render(80);
+// OCT+ changes octave on release (whether it acts on press or release,
+// the resulting LED is steady). Return to octave zero before audio checks.
+assert.equal(ex.web_breath_buttons() & panelMask,0);
+tapPanel(12);
+tapPanel(9);steadyPanel(1<<9);
+tapPanel(10);steadyPanel(1<<10);
+tapPanel(GLO);steadyPanel(1<<GLO);
+tapPanel(11);steadyPanel(1<<11);
+tapPanel(11);steadyPanel(1<<GLO);
+console.log('PASS: steady active/idle panel LEDs and modal page indicators');
 // The physical key bypasses configurable external MIDI RX routing. Host
 // midi_rx_test and drum_midi_map_test separately verify per-track MIDI input.
 ex.web_keys(1 << 7); // C4 on the FM1 keybed, as in the upstream emulator test.
