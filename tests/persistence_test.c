@@ -17,6 +17,8 @@ static void fm1_irq_off(void)
     }
 }
 static void fm1_irq_on(void) {}
+static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t col)
+{ (void)x;(void)y;(void)w;(void)h;(void)col; }
 static void lcd_sync(void) {}
 static void lcd_power(uint32_t s) { (void)s; }   /* (MENU > SCREEN OFF: lcd.c) */
 static void lcd_wake_now(void) {}

@@ -42,20 +42,37 @@ jobs:
           EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
       - name: Host synthesis, MIDI, persistence and EQ regressions
         run: |
-          bash tests/run_live_drum_tests.sh
-          sh tests/run_global_eq_tests.sh
-          cc -w -Ibuild/gen -Ifirmware/src -o /tmp/mashina-settings tests/settings_test.c -lm
-          /tmp/mashina-settings
-          cc -w -Ibuild/gen -Ifirmware/src -o /tmp/mashina-rx-settings tests/midi_rx_settings_test.c -lm
-          /tmp/mashina-rx-settings
-          cc -O1 -w -Ibuild/gen -Ifirmware/src -o /tmp/mashina-audio tests/audio_test.c -lm
-          /tmp/mashina-audio
-          cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o /tmp/mashina-project-refs tests/project_refs_live_test.c -lm
-          /tmp/mashina-project-refs
-          cc -w -Ibuild/gen -Ifirmware/src -o /tmp/mashina-persistence tests/persistence_test.c -lm
-          /tmp/mashina-persistence
-          cc -O1 -g -std=gnu99 -fsanitize=address,undefined -fno-sanitize-recover=all -I firmware/src tests/global_eq_test.c firmware/src/track_eq_dsp.c -lm -o /tmp/mashina-eq
-          /tmp/mashina-eq
+          # Run every independent gate and report all failures in one run.
+          # A failure still blocks the installer; no tests are waived.
+          failed=0
+          mkdir -p build/host
+          run_gate() {
+            local label="$1"; shift
+            echo "::group::$label"
+            if "$@"; then echo "PASS: $label"; else
+              echo "::error::$label failed"
+              failed=1
+            fi
+            echo "::endgroup::"
+          }
+          compile_run() {
+            local test="$1"; shift
+            cc -O1 -w -Ibuild/gen -Ifirmware/src "$@" -o "build/host/$test" "tests/$test.c" -lm &&
+              "build/host/$test"
+          }
+          run_gate settings_test compile_run settings_test
+          run_gate midi_rx_settings_test compile_run midi_rx_settings_test
+          run_gate audio_test compile_run audio_test
+          run_gate project_refs_live_test compile_run project_refs_live_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
+          run_gate persistence_test compile_run persistence_test
+          run_gate global_eq_tests sh tests/run_global_eq_tests.sh
+          run_gate live_firmware bash tests/run_live_drum_tests.sh
+          eq_sanitized() {
+            cc -O1 -g -std=gnu99 -fsanitize=address,undefined -fno-sanitize-recover=all -I firmware/src tests/global_eq_test.c firmware/src/track_eq_dsp.c -lm -o build/host/mashina-eq &&
+              build/host/mashina-eq
+          }
+          run_gate global_eq_sanitized eq_sanitized
+          exit "$failed"
       # (JIANT) the installer and the web editor next to the emulator: the package needs JieLi's toolchain (downloaded)
       # and three files of their AC79 SDK (a partial clone: only those blobs). A firmware build failure stops deployment.
       - name: JieLi toolchain and SDK files (cached)

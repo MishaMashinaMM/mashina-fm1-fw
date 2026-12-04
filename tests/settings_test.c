@@ -13,6 +13,8 @@
 static uint8_t fx_lowcut;
 static void fm1_led_key(unsigned k, int on) { (void)k; (void)on; }
 static int fm1_enc_take(unsigned k) { (void)k; return 0; }
+static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t col)
+{ (void)x;(void)y;(void)w;(void)h;(void)col; }
 static void lcd_sync(void) {}
 static void lcd_power(uint32_t s) { (void)s; }   /* (MENU > SCREEN OFF: lcd.c) */
 static void lcd_wake_now(void) {}
