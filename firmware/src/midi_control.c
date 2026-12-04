@@ -234,7 +234,7 @@ static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
                 mask &= ~(1u << i);
                 continue;
             }
-            midi_play(t, ch, (uint32_t)pitch, vel);
+            midi_play(t, ch, (uint32_t)pitch, midi_sound_velocity(i, vel));
             midi_pitch_count[i][pitch]++;
             midi_owners[i]++;
             c->owned[i]++;

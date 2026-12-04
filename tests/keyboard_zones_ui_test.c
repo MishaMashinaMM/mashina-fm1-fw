@@ -42,7 +42,11 @@ int main(void)
         bad += check("TUNING K1 and K2 reach +36 semitones, +50 cents",
                      midi_transpose[0] == 36 && midi_fine[0] == 50);
         turn(EN_K3, 1); turn(EN_K4, 1); frame();
-        bad += check("TUNING K3/K4 are reserved", midi_transpose[0] == 36 && midi_fine[0] == 50);
+        bad += check("TUNING K3 delay and K4 VEL are independent", midi_transpose[0] == 36 && midi_fine[0] == 50 && drum_track_delay[0] == 1 && midi_fixed_vel[0] > 0);
+        midi_fixed_vel[0]=126; turn(EN_K4,1); frame();
+        bad += check("K4 fixed velocity reaches 127",midi_fixed_vel[0]==127 && midi_fixed_vel[1]==0);
+        midi_fixed_vel[0]=1; turn(EN_K4,-1); frame();
+        bad += check("K4 fixed velocity returns to OFF",midi_fixed_vel[0]==0);
         midi_transpose[0] = -35; midi_fine[0] = -49;
         turn(EN_K1, -1); turn(EN_K2, -1); frame();
         bad += check("TUNING K1/K2 reach -36 and -50",

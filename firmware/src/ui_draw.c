@@ -2668,8 +2668,8 @@ static void draw_mixer_table(void)
      * separate, bounded voice-name field even for the longest names. */
     static const int16_t mx[4] = {128, 159, 190, 221};
     static const int16_t zx[4] = {125, 158, 190, 222};
-    static const int16_t tx[3] = {147, 184, 221};
-    const int32_t voice_w = tuning ? 99 : zones ? 79 : 86;
+    static const int16_t tx[4] = {125, 158, 190, 222};
+    const int32_t voice_w = tuning || zones ? 79 : 86;
     /* cv_begin is capped at CV_MAX = 240*150 pixels. The old 158px
      * canvas silently clipped the bottom of T6. Split the six rows
      * into a 134px upper panel and a 24px final row, with no extra RAM. */
@@ -2682,8 +2682,8 @@ static void draw_mixer_table(void)
             for (uint32_t k = 0; k < 4u; k++)
                 cv_text_in(zx[k], CAP_IN(S, 14), 0, &AF_S, labels[k], T_TEXT, T_BG);
         } else if (tuning) {
-            static const char *const labels[] = {"TRN", "FINE", "DLY"};
-            for (uint32_t k = 0; k < 3u; k++)
+            static const char *const labels[] = {"TRN", "FINE", "DLY", "VEL"};
+            for (uint32_t k = 0; k < 4u; k++)
                 cv_text_in(tx[k], CAP_IN(S, 14), 0, &AF_S, labels[k], T_TEXT, T_BG);
         } else {
             const int live_rx = midi_live_rx[0] || midi_live_rx[1] || midi_live_rx[2];
@@ -2755,6 +2755,9 @@ static void draw_mixer_table(void)
             cv_text_in(tx[1], ry + CAP_IN(M, 20), 0, &AF_M, b, selected ? T_INK : i >= trk_live ? T_DIM : T_VALUE, row_bg);
             fmt_int(a, drum_track_delay[i]);
             cv_text_in(tx[2], ry + CAP_IN(M, 20), 0, &AF_M, a, selected ? T_INK : i >= trk_live ? T_DIM : T_VALUE, row_bg);
+            if (midi_fixed_vel[i]) fmt_int(a, midi_fixed_vel[i]);
+            else str_cpy(a, "OFF", sizeof a);
+            cv_text_in(tx[3], ry + CAP_IN(M, 20), 0, &AF_M, a, selected ? T_INK : i >= trk_live ? T_DIM : T_VALUE, row_bg);
         } else {
         /* midi rx */
         { char m[8]; m[0]=0; /* format */
@@ -2802,8 +2805,9 @@ static void draw_mixer_table(void)
             cv_text(127, CAP_IN(S, 14), &AF_S, "K3 VMN K4 VMX", T_DIM);
         } else {
             cv_text(4, CAP_IN(S, 14), &AF_S, "K1 TRN", T_DIM);
-            cv_text(86, CAP_IN(S, 14), &AF_S, "K2 FINE", T_DIM);
-            cv_text(167, CAP_IN(S, 14), &AF_S, "K3 DLY MS", T_DIM);
+            cv_text(63, CAP_IN(S, 14), &AF_S, "K2 FINE", T_DIM);
+            cv_text(125, CAP_IN(S, 14), &AF_S, "K3 DLY", T_DIM);
+            cv_text(185, CAP_IN(S, 14), &AF_S, "K4 VEL", T_DIM);
         }
         cv_blit(0, 198);
         return;

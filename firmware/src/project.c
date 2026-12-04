@@ -168,6 +168,7 @@ typedef struct {
     uint8_t macro[4];                          /* the macros M1..M4 (mod.c macro_v), 0..127: after the lane's tracks */
     char lyr[NTRK][LYR_LEN];                   /* (0.8.5) VOICE's lyrics (sing.c lyr_txt): FUNC's 'L' 'Y' blocks, "" before */
     char name[PROJ_NAME_LEN];                  /* the project's name: upper-case ASCII 32..126, 0-padded; "" = none */
+    uint8_t fixed_vel[NTRK];                   /* MPR settings v2: 0=OFF */
     uint32_t sum;
 } project_t;
 /* Historical FUN5/6 types are frozen, independent of today's P_COUNT/step_t. */
@@ -2192,6 +2193,7 @@ static void project_capture(project_t *p)
     memcpy(p->drum_timing, drum_track_delay, sizeof p->drum_timing);
     p->zone_on = 1u;
     memcpy(p->zone, midi_zone, sizeof p->zone);
+    memcpy(p->fixed_vel, midi_fixed_vel, sizeof p->fixed_vel);
     p->cm_count = cm_count;
     memcpy(p->cm_rows, cm_rows, sizeof cm_rows);
     p->motion = motion;
@@ -2710,6 +2712,7 @@ static int project_restore_runtime(const project_t *input)
     memcpy(drum_track_delay, p->drum_timing, sizeof drum_track_delay);
     if (p->zone_on) memcpy(midi_zone, p->zone, sizeof midi_zone);
     else midi_zone_reset();
+    memcpy(midi_fixed_vel, p->fixed_vel, sizeof midi_fixed_vel);
     cm_count = p->cm_count;
     memcpy(cm_rows, p->cm_rows, sizeof cm_rows);
     chain.ended = 0;                                    /* (a song stopped by this load: the load wins, song_poll keeps out) */
@@ -2876,6 +2879,7 @@ static void system_init(void)
     midi_zone_reset();
     memset(midi_transpose, 0, sizeof midi_transpose);
     memset(midi_fine, 0, sizeof midi_fine);
+    memset(midi_fixed_vel, 0, sizeof midi_fixed_vel);
     memset(drum_track_delay, 0, sizeof drum_track_delay);
     memset(drum_pad_delay, 0, sizeof drum_pad_delay);
     chain_defaults(&chain_config);
@@ -3516,6 +3520,7 @@ static uint32_t autosave_sig(void)
     h = as_mix(h, drum_track_delay, sizeof drum_track_delay);
     h = as_mix(h, drum_pad_delay, sizeof drum_pad_delay);
     h = as_mix(h, midi_zone, sizeof midi_zone);
+    h = as_mix(h, midi_fixed_vel, sizeof midi_fixed_vel);
     h = as_mix(h, &cm_count, sizeof cm_count);
     h = as_mix(h, cm_rows, sizeof cm_rows);
     /* Project-owned controls must independently mark RESTORE LAST dirty.

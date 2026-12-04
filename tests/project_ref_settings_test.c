@@ -88,7 +88,7 @@ int main(void)
                 dst.t[0].engine==0 && dst.t[0].preset==0 &&
                 dst.t[0].p[P_ATK]==0 && dst.fm6[0][0]==0);
         bad+=ck("reject truncated settings",!mpr_project_settings_decode(&dst,buf,n-1));
-        uint8_t saved=buf[0];buf[0]=2;
+        uint8_t saved=buf[0];buf[0]=3;
         bad+=ck("reject different layout version",!mpr_project_settings_decode(&dst,buf,n));
         buf[0]=saved;
         if(n<MPR_MAX_SETTINGS) {
@@ -120,6 +120,14 @@ int main(void)
                 n && !mpr_project_settings_decode(&dst,buf,n));
         src.eq_gain[1]=eq;
     }
+    src.fixed_vel[1]=90; src.fixed_vel[5]=127;
+    n=mpr_project_settings_encode(&src,buf,sizeof buf);
+    bad+=ck("v2 fixed velocity roundtrip",n && buf[0]==2 && mpr_project_settings_decode(&dst,buf,n) && !memcmp(src.fixed_vel,dst.fixed_vel,NTRK));
+    if(n){buf[n-1]=128; bad+=ck("reject fixed velocity >127",!mpr_project_settings_decode(&dst,buf,n));}
+    memset(src.fixed_vel,0,NTRK);
+    n=mpr_project_settings_encode(&src,buf,sizeof buf);
+    bad+=ck("v1 defaults fixed velocity to OFF",n && buf[0]==1 && mpr_project_settings_decode(&dst,buf,n) && !memcmp(src.fixed_vel,dst.fixed_vel,NTRK));
+    src.fixed_vel[0]=127;
     /* Stress the upper bound: 32 active CC macros plus six full 63-byte
      * lyrics and six tracks of independent per-pad settings. */
     for(uint32_t k=0;k<NTRK;k++){

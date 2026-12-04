@@ -13,6 +13,7 @@
 #include <stdint.h>
 /* Embedded AC79 build uses firmware/src/libc.c; host tests provide libc. */
 #define MPR_SETTINGS_VERSION 1u
+#define MPR_SETTINGS_FIXED_VEL 2u
 
 static int mpr_is_project_param(uint32_t i)
 {
@@ -83,7 +84,13 @@ static uint32_t mpr_project_settings_encode(const project_t *p,uint8_t *data,uin
     if(!p || !data || cap>MPR_MAX_SETTINGS || p->cm_count>CM_N ||
        mpr_project_param_count()>255u) return 0;
     mpr_output_t o={data,cap,0,0};
-    mpr_byte(&o,MPR_SETTINGS_VERSION);
+    uint32_t has_fixed=0;
+    for(uint32_t k=0;k<NTRK;k++){
+        if(p->fixed_vel[k]>127u)return 0;
+        has_fixed |= p->fixed_vel[k];
+    }
+    /* OFF-only records keep exactly the original v1 bytes. */
+    mpr_byte(&o,has_fixed?MPR_SETTINGS_FIXED_VEL:MPR_SETTINGS_VERSION);
     mpr_byte(&o,G_COUNT);
     mpr_byte(&o,mpr_project_param_count());
     mpr_byte(&o,p->sel);
@@ -125,6 +132,7 @@ static uint32_t mpr_project_settings_encode(const project_t *p,uint8_t *data,uin
         mpr_byte(&o,n);
         mpr_write(&o,p->lyr[k],n);
     }
+    if(has_fixed)mpr_write(&o,p->fixed_vel,NTRK);
     return o.failed?0:o.pos;
 }
 /* Caller must supply a zeroed project_t for all omitted sound fields.
@@ -134,7 +142,8 @@ static int mpr_project_settings_decode(project_t *p,const uint8_t *data,uint32_t
 {
     if(!p || !data || len>MPR_MAX_SETTINGS || len<4u)return 0;
     mpr_input_t o={data,len,0,0};
-    if(mpr_take(&o)!=MPR_SETTINGS_VERSION ||
+    uint32_t version=mpr_take(&o);
+    if((version!=MPR_SETTINGS_VERSION && version!=MPR_SETTINGS_FIXED_VEL) ||
        mpr_take(&o)!=G_COUNT ||
        mpr_take(&o)!=mpr_project_param_count())return 0;
     p->sel=(uint8_t)mpr_take(&o);
@@ -173,11 +182,13 @@ static int mpr_project_settings_decode(project_t *p,const uint8_t *data,uint32_t
         mpr_read(&o,p->lyr[k],n);
         p->lyr[k][n]=0;
     }
+    memset(p->fixed_vel,0,sizeof p->fixed_vel);
+    if(version==MPR_SETTINGS_FIXED_VEL)mpr_read(&o,p->fixed_vel,NTRK);
     if(o.failed || o.pos!=o.size)return 0;
     for(uint32_t k=0;k<NTRK;k++){
         if(!p->rx[k] || p->rx[k]>16u || p->transpose[k]<-36 ||
            p->transpose[k]>36 || p->fine[k]<-50 || p->fine[k]>50 ||
-           p->drum_timing[k]>50u)return 0;
+           p->drum_timing[k]>50u || p->fixed_vel[k]>127u)return 0;
         if(p->zone[k][Z_NOTE_MIN]>p->zone[k][Z_NOTE_MAX] ||
            p->zone[k][Z_VEL_MIN]>p->zone[k][Z_VEL_MAX] ||
            p->zone[k][Z_NOTE_MAX]>127u || p->zone[k][Z_VEL_MAX]>127u ||

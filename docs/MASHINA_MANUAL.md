@@ -32,6 +32,8 @@ On most sections, **press a section button once** to open it, turn **SELECT** to
 | Page | Controls |
 | --- | --- |
 | **SCREEN** | Scope, screen sleep, **AUDIO OUT (STEREO / MONO)**, scale LEDs |
+
+Panel buttons stay fully bright while active or held, and glow steadily at a lower level otherwise. Keyboard note, scale and map indications remain functional.
 | **AUDIO** | Speaker EQ, active tracks (4/6), load, BPM lock |
 | **MIDI** | MIDI output, MIDI Learn, clear learned controls |
 | **USB** | USB audio, USB level |
@@ -96,7 +98,9 @@ Open **GLO → MIX → TUNING**:
 - **K1 TRN:** −36 to +36 semitones (three octaves in either direction).
 - **K2 FINE:** −50 to +50 cents (subtle detuning).
 - **K3 DLY:** universal per-track note-onset delay, 0–50 ms, including melodic engines. On drum tracks it adds to the selected pad's K4 delay.
-- **K4:** reserved.
+- **K4 VEL:** OFF or fixed playing velocity 1–127.
+
+**Fixed velocity:** on **GLO → MIX → TUNING (3/8)**, select a track with ALGORITHM and turn K4. OFF preserves the original playing dynamics; 1–127 makes every accepted note play at that velocity. The ZONES VMN/VMX limits still use the incoming velocity, so velocity splits work as before. For example, set VMN to 100 and VEL to 80: only hard strikes (100–127) trigger the track, but each plays at 80. Works on all melodic and drum engines, independently for all six tracks. The FM1 keybed also uses the selected fixed velocity. Drum velocity curves and sound-specific response still apply. Save the project section to keep the setting; older projects open with VEL OFF. Use current MASHINA firmware when restoring projects or backups containing fixed velocity.
 
 Use TRN to shift one layer up or down and FINE to thicken two sounds played in unison. A note already sounding keeps its current pitch when TRN changes; later notes use the new tuning. Note Off and sustain still release the correct voices. DRUM-X and DRUM-LAB retain their drum pitches and MIDI note maps regardless of TRN/FINE.
 
