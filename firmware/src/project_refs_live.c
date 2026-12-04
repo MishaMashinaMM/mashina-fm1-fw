@@ -261,6 +261,7 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
     memcpy(midi_fine,p->fine,sizeof midi_fine);
     memcpy(drum_track_delay,p->drum_timing,sizeof drum_track_delay);
     memcpy(midi_zone,p->zone,sizeof midi_zone);
+    memcpy(midi_fixed_vel,p->fixed_vel,sizeof midi_fixed_vel);
     cm_count=p->cm_count;
     memcpy(cm_rows,p->cm_rows,sizeof cm_rows);
     memcpy(macro_v,p->macro,sizeof macro_v);

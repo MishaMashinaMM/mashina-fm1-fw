@@ -11,6 +11,12 @@ static int8_t midi_transpose[NTRK];
 static int8_t midi_fine[NTRK];
 /* Universal onset timing: offset per track for every engine (0..50 ms). */
 static uint8_t drum_track_delay[NTRK];
+/* Fixed sounding velocity, 0=OFF. Source velocity still controls zone eligibility. */
+static uint8_t midi_fixed_vel[NTRK];
+static inline uint32_t midi_sound_velocity(uint32_t track,uint32_t vel)
+{
+    return vel && midi_fixed_vel[track] ? midi_fixed_vel[track] : vel;
+}
 /* Per-track key/velocity zones (incoming MIDI BEFORE track transpose).
  * All endpoints inclusive. Velocity 0 means Note Off, never a Note On. */
 enum { Z_NOTE_MIN, Z_NOTE_MAX, Z_VEL_MIN, Z_VEL_MAX, Z_FIELDS };

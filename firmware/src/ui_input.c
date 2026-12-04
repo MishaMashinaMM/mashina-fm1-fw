@@ -559,6 +559,9 @@ static void tracks_edit(uint32_t slot, int32_t steps)
         else if (slot == 2u)
             drum_track_delay[song.sel] = (uint8_t)clamp((int32_t)drum_track_delay[song.sel] +
                 (steps > 0 ? 1 : -1), 0, 50);
+        else if (slot == 3u)
+            midi_fixed_vel[song.sel] = (uint8_t)clamp((int32_t)midi_fixed_vel[song.sel] +
+                accel(EN_K4, steps, 127), 0, 127);
         return;
     }
     track_t *t = TSEL;

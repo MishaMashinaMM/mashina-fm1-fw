@@ -195,6 +195,7 @@ int main(void)
     trk[1].p[P_PAN]=-12;
     midi_transpose[0]=12;
     midi_fine[1]=-15;
+    midi_fixed_vel[0]=90; midi_fixed_vel[5]=127;
     midi_zone[2][Z_NOTE_MIN]=45;
     midi_zone[2][Z_NOTE_MAX]=79;
     cm_count=1u;cm_rows[0][0]=72u;
@@ -240,6 +241,7 @@ int main(void)
     trk[1].p[P_PAN]=36;
     midi_transpose[0]=0;
     midi_fine[1]=0;
+    memset(midi_fixed_vel,0,sizeof midi_fixed_vel);
     cm_count=0;
     project_load(1);
     bad+=check("changed preset updates all referenced project tracks",
@@ -250,7 +252,7 @@ int main(void)
                trk[0].p[P_LEVEL]==90 &&
                trk[1].p[P_PAN]==-12 &&
                midi_transpose[0]==12 &&
-               midi_fine[1]==-15);
+               midi_fine[1]==-15 && midi_fixed_vel[0]==90 && midi_fixed_vel[5]==127);
     bad+=check("project-specific CC macros, MIDI zones remain unchanged",
                cm_count==1 && cm_rows[0][0]==72 &&
                midi_zone[2][Z_NOTE_MIN]==45 &&
