@@ -4,6 +4,7 @@
 #include <string.h>
 #include <assert.h>
 #define __attribute__(x)
+#define NTRK 6u
 #define NENGINES 9u
 #define UP_SLOTS 32u
 #define ENGI_SAMPLE 4u                           /* (core.h: SAMPLE, DRUM, the retired PERC set) */

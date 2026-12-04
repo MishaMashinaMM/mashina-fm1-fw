@@ -394,7 +394,9 @@ static void mono_output_test(void)
     int32_t out[2 * CTL];
     uint32_t different=0, correct=1;
     fresh();
-    trk[0].p[P_PAN]=0; /* hard left */
+    trk[0].p[P_PAN]=-64; /* hard left */
+    fx_usb_fixed=0;
+    fx_stems=0;
     trk[0].p[P_LEVEL]=100;
     trk_note_on(&trk[0],60,100);
     audio_out_mono=1;
