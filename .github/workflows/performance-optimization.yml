@@ -62,7 +62,16 @@ jobs:
           }
           run_gate settings_test compile_run settings_test
           run_gate midi_rx_settings_test compile_run midi_rx_settings_test
-          run_gate audio_test compile_run audio_test
+          audio_gates() {
+            cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/audio_test tests/audio_test.c -lm || return 1
+            local rc=0
+            for mode in boot mono rest; do
+              echo "Audio fixture: $mode"
+              build/host/audio_test "$mode" || rc=1
+            done
+            return "$rc"
+          }
+          run_gate audio_test audio_gates
           run_gate project_refs_live_test compile_run project_refs_live_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
           run_gate persistence_test compile_run persistence_test
           run_gate global_eq_tests sh tests/run_global_eq_tests.sh
