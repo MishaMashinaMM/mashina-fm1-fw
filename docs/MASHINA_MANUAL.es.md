@@ -40,6 +40,8 @@ Mantené HOME y girá SELECT:
 | Página | Opciones |
 | --- | --- |
 | SCREEN | Osciloscopio, suspensión de pantalla, **AUDIO OUT (STEREO / MONO)**, LEDs de escala |
+
+Los botones activos o presionados brillan al máximo y los demás mantienen una iluminación tenue y estable. Se conservan las indicaciones de notas, escalas y mapas del teclado.
 | AUDIO | EQ de parlante, pistas activas 4/6, carga, BPM LOCK |
 | MIDI | Salida MIDI, MIDI Learn, borrar controles aprendidos |
 | USB | Audio USB y nivel USB |
@@ -98,7 +100,9 @@ Las zonas se aplican al **MIDI externo**, no al mini-teclado del FM1, que toca l
 
 ### TRN y FINE durante la interpretación
 
-En **GLO → MIX → TUNING**, **K1 TRN** ajusta **−36 a +36 semitonos**; **K2 FINE**, **−50 a +50 cents**. **K3 DLY** añade de 0 a 50 ms a cualquier pista, incluidos todos los motores melódicos. En batería se suma al ajuste K4 del pad; K4 sigue reservado en TUNING. Para sonidos melódicos, Note On y Note Off se desplazan por el mismo tiempo y conservan la duración original de la nota. La asignación MIDI del pedal de sustain no cambia. TRN desplaza una capa; FINE puede engrosar dos sonidos al desafinarlos apenas.
+En **GLO → MIX → TUNING**, **K1 TRN** ajusta **−36 a +36 semitonos**; **K2 FINE**, **−50 a +50 cents**. **K3 DLY** añade de 0 a 50 ms a cualquier pista, incluidos todos los motores melódicos. En batería se suma al ajuste K4 del pad; **K4 VEL:** OFF o velocidad fija de 1 a 127. Para sonidos melódicos, Note On y Note Off se desplazan por el mismo tiempo y conservan la duración original de la nota. La asignación MIDI del pedal de sustain no cambia. TRN desplaza una capa; FINE puede engrosar dos sonidos al desafinarlos apenas.
+
+**Velocidad fija:** en **GLO → MIX → TUNING (3/8)**, elegí la pista con ALGORITHM y girá K4. OFF conserva la dinámica original; 1–127 hace que cada nota aceptada suene con esa velocidad. Los límites VMN/VMX de ZONES siguen usando la velocidad recibida. Por ejemplo, VMN 100 y VEL 80: solo los golpes de 100–127 disparan la pista, pero todos suenan con velocidad 80. Funciona con todos los motores melódicos y de batería y con el teclado del FM1, de forma independiente en las seis pistas. Las curvas de batería y la respuesta del sonido siguen vigentes. Guardá la sección del proyecto para conservarlo; los proyectos anteriores se abren con VEL OFF. Usá el firmware actual para restaurar proyectos o copias con velocidad fija.
 
 Si cambiás TRN mientras suena una nota, **esa nota mantiene su altura original**; las siguientes usan el valor nuevo. Note Off y sustain siguen liberando las voces correctas. DRUM-X y DRUM-LAB no cambian ni su afinación ni su mapa de notas por TRN/FINE.
 

@@ -4,7 +4,7 @@
 
 Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan Jiant)](https://github.com/juanjiant-bit/JIANT) and [Felucca](https://github.com/hugelton/Felucca). Free software under **GPL-3.0-only**.
 
-![MASHINA v1.0 — 128 presets, Web Library, MIDI routing and live controls](docs/mashina-overview.svg?v=1.0-perf)
+![MASHINA v1.0 — 128 presets, Web Library, MIDI routing and live controls](docs/mashina-overview.svg?v=1.0-vel)
 
 ### MASHINA online
 
@@ -22,6 +22,7 @@ MASHINA is a **live-performance instrument** for the FM1: six independently conf
 | **Bluetooth MIDI** | Connect up to two compatible Bluetooth MIDI keyboards or pad controllers directly to FM1. The radio setting and paired devices are remembered, and each controller reconnects independently. Play both wireless controllers alongside a wired TRS MIDI controller. Open **GLO → SYSTEM → BLUETOOTH** to scan, select, connect or disconnect. |
 | **Keyboard splits and velocity layers** | Independent **minimum/maximum MIDI note and velocity zones** for each track. Split a keyboard, layer several synths on the same notes, or switch sounds with playing velocity. |
 | **Independent track tuning** | **TRN ±36 semitones** and **FINE ±50 cents** per track for octave shifts, detuned layers and custom voicings. |
+| **Fixed track velocity** | Set **GLO → MIX → TUNING → K4 VEL** to OFF or 1–127 on any track. Incoming velocity still determines whether a note passes the zone limits, so velocity splits and fixed dynamics work together. Saved with project sections. |
 | **Universal live timing** | Delay the onset of **any melodic or drum track by 0–50 ms** using **GLO → MIX → TUNING → K3 DLY**. Melodic notes retain their duration even when triggered late. |
 | **Additive drum-pad timing** | Set **0–50 ms** of additional delay on each drum pad with **SEQ → MIDI MAP → K4 DLY**. Track and pad offsets add together (up to **100 ms**), allowing independent timing across kits. |
 | **Custom drum MIDI maps** | On all four kits, the 12 pads repeat in every octave by default. Switch to **CUSTOM** for exact per-pad MIDI notes (**0–127**), including multiple pads on one note; reset to DEFAULT per track. |
@@ -32,7 +33,7 @@ MASHINA is a **live-performance instrument** for the FM1: six independently conf
 | **8 projects × 4 sections (A–D)** | Each section references up to six preset slots and stores independent routing, zones, tuning, timing, mixer, effects and macros. Replace a preset once and every referencing project uses the new sound. Instant recall via **REC + FX / SEL / ENV / LFO**. |
 | **Stereo or mono analog output** | Hold HOME → SCREEN → AUDIO OUT (K3). Choose STEREO or MONO without changing the USB audio mode. |
 | **RESTORE LAST** | Resume your latest saved performance setup, including mixer, EQ, routing, tuning, timing and macros. Leave FM1 idle before switching off; save edited sounds to USER and important projects explicitly. |
-| **Streamlined performance UI** | High-contrast orange-and-gray interface, clear track activity indicators, fixed bright active LEDs, dedicated **SEQ** and **PLAY** drum pages, and a **GLO + OCT− panic shortcut** for immediate silence. No song sequencer or decorative UI animations. |
+| **Streamlined performance UI** | High-contrast orange-and-gray interface, clear track activity indicators, steady bright active/held buttons and dim idle buttons, dedicated **SEQ** and **PLAY** drum pages, and a **GLO + OCT− panic shortcut** for immediate silence. No song sequencer or decorative UI animations. |
 | **Web Library and complete performances** | Drag, multi-select, swap, rename and replace presets and projects. Build reusable offline sound collections and complete performance files, then write them to FM1. Automatic device reading and verification; save backups only when desired. |
 | **USB identity** | Appears as **MASHINA** in MIDI devices and DAWs. |
 
