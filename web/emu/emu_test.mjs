@@ -91,8 +91,12 @@ const mixer = a.screen();
 check(`boots: the splash, then GLO MIXER (${colours(mixer)} colours), the GLO LED lit`,
       splash > 1 && colours(mixer) > 4 && (a.ex.web_lit_buttons() >> B.GLO & 1) === 1 &&
       (a.ex.web_lit_buttons() >> B.HOME & 1) === 0);
+const panelMask = (1 << 14) - 1;
 check("after boot: normal idle glow, no note LEDs, PLAY stopped and green LED off",
-      a.ex.web_dim_keys() === (1 << 27) - 1 && (a.ex.web_dim_buttons() >> B.GLO & 1) === 1 &&
+      a.ex.web_dim_keys() === (1 << 27) - 1 &&
+      (liveOnly ? (a.ex.web_dim_buttons() & panelMask) === (panelMask & ~(1 << B.GLO)) &&
+                  (a.ex.web_lit_buttons() & panelMask) === (1 << B.GLO) &&
+                  a.ex.web_breath_buttons() === 0 : (a.ex.web_dim_buttons() >> B.GLO & 1) === 1) &&
       a.ex.web_lit_keys() === 0 && a.ex.web_playing() === 0 && (a.ex.web_lit_buttons() >> 14 & 1) === 0);
 check("silent at rest", a.peak === 0);
 a.ex.web_keys(1 << 7);                                        // C4
@@ -124,14 +128,20 @@ check("PLAY again stops it", a.ex.web_playing() === 0);
 a.ex.web_buttons(1 << B.FX);                                  // #119: FX held, its map: the effects breathe
 a.render(800);
 const brK = a.ex.web_breath_keys(), brB = a.ex.web_breath_buttons(), litK = a.ex.web_lit_keys();
+const heldFX = a.ex.web_lit_buttons(), heldDim = a.ex.web_dim_buttons();
 a.ex.web_buttons(0);
 a.render(300);
+const lockedB = a.ex.web_lit_buttons(), lockedBreathB = a.ex.web_breath_buttons();
 const lockedK = a.ex.web_breath_keys();                      // (0.6.44: held open, nothing played, let go: locked open)
 a.tap(B.FX);                                                 // .. FX again: unlocked
 a.render(300);
-check("FX held: its button and the effects' keys breathe, none lit; let go: locked open; FX again: nothing",
+check(liveOnly ? "FX held/locked: steady bright FX button, effects' keys breathe; FX again: map closes" :
+      "FX held: its button and the effects' keys breathe, none lit; let go: locked open; FX again: nothing",
       lockedK !== 0 &&
-      (brB >> B.FX & 1) === 1 && brK !== 0 && (brK & litK) === 0 && litK === 0 &&
+      (liveOnly ? brB === 0 && (heldFX >> B.FX & 1) === 1 &&
+                  (heldDim >> B.FX & 1) === 0 && (lockedB >> B.FX & 1) === 1 &&
+                  lockedBreathB === 0 : (brB >> B.FX & 1) === 1) &&
+      brK !== 0 && (brK & litK) === 0 && litK === 0 &&
       a.ex.web_breath_keys() === 0 && a.ex.web_breath_buttons() === 0);
 { // the page's breathing peaks against the firmware's (hal/fm1_input.h FM1_LED_BREATH_PK / _LO, /256 of lit): the
   // colour at 50 % between the dark and the lit one by the LED's share, gamma-encoded (sRGB), within 0.06
