@@ -17,6 +17,8 @@ static void fm1_irq_off(void)
     }
 }
 static void fm1_irq_on(void) {}
+static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t col)
+{ (void)x;(void)y;(void)w;(void)h;(void)col; }
 static void lcd_sync(void) {}
 static void lcd_power(uint32_t s) { (void)s; }   /* (MENU > SCREEN OFF: lcd.c) */
 static void lcd_wake_now(void) {}
@@ -52,7 +54,8 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 }
 static uint32_t irq_save(void) { return 0; }
 static void irq_restore(uint32_t f) { (void)f; }
-static uint32_t fl_jedec_ram(void) { return 0x856014u; }
+static uint32_t test_jedec = 0x856014u;
+static uint32_t fl_jedec_ram(void) { return test_jedec; }
 static void fl_plain_window_init(void) {}
 #define FL_FAR(fn) (fn)
 #include "../firmware/src/storage.c"
@@ -95,6 +98,7 @@ static void reset(void)
     persist_pending = 0;
     persist_retry_ms = 0;
     flash_ok = 1;
+    test_jedec = 0x856014u;
     erase_error = 0;
     fail_after = -1;
     up_gen = erases = 0;
@@ -510,6 +514,10 @@ int main(void)
     project_v5_t v5;
     up_bank_t bank;
     up_rec_t r;
+    reset(); test_jedec = 0xB36014u; persist_boot();
+    bad += check("UC25HQ80 accepted", flash_ok);
+    reset(); test_jedec = 0x123456u; persist_boot();
+    bad += check("unknown JEDEC remains write locked", !flash_ok && !erases);
     reset(); settings_init(); settings_save();
     before = erases;
     persist_boot(); settings_init(); settings_save();

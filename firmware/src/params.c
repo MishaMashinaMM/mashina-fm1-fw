@@ -722,6 +722,7 @@ static const param_desc_t G_EQ_DESC[4] = {
  * flat so old projects sound identical. Persistence is a later milestone. */
 static int16_t global_eq_gain[3];
 static int16_t global_eq_on = 1;
+#include "audio_output.h"
 
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {

@@ -4,6 +4,7 @@
 #include <string.h>
 #include <assert.h>
 #define __attribute__(x)
+#define NTRK 6u
 #define NENGINES 9u
 #define UP_SLOTS 32u
 #define ENGI_SAMPLE 4u                           /* (core.h: SAMPLE, DRUM, the retired PERC set) */
@@ -12,6 +13,8 @@
 static uint8_t fx_lowcut;
 static void fm1_led_key(unsigned k, int on) { (void)k; (void)on; }
 static int fm1_enc_take(unsigned k) { (void)k; return 0; }
+static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t col)
+{ (void)x;(void)y;(void)w;(void)h;(void)col; }
 static void lcd_sync(void) {}
 static void lcd_power(uint32_t s) { (void)s; }   /* (MENU > SCREEN OFF: lcd.c) */
 static void lcd_wake_now(void) {}
@@ -109,6 +112,20 @@ int main(void)
         memcpy((uint8_t *)&p + 8, &PANEL_DEFAULT, sizeof(panel_t));
         settings_hold = 2;
         assert(settings_import(&p, 8 + sizeof(panel_t)) == 2 && settings_hold == HOLD_DEF);
+    }
+    {   /* Audio mode uses the retired category byte, not the record layout. */
+        persist_t q = original;
+        q.favorites.factory[15][18] = 0;
+        assert(settings_import(&q, sizeof q) && !audio_out_mono);
+        audio_out_mono = 1;
+        settings_export(&q);
+        assert(q.favorites.factory[15][18] == 0xA1u);
+        audio_out_mono = 0;
+        assert(settings_import(&q, sizeof q) && audio_out_mono);
+        assert(audio_mono_sample(32767,32767)==32767);
+        assert(audio_mono_sample(-32768,-32768)==-32768);
+        assert(audio_mono_sample(30000,-30000)==0);
+        audio_out_mono = 0;
     }
     {   /* LEDS: in the retired zoom field; older records (zoom 0 / 1) are DIM, and stay as saved; idempotent */
         persist_t q;

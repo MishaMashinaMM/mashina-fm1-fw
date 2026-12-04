@@ -100,6 +100,24 @@ int main(void)
     eq_dsp_process(&s,0,a,BLK);
     assert(!memcmp(a,original,sizeof a));
     puts("PASS flat EQ bit-exact");
+    /* Unity history for empty, one-sample and multi-sample blocks. */
+    {
+        eq_dsp_t u;
+        int32_t b[3] = {101, -202, 303};
+        memset(&u, 0, sizeof u);
+        eq_dsp_process(&u, 0, b, 3);
+        for (unsigned k = 0; k < EQ_BANDS; ++k) {
+            assert(u.hist[0][k].x1 == 303 && u.hist[0][k].x2 == -202);
+            assert(u.hist[0][k].y1 == 303 && u.hist[0][k].y2 == -202);
+        }
+        eq_dsp_process(&u, 0, b, 0);
+        eq_dsp_process(&u, 0, b, 1);
+        for (unsigned k = 0; k < EQ_BANDS; ++k) {
+            assert(u.hist[0][k].x1 == 101 && u.hist[0][k].x2 == 303);
+            assert(u.hist[0][k].y1 == 101 && u.hist[0][k].y2 == 303);
+        }
+        assert(b[0] == 101 && b[1] == -202 && b[2] == 303);
+    }
     /* Broader shelves keep the nominal 50/10000 Hz corner frequencies while
      * also shaping musical bass and presence frequencies. */
     check_close("LOW +15 at 50 Hz",run_freq(0,15,50),7.5,0.6);

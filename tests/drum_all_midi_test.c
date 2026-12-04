@@ -37,6 +37,27 @@ int main(void)
     int bad = 0;
     track_t *t = &trk[0];
     ui_power_on();
+    /* Note On and Off in the same audio block must not pre-release a
+     * one-shot, but melodic ADSR release must still work. */
+    {
+        const uint32_t engines[] = {ENGI_DRUM, ENGI_DRUMLAB, ENGI_DRUMAC, ENGI_DRUMIND, ENGI_ANALOG};
+        for (unsigned e = 0; e < sizeof engines / sizeof engines[0]; ++e) {
+            unsigned found = 0;
+            ready_engine(t, engines[e]);
+            t->p[P_VOICE] = V_POLY;
+            trk_note_on_raw(t, 36u, 110u);
+            for (unsigned i = 0; i < NVOICE; ++i)
+                if (t->v[i].active && t->v[i].gate && t->v[i].note == 36u) {
+                    unsigned stage = t->v[i].stage;
+                    trk_note_off_raw(t, 36u);
+                    found = !t->v[i].gate &&
+                        t->v[i].stage == (e == 4u ? 3u : stage);
+                    break;
+                }
+            bad += map_check(e == 4u ? "melodic Note Off retains ADSR release" :
+                "same-block drum Note Off preserves one-shot envelope", found);
+        }
+    }
     ready_engine(t, ENGI_DRUM);
     drum_midi_custom[0] = 0;
     bad += map_check("DRUM-X KICK repeats on C at 24/36/48/60",

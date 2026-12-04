@@ -1788,8 +1788,10 @@ static void global_eq_block(uint32_t n)
     }
     global_eq_state.was_active = (uint8_t)!!active;
     for (k = 0; k < EQ_STREAMS; k++) {
-        for (i = 0; i < n; i++)
-            input |= (uint32_t)bus[k][i];
+        /* Only presence matters; keep processing every bus and its history. */
+        if (!input)
+            for (i = 0; i < n; i++)
+                if (bus[k][i]) { input = 1u; break; }
         eq_dsp_process(&global_eq_state, k, bus[k], n);
     }
     if (input)

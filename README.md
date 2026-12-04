@@ -4,7 +4,7 @@
 
 Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan Jiant)](https://github.com/juanjiant-bit/JIANT) and [Felucca](https://github.com/hugelton/Felucca). Free software under **GPL-3.0-only**.
 
-![MASHINA v1.0 — 128 presets, Web Library, MIDI routing and live controls](docs/mashina-overview.svg?v=1.0)
+![MASHINA v1.0 — 128 presets, Web Library, MIDI routing and live controls](docs/mashina-overview.svg?v=1.0-perf)
 
 ### MASHINA online
 
@@ -17,7 +17,7 @@ MASHINA is a **live-performance instrument** for the FM1: six independently conf
 | Feature | What's included |
 | --- | --- |
 | **10 melodic sound engines** | **ANALOG** (subtractive synthesis), **PHASE** (phase distortion), **LOFI** (chip, wavetable and bytebeat tones), **VOICE** (vowels, formants and speech), **WHEEL** (tonewheel organ), **NOISE** (noise and textures), **FM6** (six-operator FM), **INDUSTRIAL** (hard-edged basses and leads), **BRASS** (synthetic horns and reeds), and **ATMOS** (evolving pads and soundscapes). |
-| **4 drum engines — 48 editable pads** | **DRUM-X** (expanded classic/electronic kit), **DRUM-LAB** (electronic percussion), **DRUM-AC** (synthesized acoustic-style drums), and **DRUM-IND** (metallic, mechanical and industrial percussion). Each engine has **12 independently editable sounds**, individual levels and live pad controls. |
+| **4 drum engines — 48 editable pads** | **DRUM-X** (expanded classic/electronic kit), **DRUM-LAB** (electronic percussion), **DRUM-AC** (synthesized acoustic-style drums), and **DRUM-IND** (metallic, mechanical and industrial percussion). Each engine has **12 independently editable sounds**, individual levels and live pad controls. Short MIDI notes preserve the natural decay of drum hits. |
 | **Six-track MIDI performance** | Assign each track its own **MIDI receive channel (1–16)** or share channels for layered sounds. Choose routing for tracks 1–4, tracks 1–6 or only the selected track; select four or six active tracks as needed. |
 | **Bluetooth MIDI** | Connect up to two compatible Bluetooth MIDI keyboards or pad controllers directly to FM1. The radio setting and paired devices are remembered, and each controller reconnects independently. Play both wireless controllers alongside a wired TRS MIDI controller. Open **GLO → SYSTEM → BLUETOOTH** to scan, select, connect or disconnect. |
 | **Keyboard splits and velocity layers** | Independent **minimum/maximum MIDI note and velocity zones** for each track. Split a keyboard, layer several synths on the same notes, or switch sounds with playing velocity. |
@@ -30,7 +30,9 @@ MASHINA is a **live-performance instrument** for the FM1: six independently conf
 | **Sound shaping and effects** | Engine-specific EDIT controls, envelopes, LFO and modulation, track FX/sends, a **shared three-band EQ before effects**, and a master DJ Filter on the mixer. |
 | **128 replaceable presets** | **32 USER (001–032)**, editable on the FM1, and **96 LIBRARY (033–128)** factory-backed sounds, replaceable without reflashing. Full 107-sound catalog in Web Library, including FM6 and all drum kits. MIDI PC 0–127. |
 | **8 projects × 4 sections (A–D)** | Each section references up to six preset slots and stores independent routing, zones, tuning, timing, mixer, effects and macros. Replace a preset once and every referencing project uses the new sound. Instant recall via **REC + FX / SEL / ENV / LFO**. |
-| **Streamlined performance UI** | High-contrast orange-and-gray interface, clear track activity indicators, dedicated **SEQ** and **PLAY** drum pages, and a **GLO + OCT− panic shortcut** for immediate silence. No song sequencer or decorative UI animations. |
+| **Stereo or mono analog output** | Hold HOME → SCREEN → AUDIO OUT (K3). Choose STEREO or MONO without changing the USB audio mode. |
+| **RESTORE LAST** | Resume your latest saved performance setup, including mixer, EQ, routing, tuning, timing and macros. Leave FM1 idle before switching off; save edited sounds to USER and important projects explicitly. |
+| **Streamlined performance UI** | High-contrast orange-and-gray interface, clear track activity indicators, fixed bright active LEDs, dedicated **SEQ** and **PLAY** drum pages, and a **GLO + OCT− panic shortcut** for immediate silence. No song sequencer or decorative UI animations. |
 | **Web Library and complete performances** | Drag, multi-select, swap, rename and replace presets and projects. Build reusable offline sound collections and complete performance files, then write them to FM1. Automatic device reading and verification; save backups only when desired. |
 | **USB identity** | Appears as **MASHINA** in MIDI devices and DAWs. |
 

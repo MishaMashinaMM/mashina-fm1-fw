@@ -15,8 +15,10 @@ static uint8_t clean_layout_normal_writes;
 static int st_read(uint32_t off, void *dst, uint32_t n)   /* 256-byte IRQ-off windows: audio keeps up */
 {
     uint8_t *d = dst;
+    lcd_sync(); /* Finish any outstanding display DMA before flash access. */
     while (n) {
         uint32_t k = n > 256u ? 256u : n, f = irq_save();
+        FL_LED_QUIET();
         int rc = FL_FAR(fl_read_ram)(off, d, k);
         irq_restore(f);
         if (rc)
@@ -46,7 +48,9 @@ static int st_erase(uint32_t off)
 #endif
     if (!FL_STORE_OK(off, 0x1000u))
         return -8;
+    lcd_sync();
     f = irq_save();
+    FL_LED_QUIET();
     audio_silence();
     rc = FL_FAR(fl_erase4k_ram)(off, &took);
     irq_restore(f);
@@ -64,6 +68,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 #endif
     if (!FL_STORE_OK(off, n))                   /* only inside the storage areas */
         return -8;
+    lcd_sync();
     return fl_write(off, src, n);
 #endif
 }

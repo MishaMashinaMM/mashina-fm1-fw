@@ -182,19 +182,21 @@ void eq_dsp_process(eq_dsp_t *s, unsigned stream, int32_t *buf, unsigned n)
 #else
         if (!s->gain[band]) {
 #endif
-            for (i = 0; i < n; i++) {
-                int32_t x = buf[i];
-                h->x2 = h->x1; h->x1 = x;
-                h->y2 = h->y1; h->y1 = x;
-                if (band == 0)
+            /* Unity output leaves the buffer untouched. Only the last
+             * two input/output samples can affect the next block. */
+            if (n) {
+                h->x2 = n > 1u ? buf[n-2u] : h->x1;
+                h->y2 = n > 1u ? buf[n-2u] : h->y1;
+                h->x1 = h->y1 = buf[n-1u];
+                if (band == 0) {
                     s->low_frac[stream][0] = s->low_frac[stream][1] = 0;
 #if defined(EQ_DIAG_LOW_DOUBLE) && EQ_DIAG_LOW_DOUBLE
-                if (band == 0) {
                     double *q = s->low_hist[stream];
-                    q[1] = q[0]; q[0] = (double)x;
-                    q[3] = q[2]; q[2] = (double)x;
-                }
+                    q[1] = n > 1u ? (double)buf[n-2u] : q[0];
+                    q[3] = n > 1u ? (double)buf[n-2u] : q[2];
+                    q[0] = q[2] = (double)buf[n-1u];
 #endif
+                }
             }
             continue;
         }

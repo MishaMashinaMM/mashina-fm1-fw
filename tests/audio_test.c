@@ -55,6 +55,7 @@ static void fresh(void)
     host_clock = host_us = host_half_reads = host_dma_advanced = host_acks = host_nest = 0;
     host_pending = FM1_AUDIO_HALF;
     transport_req = panic_req = 0;
+    audio_out_mono = 0;
 }
 static voice_t *held(track_t *t, uint32_t note)
 {
@@ -178,6 +179,9 @@ static double usb_run(uint32_t fixed, uint32_t master, int dac_is_tap_scaled_ok[
     lim_env = LIM_T; lev_env = 0; lev_g = lev_cur = 32768; lev_dg = 0; dc_l = dc_r = dce_l = dce_r = 0;    /* (the master's state as at power-on: runs compare) */
     trk[0].p[P_VOICE] = V_POLY;
     trk[0].p[P_DIST] = trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;   /* (no tails between runs) */
+    /* Measure knob scaling below the nonlinear limiter, not a clipped chord.
+     * The current factory ANALOG preset is much louder than the old fixture. */
+    trk[0].p[P_LEVEL] = 80;
     trk_note_on(&trk[0], 48, 110); trk_note_on(&trk[0], 55, 110); trk_note_on(&trk[0], 64, 110);
     fx_usb_fixed = (uint8_t)fixed;
     song.master_q12 = master;
@@ -388,13 +392,47 @@ static void governor(void)
     gov_cap = 16u; gov_lite = 0; gov_hot = gov_calm = gov_win = gov_lcalm = 0; gov_sheds = gov_floor = 0;
 }
 
-int main(void)
+static void mono_output_test(void)
+{
+    int32_t out[2 * CTL];
+    uint32_t different=0, correct=1;
+    fresh();
+    trk[0].p[P_PAN]=-64; /* hard left */
+    fx_usb_fixed=0;
+    fx_stems=0;
+    trk[0].p[P_LEVEL]=100;
+    trk_note_on(&trk[0],60,100);
+    audio_out_mono=1;
+    for (unsigned b=0; b<80u; ++b) {
+        audio_block(out, CTL);
+        for (unsigned i=0; i<CTL; ++i) {
+            int32_t l=host_tap[2*i], r=host_tap[2*i+1];
+            different |= l!=r;
+            correct &= out[2*i]==out[2*i+1] &&
+                out[2*i]==audio_mono_sample(l,r)*(1<<OUT_SHIFT);
+        }
+    }
+    check("mono analog downmix, stereo USB unchanged", different && correct);
+    audio_out_mono=0;
+}
+
+int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
-    usb_level();
-    boot_keys();
-    overload(); dma(); governor();
-    usb_in();                                          /* (last: its reverb tail would reach the tests after it) */
+    /* Each audio fixture starts from a fresh process: simulating a power-on
+     * requires zeroed FX/delay/DSP state, not just reset track structures. */
+    if (argc == 2 && !strcmp(argv[1], "mono")) {
+        mono_output_test();
+    } else if (argc == 2 && !strcmp(argv[1], "boot")) {
+        boot_keys();
+    } else if (argc == 1 || (argc == 2 && !strcmp(argv[1], "rest"))) {
+        usb_level();
+        overload(); dma(); governor();
+        usb_in(); /* last: its reverb tail would reach later tests */
+    } else {
+        fprintf(stderr, "usage: audio_test [rest|boot|mono]\n");
+        return 2;
+    }
     printf(bad ? "audio: %d FAILED\n" : "audio: all passed\n", bad);
     return bad != 0;
 }

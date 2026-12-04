@@ -5,6 +5,7 @@
 #include <string.h>
 #include <assert.h>
 #define __attribute__(x)
+#define NTRK 6u
 #define NPALETTES 20u
 #define UI_JIANT_INDEX 19u
 #define SKIN_AIR 3u

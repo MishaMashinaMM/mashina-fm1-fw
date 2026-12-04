@@ -2380,13 +2380,10 @@ static void dlg_crumb(const char *a, const char *b)     /* "SAVE . NOTICE . CONF
 /* (0.8.9) a dialog's card: COLORS rounded, its top THEME; BOTTOM / HUD none (a THEME line over it) */
 static uint16_t dlg_card(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t under)
 {
-    if (ux.skin) {
-        cv_rect(x, y, w, 1, T_THEME);
-        return under;
-    }
-    cv_rrect(x, y, w, h, 5, T_RAISE, under);
-    cv_rect(x + 4, y, w - 8, 2, T_THEME);
-    return T_RAISE;
+    /* White one-pixel outline, black interior, 5px outer radius. */
+    cv_rrect(x, y, w, h, 5, RGB(255,255,255), under);
+    cv_rrect(x+1, y+1, w-2, h-2, 4, RGB(0,0,0), RGB(255,255,255));
+    return RGB(0,0,0);
 }
 static void dlg_button(int32_t x, int32_t y, int32_t w, const char *k, const char *a, int yes, uint16_t under)
 {
@@ -2983,12 +2980,12 @@ static void draw_drum_map_reset_prompt(void)
     char trk[18] = "TRACK 1 / RESET";
     trk[6] = (char)('1' + ui.drum_map_reset_trk);
     cv_begin(212, 126, T_BG);
-    cv_rrect(0, 0, 212, 126, 5, RGB(28,28,28), T_BG);
-    cv_text_in(7, 12, 198, &AF_M, "RESET MIDI MAP?", T_TEXT, RGB(28,28,28));
-    cv_text_in(7, 38, 198, &AF_S, trk, T_ACCENT, RGB(28,28,28));
-    cv_text_in(7, 58, 198, &AF_S, "RESTORE ALL OCTAVES", T_TEXT, RGB(28,28,28));
-    cv_text_in(8, 91, 95, &AF_S, "OCT- CANCEL", T_DIM, RGB(28,28,28));
-    cv_text_in(108, 91, 95, &AF_S, "OCT+ RESET", T_ACCENT, RGB(28,28,28));
+    dlg_card(0, 0, 212, 126, T_BG);
+    cv_text_in(7, 12, 198, &AF_M, "RESET MIDI MAP?", T_TEXT, RGB(0,0,0));
+    cv_text_in(7, 38, 198, &AF_S, trk, T_ACCENT, RGB(0,0,0));
+    cv_text_in(7, 58, 198, &AF_S, "RESTORE ALL OCTAVES", T_TEXT, RGB(0,0,0));
+    cv_text_in(8, 91, 95, &AF_S, "OCT- CANCEL", T_DIM, RGB(0,0,0));
+    cv_text_in(108, 91, 95, &AF_S, "OCT+ RESET", T_ACCENT, RGB(0,0,0));
     cv_blit(14, 65);
 }
 static void draw_drum_perf(void)

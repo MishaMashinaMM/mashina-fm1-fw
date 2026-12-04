@@ -39,7 +39,7 @@ Mantené HOME y girá SELECT:
 
 | Página | Opciones |
 | --- | --- |
-| SCREEN | Osciloscopio, suspensión de pantalla, brillo LED, LEDs de escala |
+| SCREEN | Osciloscopio, suspensión de pantalla, **AUDIO OUT (STEREO / MONO)**, LEDs de escala |
 | AUDIO | EQ de parlante, pistas activas 4/6, carga, BPM LOCK |
 | MIDI | Salida MIDI, MIDI Learn, borrar controles aprendidos |
 | USB | Audio USB y nivel USB |
@@ -47,6 +47,12 @@ Mantené HOME y girá SELECT:
 | SYSTEM | Restaurar último estado, núcleos y frecuencia CPU, ABOUT |
 
 HOME sale del menú. **LEARN CLEAR** elimina asignaciones MIDI: confirmá solamente cuando quieras borrarlas.
+
+**AUDIO OUT (K3 en SCREEN):** elegí **STEREO** para la salida estéreo normal o **MONO** para escuchar la mezcla de izquierda y derecha en ambos canales analógicos. El audio USB conserva su estéreo cuando está en ese modo. La selección se recuerda. Los controles activos tienen iluminación fija; ya no se ajusta el brillo LED.
+
+**RESTORE LAST (SYSTEM):** al activarlo, el FM1 recuerda la última configuración de interpretación que puede guardar, incluido mezclador, EQ, ruteo, afinación, tiempos y macros, cuando dejás de tocar y el equipo queda en reposo. Dale tiempo para guardar antes de apagarlo. Guardá los sonidos editados en USER y los proyectos importantes de forma explícita. No sustituye una copia completa.
+
+Los golpes rápidos de batería desde un controlador MIDI conservan su caída natural incluso si envía notas muy cortas. Siguen aplicándose los grupos choke, retrigger y la polifonía disponible.
 
 ## 2. MIDI externo, mezclador y capas
 
