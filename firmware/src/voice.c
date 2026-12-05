@@ -298,7 +298,19 @@ static volatile uint8_t sys_load;
  * of its own while the guard keeps fading voices (two sheds in a second; 5 s calm to go back): the song's polyphony and
  * the heavy reverbs give way before the audio is late. LOAD_EFF(): the LOAD the sound plays (the MENU's, else the
  * governor's) */
+/* Enable only in the live MASHINA product; upstream sequencer fixtures
+ * retain their original count-only policy. No voice-state/ABI expansion. */
+#ifndef MASHINA_WEIGHTED_POLY
+#define MASHINA_WEIGHTED_POLY FELUCCA_NO_SEQUENCER
+#endif
+#if MASHINA_WEIGHTED_POLY
+#define VOICE_REF_COST 4u
+#define VOICE_FADE_RESERVE 8u
+#define VOICE_BASELINE 12u
+static volatile uint8_t gov_cap = VOICE_BASELINE, gov_lite;
+#else
 static volatile uint8_t gov_cap = 16u, gov_lite;
+#endif
 #define LOAD_EFF() (sys_load ? sys_load : gov_lite)
 #define LITE_FM6_POLY 2u
 #define ECO_POLY 4u
@@ -334,13 +346,58 @@ static struct { volatile uint32_t peak, late, shed; } load_diag;
  * up): the room its render gives. A part still has NVOICE of its own (track_t.v: no RAM more); the load budget
  * (load_tight) and the overload guard (audio.c) measure core 0's half with core 1's wait in it, so they hold the
  * render in its time either way; a core 1 given up mid-session: NVOICE again from the next note */
+#if MASHINA_WEIGHTED_POLY
+#define VOICES_2CORE 16u
+#else
 #define VOICES_2CORE 12u
+#endif
 static int mc_two(void);                                /* (fx.c) */
 static uint32_t voice_cap(void)
 {
     uint32_t c = sys_load == LOAD_ECO ? ECO_VOICES : mc_two() ? VOICES_2CORE : NVOICE;
+#if MASHINA_WEIGHTED_POLY
+    return c; /* hard count ceiling; adaptive weighted allowance is separate */
+#else
     return c < gov_cap ? c : gov_cap;
+#endif
 }
+#if MASHINA_WEIGHTED_POLY
+static uint32_t voice_ref_cap(void)
+{
+    uint32_t c=voice_cap();
+    return c<gov_cap?c:gov_cap;
+}
+/* Provisional engine costs. Conservative relative weights, NOT target
+ * timing measurements. FX and track overhead still use measured load. */
+static uint32_t voice_weight(const track_t *t)
+{
+    switch(t->engine){
+    case ENGI_LOFI: case ENGI_NOISE: return 3u;
+    case ENGI_FM6: return 6u;
+    case ENGI_VOICE: case ENGI_BRASS: case ENGI_ATMOS: return 5u;
+    case ENGI_DRUMAC: return 6u;
+    case ENGI_DRUMIND: return 5u;
+    default: return VOICE_REF_COST;
+    }
+}
+typedef struct {uint32_t live,work,count;} voice_work_t;
+static voice_work_t voice_work(const voice_t *exclude)
+{
+    voice_work_t r={0,0,0};
+    for(uint32_t p=0;p<NPART;p++){
+        const track_t *t=&trk[p];
+        uint32_t w=voice_weight(t);
+        for(uint32_t i=0;i<NVOICE;i++){
+            const voice_t *v=&t->v[i];
+            if(!v->active||v==exclude)continue;
+            r.work+=w;
+            if(v->stage!=4u){r.live+=w;r.count++;}
+        }
+    }
+    return r;
+}
+static uint32_t voice_work_limit(void){return voice_ref_cap()*VOICE_REF_COST;}
+#endif
 static uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
 {
     uint32_t p, i, n = 0;
@@ -384,7 +441,22 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
                 c = 3;                                  /* held, not the bass */
             else
                 continue;
+#if MASHINA_WEIGHTED_POLY
+            /* A released voice in attack (notably a short drum trigger)
+             * is not necessarily quiet. Own-envelope engines do not expose
+             * a reliable loudness in env_out; retain age order for those. */
+            if (c==1u && v->stage==1u) c=2u;
+            int quieter=0;
+            if(best<NVOICE && c==cat){
+                const voice_t *old=&(*pp)->v[best];
+                if(c==1u && !ENGINES[t->engine]->ownenv && !ENGINES[(*pp)->engine]->ownenv &&
+                   v->env_out!=old->env_out) quieter=v->env_out<old->env_out;
+                else quieter=(int32_t)(v->age-old->age)<0;
+            }
+            if (c < cat || quieter) {
+#else
             if (c < cat || (c == cat && v->age < (*pp)->v[best].age)) {
+#endif
                 cat = c;
                 best = i;
                 *pp = t;
@@ -408,6 +480,66 @@ static void voice_kill(voice_t *v)                      /* fade out over ~6 ms (
     }
     v->stage = 4;
 }
+
+#if MASHINA_WEIGHTED_POLY
+/* Discard only genuinely quiet fades outside an emergency. In particular,
+ * FM6's internal envelope cannot be inferred from its external ADSR. */
+static int voice_drop_fade(int emergency,const voice_t *exclude)
+{
+    voice_t *best=0;uint32_t rank=0xffffffffu;
+    for(uint32_t p=0;p<NPART;p++){
+        track_t *t=&trk[p];
+        for(uint32_t i=0;i<NVOICE;i++){
+            voice_t *v=&t->v[i];
+            if(v==exclude||!v->active||v->stage!=4u)continue;
+            if(!emergency&&(ENGINES[t->engine]->ownenv||v->env_out>=104))continue;
+            uint32_t r=ENGINES[t->engine]->ownenv?32767u:(uint32_t)clamp(v->env_out,0,32767);
+            if(!best||r<rank){best=v;rank=r;}
+        }
+    }
+    if(!best)return 0;
+    best->active=best->gate=best->stage=0;
+    best->env=best->env_out=0;
+    return 1;
+}
+/* Every new sounding slot pays its weight. A normal in-place retrigger
+ * consumes no additional work. A fade is real CPU work, so reserve at
+ * most two reference voices outside the admission allowance, and none
+ * while tight. Never force a loud hard cut merely to admit another note. */
+static int voice_admit(track_t *t,voice_t *target,int soft)
+{
+    if(target->active&&target->stage!=4u)return 1;
+    uint32_t incoming=voice_weight(t),limit=voice_work_limit();
+    uint32_t ceiling=voice_cap(),total=limit+(load_tight?0u:VOICE_FADE_RESERVE);
+    voice_work_t r=voice_work(target);
+    if(incoming>limit)return 0;
+    while(r.work+incoming>total){
+        if(!voice_drop_fade(0,target))return 0;
+        r=voice_work(target);
+    }
+    while(r.live+incoming>limit||r.count>=ceiling){
+        track_t *vp=0;uint32_t k=voice_victim(t,soft,&vp);
+        if(k==NVOICE)return 0;
+        voice_kill(&vp->v[k]);
+        r.live-=voice_weight(vp);r.count--;
+    }
+    return 1;
+}
+/* Governor reduction acts on actual admitted work, not just future notes.
+ * Protected bass/lead voices are not victims; residual overload is handled
+ * by the existing emergency guard. Fades stay accounted for separately. */
+static void voice_reduce_budget(void)
+{
+    voice_work_t r=voice_work(0);
+    uint32_t limit=voice_work_limit(),ceiling=voice_cap();
+    while(r.live>limit||r.count>ceiling){
+        track_t *vp=0;uint32_t k=voice_victim(0,0,&vp);
+        if(k==NVOICE)break;
+        voice_kill(&vp->v[k]);
+        r.live-=voice_weight(vp);r.count--;
+    }
+}
+#endif
 
 /* (0.6.18) the load budget takes only a tail that is nearly gone: the oldest released voice under -50 dB (any part; 0.6.19, was -30).
  * NVOICE = none: the new voice is added and the tails ring out (0.6.16-17 took the oldest released one, loud or not:
@@ -450,9 +582,13 @@ static int voice_room(track_t *t, int soft)
 
 static voice_t *voice_reuse(track_t *t, voice_t *v)
 {
+#if MASHINA_WEIGHTED_POLY
+    return voice_admit(t,v,0)?v:0;
+#else
     if (v->stage == 4u)
         voice_room(t, 0);                               /* its budget was taken before this block */
     return v;
+#endif
 }
 
 /* POLY allocation (within the engine's voice cap). DRUM: reuse its lane; other engines: the same note.
@@ -495,6 +631,16 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             return voice_reuse(t, &t->v[i]);
         nfree += !t->v[i].active;
     }
+#if MASHINA_WEIGHTED_POLY
+    if(nfree){
+        voice_work_t r=voice_work(0);
+        if(r.count>=voice_cap()||r.live+voice_weight(t)>voice_work_limit()||
+           r.work+voice_weight(t)>voice_work_limit()+(load_tight?0u:VOICE_FADE_RESERVE)){
+            track_t *vp=0;uint32_t k=voice_victim(t,0,&vp);
+            if(k<np&&vp==t)return &t->v[k]; /* in-place, no extra work */
+        }
+    }
+#else
     if (nfree && (voices_busy() >= voice_cap() || load_tight)) {   /* (0.6.16: the load budget too; 0.6.18: a dying tail) */
         track_t *vp = 0;
         uint32_t full = voices_busy() >= voice_cap(), k = full ? voice_victim(t, 0, &vp) : quiet_tail(&vp);
@@ -505,6 +651,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             voice_trims += !full;                       /* (the load budget's quiet tail, not a steal) */
         }
     }
+#endif
     if (t->p[P_ALLOC] || t->p[P_GLIDE]) {
         for (i = 0; i < np; i++) {
             int32_t d = t->v[i].pitch_cur - (int32_t)note * 16;
@@ -527,7 +674,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
         t->rr = (uint8_t)((best == np ? t->rr : best) + 1u) % np;
     }
     if (best < np)
-        return &t->v[best];
+        return voice_reuse(t,&t->v[best]);
     for (i = 0; i < np; i++)                             /* the lowest held note is protected */
         if (t->v[i].gate && (low == np || t->v[i].note < t->v[low].note))
             low = i;
@@ -640,8 +787,12 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
             k = k * (NVOICE - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
         v->fine = nv > 1u ? k * t->p[P_DETUNE] * 56 / 889 : 0;   /* up to ~±40 cents */
         if (retrig || !v->active || !v->gate) {
+#if MASHINA_WEIGHTED_POLY
+            if(!voice_admit(t,v,i>0))continue;
+#else
             if ((!v->active || v->stage == 4u) && !voice_room(t, i > 0))
-                continue;                                   /* no room for this extra UNISON voice */
+                continue;
+#endif                                   /* no room for this extra UNISON voice */
             /* level: about the same sum for 8 or 4 voices at random phases */
             voice_start(t, v, note, nv >= NVOICE ? vel * 36u / 100u : nv > 1u ? vel / 2u : vel, glide);
             if (nv > 1u && i && !ENGINES[t->engine]->sampled) {   /* random start phases: */
@@ -891,6 +1042,7 @@ static void trk_note_on_raw(track_t *t, uint32_t note, uint32_t vel)
         voice_t *v = voice_alloc(t, note);
         t->nmono = 0;                                   /* no stale mono stack after a mode change */
         t->mono_note = 0;
+        if(!v)return; /* no safe admission slot under weighted pressure */
         v->fine = 0;
         voice_start(t, v, note, vel, t->p[P_GLIDE] != 0 && !ENGINES[t->engine]->oneshot);
         return;
