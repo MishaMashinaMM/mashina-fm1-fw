@@ -459,6 +459,35 @@ static void weighted_governor_test(void)
     for(uint32_t i=0;i<80;i++)gov_tick(1,0,0,0);
     check("weighted: low demand under FX load keeps future capacity",gov_cap==12);
     check("weighted: nested tick subtraction saturates",shed_check(0)==0);
+    /* Start from the actual default allowance, not a prequalified cap.
+     * Four-track chord bursts with measured low-load halves between
+     * keys should not steal voices simply because the slow governor
+     * has not yet accumulated 24 halves of recovery. */
+    fresh();mc_host_v12=1;gov_cap=VOICE_BASELINE;gov_lite=0;
+    gov_hot=gov_calm=gov_win=gov_lcalm=gov_gap=0;
+    gov_sheds=gov_floor=gov_max_last=voice_expand_credit=0;
+    gov_tick(0,0,1,0);
+    for(uint32_t k=0;k<4;k++){
+        trk[k].p[P_VOICE]=V_POLY;trk[k].p[P_AMODE]=0;
+        trk[k].p[P_SUS]=127;trk[k].p[P_REL]=k<2?100:25;
+    }
+    uint32_t steals=voice_kills;
+    for(uint32_t note=0;note<5;note++){
+        for(uint32_t k=0;k<4;k++)trk_note_on(&trk[k],48u+note*3u,100);
+        check("weighted: all four layers remain held after each key",voices_busy()==4u*(note+1u));
+        gov_tick(0,0,1,0);
+    }
+    check("weighted: cold allowance expands to 20 without steals",gov_cap==20 && voices_busy()==20 && voice_kills==steals);
+    /* No growth is possible during actual deadline pressure or with
+     * insufficient CPU configuration, even if credit was granted earlier. */
+    fresh();mc_host_v12=1;gov_cap=VOICE_BASELINE;gov_max_last=20;
+    voice_expand_credit=4;load_tight=1;voice_expand_for(52);
+    check("weighted: tight load vetoes fast expansion",gov_cap==VOICE_BASELINE);
+    load_tight=0;mc_host_v12=0;voice_expand_for(52);
+    check("weighted: one core vetoes fast expansion",gov_cap==VOICE_BASELINE);
+    mc_host_v12=1;sys_load=LOAD_ECO;voice_expand_for(52);
+    check("weighted: ECO vetoes fast expansion",gov_cap==VOICE_BASELINE);
+    sys_load=LOAD_FULL;voice_expand_credit=0;
 }
 #endif
 int main(int argc, char **argv)
