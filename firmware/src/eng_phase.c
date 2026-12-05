@@ -149,8 +149,11 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     depth = clamp(depth + (m->shape - (64 << 8)), 0, 127 << 8);
     dcw = (uint32_t)depth * 65535u / (127u << 8);
     dcw = (dcw * 56000u) >> 16;                              /* the classic range of the bend */
-    inc2 = pitch_inc(clamp(m->pitch16 + d16, 0, 2047));
-    inc2 = fine_pitch_inc(inc2, (rem * 2367 / 16000) + m->fine);
+    inc2=0;
+    if(line2){
+        inc2 = pitch_inc(clamp(m->pitch16 + d16, 0, 2047));
+        inc2 = fine_pitch_inc(inc2, (rem * 2367 / 16000) + m->fine);
+    }
     if (t->mo_cur || t->mo_prev) {
         int32_t pos = (int32_t)w1 * 256 + t->mo_cur * 3 / 127, p0 = (int32_t)w1 * 256 + t->mo_prev * 3 / 127;   /* (x 768 / (127 << 8)) */
         w1 = ((uint32_t)pos >> 8) & 7u;
@@ -160,14 +163,23 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         pd_setup(&bm, (w1 + 1u) & 7u, dcw);
     }
     pd_setup(&b1, w1, dcw);
-    pd_setup(&b2, w2 ? w2 - 1u : w1, dcw);                   /* WAVE2 (every other cycle) */
+    const pd_t *alt=&b1;
+    if(w2 && w2-1u!=w1){
+        pd_setup(&b2,w2-1u,dcw);
+        alt=&b2;
+    }
+    /* Even with FB=0, retain the two previous samples for future ramps. */
+    const int feedback=fb||dfb;
     for (i = 0; i < n; i++) {
         uint32_t old = ph0;
         int32_t s;
         {
-            uint32_t pp = ((ph0 >> 16) + (uint32_t)((((f1 + f2) >> 1) * (fb >> 8)) >> 8)) & 0xFFFFu;
-            fb += dfb;
-            s = pd_wave(tg0 ? &b2 : &b1, pp);
+            uint32_t pp=ph0>>16;
+            if(feedback){
+                pp=(pp+(uint32_t)((((f1+f2)>>1)*(fb>>8))>>8))&0xffffu;
+                fb+=dfb;
+            }
+            s = pd_wave(tg0 ? alt : &b1, pp);
             if (mf && !tg0)
                 s += ((pd_wave(&bm, pp) - s) * (mf >> 8)) >> 8;
             mf += dmf;
@@ -179,7 +191,7 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
             tg0 ^= 1;
         if (line2) {
             uint32_t old2 = ph1;
-            int32_t s2 = pd_wave(tg1 ? &b2 : &b1, ph1 >> 16);
+            int32_t s2 = pd_wave(tg1 ? alt : &b1, ph1 >> 16);
             ph1 += inc2;
             if (ph1 < old2)
                 tg1 ^= 1;

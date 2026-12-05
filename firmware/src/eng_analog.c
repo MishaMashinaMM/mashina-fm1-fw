@@ -76,7 +76,8 @@ static __attribute__((noinline)) void analog_morph(track_t *t, voice_t *v, int32
     int32_t dq = ((mpos1 - mpos0) << 8) / (int32_t)(n ? n : 1u);
     for (i = 0; i < n; i++) {
         int32_t mpos = mpos0 + ((dq * (int32_t)i) >> 8);
-        int32_t s = mulq15(an_morph(mpos, ph0, inc1), m1) + mulq15(an_morph(mpos, ph1, inc2), m2);
+        int32_t s=mulq15(an_morph(mpos,ph0,inc1),m1);
+        if(m2)s+=mulq15(an_morph(mpos,ph1,inc2),m2);
         ph0 += inc1;
         ph1 += inc2;
         if (nz)
@@ -124,22 +125,19 @@ static __attribute__((noinline)) void analog_ext(track_t *t, voice_t *v, int32_t
     if (wave < AW_SYNC)                                 /* (JIANT 0.5: HP BP COMB) the plain WAVEs: osc 2 as analog_render */
         inc2 = det || p[P_E7] ? fine_pitch_inc(cents_inc(m->pitch16 + p[P_E7] * 16, det, 0), m->fine) : inc1;
     for (i = 0; i < n; i++) {
-        int32_t a = osc_saw(ph0, inc1), b, s;
-        if (wave < AW_SYNC) {
-            switch (wave) {
-            case 1: a = osc_pulse(ph0, inc1, 0x80000000u); b = osc_pulse(ph1, inc2, 0x80000000u); break;
-            case 2: a = osc_tri(ph0); b = osc_tri(ph1); break;
-            case 3: a = osc_sine(ph0); b = osc_sine(ph1); break;
-            case 4: a = osc_pulse(ph0, inc1, pw); b = osc_pulse(ph1, inc2, pw); break;
-            default: b = osc_saw(ph1, inc2); break;
+        int32_t a,b=0,s;
+        if(wave<AW_SYNC){
+            a=wave==4?osc_pulse(ph0,inc1,pw):an_osc(wave,ph0,inc1);
+            if(m2)b=wave==4?osc_pulse(ph1,inc2,pw):an_osc(wave,ph1,inc2);
+        }else{
+            a=osc_saw(ph0,inc1);
+            if(wave==AW_SAW3){
+                if(m2)b=(osc_saw(ph1,inc2)+osc_saw(ph2,inc3))>>1;
+                ph2+=inc3;
+            }else if(m2){
+                b=wave==AW_SYNC?osc_saw(ph1,inc2):
+                  ((a>>1)*(osc_sine(ph1)>>1))>>13;
             }
-        } else if (wave == AW_SAW3) {
-            b = (osc_saw(ph1, inc2) + osc_saw(ph2, inc3)) >> 1;
-            ph2 += inc3;
-        } else if (wave == AW_SYNC) {
-            b = osc_saw(ph1, inc2);
-        } else {
-            b = ((a >> 1) * (osc_sine(ph1) >> 1)) >> 13;   /* RING (32 bits) */
         }
         ph1 += inc2;
         if (wave == AW_SYNC && ph0 + inc1 < ph0)        /* osc 1 starts a cycle: osc 2 with it */
@@ -178,29 +176,9 @@ static __attribute__((noinline)) void analog_render(track_t *t, voice_t *v, int3
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     tsvf_coef(&flt, cut, p[P_E5]);
     for (i = 0; i < n; i++) {
-        int32_t a, b, s;
-        switch (wave) {
-        case 1:
-            a = osc_pulse(ph0, inc1, 0x80000000u);
-            b = osc_pulse(ph1, inc2, 0x80000000u);
-            break;
-        case 2:
-            a = osc_tri(ph0);
-            b = osc_tri(ph1);
-            break;
-        case 3:
-            a = osc_sine(ph0);
-            b = osc_sine(ph1);
-            break;
-        case 4:
-            a = osc_pulse(ph0, inc1, pw);
-            b = osc_pulse(ph1, inc2, pw);
-            break;
-        default:
-            a = osc_saw(ph0, inc1);
-            b = osc_saw(ph1, inc2);
-            break;
-        }
+        int32_t a=wave==4?osc_pulse(ph0,inc1,pw):an_osc(wave,ph0,inc1);
+        int32_t b=m2?(wave==4?osc_pulse(ph1,inc2,pw):an_osc(wave,ph1,inc2)):0;
+        int32_t s;
         ph0 += inc1;
         ph1 += inc2;
         s = mulq15(a, m1) + mulq15(b, m2);

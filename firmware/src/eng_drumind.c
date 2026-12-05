@@ -106,7 +106,7 @@ static int32_t ind_gate(uint32_t age, int32_t rate, int32_t shape, uint32_t rng)
     uint32_t period = (uint32_t)clamp(rate, 120, 9000);
     uint32_t phase = (age + ((rng >> 22) & 31u)) % period;
     uint32_t duty = (uint32_t)clamp(shape, 15, 235);
-    return phase * 256u / period < duty ? 256 : 18;
+    return phase*256u<duty*period?256:18; /* exact integer inequality */
 }
 static void ind_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
@@ -153,21 +153,27 @@ static void ind_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     const int32_t texture=clamp(165+(crunch-64)*2+kit[5],20,410);
     const int32_t bodymix=clamp(155+(weight-64)*3+kit[2],10,450);
     const int32_t brightness=clamp(155+(air-64)*3+kit[4],10,450);
+    const int32_t rough_k=clamp(2400+(crunch-64)*190,280,24000);
+    const uint32_t sweep_period=(uint32_t)clamp(6+(127-motion)/9,6,24);
+    const uint32_t whistle_rise=(uint32_t)(1800+(127-motion)*60);
+    const int32_t grain_change=grain-t->p[P_E0],weight_change=weight-t->p[P_E2];
+    const int32_t motion_change=motion-t->p[P_E4],crunch_change=crunch-t->p[P_E6];
     for(uint32_t i=0;i<n;i++,age++,amp+=step_b,trans+=step_t){
         int32_t white=(int32_t)(ind_random(&seed)>>16)-32768;
         int32_t impulse=(int32_t)(ind_random(&seed)>>16)-32768;
-        slow+=(int32_t)(((int64_t)(white-slow)*low_k)>>15);
-        lp+=(int32_t)(((int64_t)(white-lp)*mid_k)>>15);
-        mid+=(int32_t)(((int64_t)(white-mid)*high_k)>>15);
-        rough+=(int32_t)(((int64_t)(impulse-rough)*
-                           clamp(2400+(crunch-64)*190,280,24000))>>15);
+        /* All four noise states remain in [-32768,32767].
+         * 65535*30500 < INT32_MAX, including pad tuning at its limits. */
+        slow+=((white-slow)*low_k)>>15;
+        lp+=((white-lp)*mid_k)>>15;
+        mid+=((white-mid)*high_k)>>15;
+        rough+=((impulse-rough)*rough_k)>>15;
         int32_t bass=slow,body=lp-slow,hiss=white-mid,grit=impulse-rough;
         /* Moving, damped band-pass: whistle = narrow air jet, screech =
          * friction, METAL = bright rattling plate resonances. Aperiodic
          * noise excitation; no harmonic or fixed-pitch sine oscillators. */
         int32_t jet=0;
         if(kind==IND_WHISTLE||kind==IND_SCREECH||kind==IND_METAL){
-            uint32_t sweep=(age/(uint32_t)clamp(6+(127-motion)/9,6,24))%128u;
+            uint32_t sweep=(age/sweep_period)%128u;
             int32_t center=kind==IND_WHISTLE?4100:
                            kind==IND_METAL?8700:10500;
             int32_t f=clamp(center+(int32_t)sweep*
@@ -197,8 +203,7 @@ static void ind_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
             pulse=135+(int32_t)(ind_random(&seed)&127u);
             mix=hiss*2+grit*2+body;break;
         case IND_WHISTLE:
-            pulse=age<(uint32_t)(1800+(127-motion)*60)?
-                (int32_t)(age*256u/(uint32_t)(1800+(127-motion)*60)):256;
+            pulse=age<whistle_rise?(int32_t)(age*256u/whistle_rise):256;
             mix=jet*5+hiss/6;break;
         case IND_SCREECH:
             pulse=(ind_random(&seed)&15u)<(uint32_t)(5+motion/14)?256:48;
@@ -245,10 +250,6 @@ static void ind_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
          * force/body; crunch exposes air grit. Motion adjusts irregular
          * impulse density on all 12 instruments, not only the motors. */
         {
-            int32_t grain_change=grain-t->p[P_E0];
-            int32_t weight_change=weight-t->p[P_E2];
-            int32_t motion_change=motion-t->p[P_E4];
-            int32_t crunch_change=crunch-t->p[P_E6];
             if(grain_change && (kind==IND_SCRAPE || kind==IND_EXPLOSION))
                 raw+=((int64_t)grit*amp*grain_change)>>32;
             if(weight_change && (kind==IND_SCREECH || kind==IND_EXPLOSION))
@@ -281,7 +282,7 @@ static void ind_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         else if(kit[4]>0) raw+=((int64_t)upper*kit[4]*2)/100;
         /* Filter the pre-EQ source so repeated live BRIGHT moves don't
          * feed the boosted high band back into the low-pass baseline. */
-        bright_lp+=(int32_t)(((int64_t)(source-bright_lp)*3500)>>15);
+        bright_lp+=((source-bright_lp)*3500)>>15;
         /* ATTACK acts on the complete output of every industrial sound,
          * not merely the existing short noise transient. During the first
          * ~80 ms, 0% softens the hit towards silence, while 200% roughly

@@ -67,11 +67,14 @@ static void atmos_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     tsvf_coef(&flt, ((int32_t)p[P_E4] << 8) + m->cutoff, p[P_E5]);
     for (i = 0; i < n; i++) {
         int32_t a = atmos_osc(wave, ph, inc);
-        int32_t b = atmos_osc((wave + 1u) & 3u, ph2, inc2);
+        int32_t b=(morph||flow||density)?atmos_osc((wave+1u)&3u,ph2,inc2):0;
         /* Cheap triangle movement, no per-sample trigonometry or extra LFO buffers. */
-        int32_t lfo = (int32_t)(slow >> 16) - 32768;
-        lfo = 32767 - (lfo < 0 ? -lfo : lfo) * 2;
-        int32_t moving = (int32_t)(((int64_t)lfo * flow) >> 15);
+        int32_t lfo=0;
+        if(flow||breath){
+            lfo=(int32_t)(slow>>16)-32768;
+            lfo=32767-(lfo<0?-lfo:lfo)*2;
+        }
+        int32_t moving=(lfo*flow)>>15; /* bounded signed 32-bit product */
         int32_t mix = clamp(morph + moving, 0, 32767);
         int32_t s = mulq15(a, 32767 - mix) + mulq15(b, mix);
         s = mulq15(s, 32767 - density / 2) + mulq15(b, density / 2);

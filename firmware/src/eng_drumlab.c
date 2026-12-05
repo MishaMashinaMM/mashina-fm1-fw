@@ -227,10 +227,13 @@ static void drumlab_render(track_t *t, voice_t *v, int32_t *out,
         perf_patch.drive = (uint8_t)clamp((int32_t)patch->drive + state->perf_timbre / 2, 0, 127);
         patch = &perf_patch;
     }
-    if (drumlab_global_ready[t - trk]) {
-        /* Reuse the scratch patch even when V>S is disabled. */
-        if (patch != &perf_patch) { perf_patch = *patch; patch = &perf_patch; }
-        drumlab_global_patch((uint32_t)(t - trk), &perf_patch);
+    if(drumlab_global_ready[t-trk]){
+        uint32_t k;
+        for(k=0;k<8u;k++)if(drumlab_global[t-trk][k]!=100u)break;
+        if(k<8u){
+            if(patch!=&perf_patch){perf_patch=*patch;patch=&perf_patch;}
+            drumlab_global_patch((uint32_t)(t-trk),&perf_patch);
+        }
     }
     if (patch->kind == DLAB_HEAVY_SNARE)
         dlab_run_heavy_snare(state, patch, hit, n);
