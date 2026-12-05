@@ -220,6 +220,13 @@ static int32_t prof_document(int32_t y, int draw)
     fmt_int(b + str_len(b), (int32_t)voice_cap());
     str_cpy(b + str_len(b), LOAD_EFF() == LOAD_ECO ? " ECO" : LOAD_EFF() ? " LITE" : " FULL", 6);
     y = menu_text(b, y + 4, T_TEXT, draw);
+#if MASHINA_WEIGHTED_POLY
+    str_cpy(b,"WORK ",sizeof b);
+    fmt_int(b+5,(int32_t)voice_work(0).work);
+    str_cpy(b+str_len(b),"/",2);
+    fmt_int(b+str_len(b),(int32_t)voice_work_limit());
+    y=menu_text(b,y,T_TEXT,draw);
+#endif
     y = menu_text(cpu_status(), y, T_TEXT, draw);
     cpt_line(b);
     y = menu_text(b, y, T_TEXT, draw);

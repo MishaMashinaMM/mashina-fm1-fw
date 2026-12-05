@@ -49,7 +49,8 @@ int main(void)
     assert(w.work==48 && w.live==44);
     gov_cap=8;voice_reduce_budget();
     w=voice_work(0);assert(w.live<=32 && w.work==48);
-    assert(trk[0].v[1].active && trk[0].v[1].gate);
+    for(uint32_t i=1;i<NTRK;i++)
+        assert(trk[i].v[0].active && trk[i].v[0].gate);
     for(uint32_t i=0;i<32;i++){
         int32_t out[2*CTL];mix_block(out,CTL);
     }
