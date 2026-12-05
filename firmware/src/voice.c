@@ -347,7 +347,7 @@ static struct { volatile uint32_t peak, late, shed; } load_diag;
  * (load_tight) and the overload guard (audio.c) measure core 0's half with core 1's wait in it, so they hold the
  * render in its time either way; a core 1 given up mid-session: NVOICE again from the next note */
 #if MASHINA_WEIGHTED_POLY
-#define VOICES_2CORE 16u
+#define VOICES_2CORE 20u
 #else
 #define VOICES_2CORE 12u
 #endif

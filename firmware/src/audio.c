@@ -149,7 +149,8 @@ static void gov_tick(int over, int hot, int under, int shed)
     uint32_t c=gov_cap>maximum?maximum:gov_cap,old=gov_cap;
     voice_work_t r=voice_work(0);
     uint32_t busy=(r.work+VOICE_REF_COST-1u)/VOICE_REF_COST;
-    if(gov_max_last!=maximum){
+    uint32_t core_changed=gov_max_last!=maximum;
+    if(core_changed){
         gov_max_last=(uint8_t)maximum;gov_calm=gov_hot=gov_gap=0;
     }
     if(shed){
@@ -181,7 +182,7 @@ static void gov_tick(int over, int hot, int under, int shed)
     if(gov_win)gov_win--;
     if(gov_lite&&(under?++gov_lcalm>=1720u:(gov_lcalm=0,0)))gov_lite=0;
     gov_cap=(uint8_t)c;
-    if(c<old)voice_reduce_budget();
+    if(c<old||core_changed)voice_reduce_budget();
 #else
     uint32_t c = gov_cap > NVOICE + 4u ? NVOICE + 4u : gov_cap;
     if (shed) {
