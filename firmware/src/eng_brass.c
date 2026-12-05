@@ -64,6 +64,7 @@ static void brass_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     const int32_t fatmix = fat * 105;  /* up to 40% detuned layer */
     const int32_t metalmix = metal * 192;
     const int32_t crushbits = crush ? 1 + crush / 20 : 0;
+    const int32_t drive=32768+grind*680;
     int32_t y1 = v->s[0], y2 = v->s[1], y3 = v->s[2], y4 = v->s[3];
     int32_t airlp = v->s[4], pressure_env = v->s[5], nst = v->s[6];
     /* Pressure ramps toward the played breath level, rather than changing pitch.
@@ -94,7 +95,7 @@ static void brass_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
          * while never leaving the note detuned or changing its fundamental. */
         pressure_env += (breath_target - pressure_env) >> attack_shift;
         saw = osc_saw(ph, inc);
-        pulse = osc_pulse(ph, inc, (uint32_t)oq);
+        pulse = buzz ? (saw-osc_saw(ph+oq,inc))>>1 : 0;
         subph += inc >> 1;
         fatph += fatinc;
         ph += inc;
@@ -136,7 +137,6 @@ static void brass_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         if (metal)
             s += mulq15(mulq15(s, osc_sine(fatph)) - s, metalmix);
         if (grind) {
-            const int32_t drive = 32768 + grind * 680;
             s = softclip(((clamp(s, -32767, 32767) >> 2) * (drive >> 2)) >> 11);
         }
         if (crushbits)

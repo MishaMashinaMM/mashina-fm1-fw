@@ -416,11 +416,55 @@ static void mono_output_test(void)
     audio_out_mono=0;
 }
 
+#if MASHINA_WEIGHTED_POLY
+static void weighted_governor_test(void)
+{
+    fresh();
+    sys_load=LOAD_FULL;mc_off=0;mc_host_v12=1;
+    gov_cap=VOICE_BASELINE;gov_lite=0;gov_hot=gov_calm=gov_win=gov_lcalm=gov_gap=0;
+    gov_sheds=gov_floor=gov_max_last=0;
+    for(uint32_t i=0;i<240;i++)gov_tick(1,1,0,0);
+    check("weighted: idle FX/IRQ pressure does not collapse capacity",gov_cap==VOICE_BASELINE);
+    for(uint32_t i=0;i<240;i++)gov_tick(0,0,1,0);
+    check("weighted: idle alone never qualifies extra capacity",gov_cap==VOICE_BASELINE);
+    for(uint32_t i=0;i<12;i++){
+        track_t *t=&trk[i%NTRK];t->p[P_VOICE]=V_POLY;
+        t->p[P_AMODE]=0;t->p[P_SUS]=127;
+        trk_note_on(t,48u+i,100);
+    }
+    check("weighted: qualified real demand reaches baseline",voice_work(0).live==48);
+    for(uint32_t i=0;i<48;i++)gov_tick(0,0,1,0);
+    check("weighted: sustained real headroom qualifies 16 references",gov_cap==16);
+    for(uint32_t i=12;i<16;i++)trk_note_on(&trk[i%NTRK],48u+i,100);
+    for(uint32_t i=0;i<7;i++)gov_tick(1,1,0,0);
+    check("weighted: short attack pressure does not reduce cap",gov_cap==16);
+    gov_tick(1,1,0,0);
+    check("weighted: sustained pressure lowers budget and trims admitted work",gov_cap==15 && voice_work(0).live<=60);
+    gov_tick(1,1,0,1);
+    check("weighted: emergency reduces near-cap allowance",gov_cap==13 && voice_work(0).live<=52);
+    uint32_t before=voice_work(0).work;
+    shed_voice();
+    check("weighted: emergency removes existing fade work",voice_work(0).work<before);
+    mc_host_v12=0;gov_tick(0,0,1,0);
+    check("weighted: one-core fallback clamps allowance",gov_cap<=8 && voice_cap()==8);
+    fresh();mc_host_v12=1;gov_cap=12;gov_lite=0;gov_max_last=0;
+    trk[0].p[P_VOICE]=V_MONO;trk_note_on(&trk[0],48,100);
+    for(uint32_t i=0;i<80;i++)gov_tick(1,0,0,0);
+    check("weighted: low demand under FX load keeps future capacity",gov_cap==12);
+    check("weighted: nested tick subtraction saturates",shed_check(0)==0);
+}
+#endif
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     /* Each audio fixture starts from a fresh process: simulating a power-on
      * requires zeroed FX/delay/DSP state, not just reset track structures. */
+#if MASHINA_WEIGHTED_POLY
+    if (argc == 2 && !strcmp(argv[1], "weighted")) {
+        weighted_governor_test();
+        return !!bad;
+    }
+#endif
     if (argc == 2 && !strcmp(argv[1], "mono")) {
         mono_output_test();
     } else if (argc == 2 && !strcmp(argv[1], "boot")) {

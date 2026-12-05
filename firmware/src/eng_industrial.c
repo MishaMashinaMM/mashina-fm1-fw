@@ -45,6 +45,18 @@ static void industrial_note_on(track_t *t, voice_t *v)
     v->s[4] = 0;                       /* decimation counter */
 }
 
+/* Pure oscillator lookup: FOLLOW is resolved once per control block.
+ * Inactive oscillators still advance phase for smooth live parameter changes. */
+static inline int32_t industrial_osc(uint32_t w,uint32_t ph,uint32_t inc)
+{
+    switch(w){
+    case 2: return osc_pulse(ph,inc,0x80000000u);
+    case 3: return osc_tri(ph);
+    case 4: return osc_sine(ph);
+    case 5: return osc_pulse(ph,inc,0x50000000u);
+    default:return osc_saw(ph,inc);
+    }
+}
 static void industrial_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -67,41 +79,24 @@ static void industrial_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, 
     int32_t cut = ((int32_t)p[P_E6] << 8) + m->cutoff;
     tsvf_t flt;
     tsvf_coef(&flt, cut, p[P_E7]);
+    uint32_t w1=wave==1?5u:wave==4?3u:wave==5?2u:1u;
+    if(!w2)w2=wave==1?5u:wave==2||wave==5?2u:wave==3?4u:wave==4?3u:1u;
+    const int use_second=mix||metal;
     for (i = 0; i < n; i++) {
-        int32_t a, b, s, ring;
-        switch (wave) {
-        case 1: a = osc_pulse(ph0, inc, 0x50000000u); break;
-        case 2: a = osc_saw(ph0, inc); break;
-        case 3: a = osc_saw(ph0, inc); break;
-        case 4: a = osc_tri(ph0); break;
-        case 5: a = osc_pulse(ph0, inc, 0x80000000u); break;
-        default: a = osc_saw(ph0, inc); break;
-        }
-        switch (w2) {
-        case 1: b = osc_saw(ph1, inc2); break;
-        case 2: b = osc_pulse(ph1, inc2, 0x80000000u); break;
-        case 3: b = osc_tri(ph1); break;
-        case 4: b = osc_sine(ph1); break;
-        case 5: b = osc_pulse(ph1, inc2, 0x50000000u); break;
-        default: /* FOLLOW reproduces the previous engine's paired waveform. */
-            b = wave == 1 ? osc_pulse(ph1, inc2, 0x50000000u) :
-                wave == 2 ? osc_pulse(ph1, inc2, 0x80000000u) :
-                wave == 3 ? osc_sine(ph1) :
-                wave == 4 ? osc_tri(ph1) :
-                wave == 5 ? osc_pulse(ph1, inc2, 0x80000000u) :
-                osc_saw(ph1, inc2);
-            break;
-        }
+        int32_t a=industrial_osc(w1,ph0,inc);
+        int32_t b=use_second?industrial_osc(w2,ph1,inc2):0;
+        int32_t s;
         ph0 += inc;
         ph1 += inc2;
         subph += inc >> 1;
-        /* Main oscillator stays dominant. A quiet sub keeps the low octave present. */
         s = a + mulq15(b - a, mix);
-        s = mulq15(s, 32767 - submix) + mulq15(osc_sine(subph), submix);
-        ring = mulq15(a, b);
-        s += mulq15(ring - s, metal);
-        /* Feedback is pre-filtered and limited so that it cannot grow unbounded. */
-        s = clamp(s + mulq15(prev, feed), -32767, 32767);
+        /* Preserve the original Q15 attenuation even at SUB=0.
+         * Multiplication by 32767 is not an exact identity. */
+        s = mulq15(s, 32767 - submix);
+        if(submix)s+=mulq15(osc_sine(subph),submix);
+        if(metal)s+=mulq15(mulq15(a,b)-s,metal);
+        if(feed)s+=mulq15(prev,feed);
+        s=clamp(s,-32767,32767);
         s = softclip(((s >> 2) * (gain >> 2)) >> 11);
         prev = s;
         if (count-- <= 0) {

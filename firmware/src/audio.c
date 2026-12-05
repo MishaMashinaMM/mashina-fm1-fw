@@ -138,8 +138,51 @@ static uint8_t tight_calm;                             /* halves in a row under 
 #define GOV_HOT_1C ((HALF_FRAMES * 1000000u / FS) * 70u / 100u * FM1_TICKS_PER_US)
 static uint16_t gov_hot, gov_calm, gov_win, gov_lcalm;
 static uint8_t gov_sheds, gov_floor;
+#if MASHINA_WEIGHTED_POLY
+static uint8_t gov_max_last;
+static uint16_t gov_gap;
+#endif
 static void gov_tick(int over, int hot, int under, int shed)
 {
+#if MASHINA_WEIGHTED_POLY
+    uint32_t maximum=voice_cap(),baseline=maximum<VOICE_BASELINE?maximum:VOICE_BASELINE;
+    uint32_t c=gov_cap>maximum?maximum:gov_cap,old=gov_cap;
+    voice_work_t r=voice_work(0);
+    uint32_t busy=(r.work+VOICE_REF_COST-1u)/VOICE_REF_COST;
+    if(gov_max_last!=maximum){
+        gov_max_last=(uint8_t)maximum;gov_calm=gov_hot=gov_gap=0;
+    }
+    if(shed){
+        if(busy+2u>=c&&busy>4u&&c>4u)c=c>6u?c-2u:4u;
+        gov_calm=gov_hot=gov_gap=0;
+        if(!gov_win)gov_sheds=0;
+        gov_win=344u;
+        if(++gov_sheds>=2u){gov_lite=LOAD_LITE;gov_lcalm=0;}
+    }else if(over||hot){
+        gov_calm=gov_gap=0;
+        if(!busy)gov_hot=gov_floor=0;
+        else if(++gov_hot>=(hot?8u:24u)){
+            gov_hot=0;
+            if(busy+2u>=c&&c>4u)c--;
+            else if(hot&&++gov_floor>=8u){gov_lite=LOAD_LITE;gov_lcalm=gov_floor=0;}
+        }
+    }else{
+        gov_hot=gov_floor=0;
+        if(!under)gov_calm=gov_gap=0;
+        else if(c<maximum&&(c<baseline||busy+4u>=c)){
+            gov_gap=0;
+            if(++gov_calm>=24u){
+                uint32_t target=c<baseline?baseline:maximum;
+                c=c+2u>target?target:c+2u;gov_calm=0;
+            }
+        }else if(c>=maximum)gov_calm=gov_gap=0;
+        else if(gov_calm&&++gov_gap>=688u)gov_calm=gov_gap=0;
+    }
+    if(gov_win)gov_win--;
+    if(gov_lite&&(under?++gov_lcalm>=1720u:(gov_lcalm=0,0)))gov_lite=0;
+    gov_cap=(uint8_t)c;
+    if(c<old)voice_reduce_budget();
+#else
     uint32_t c = gov_cap > NVOICE + 4u ? NVOICE + 4u : gov_cap;
     if (shed) {
         c = c > 6u ? c - 2u : 4u;
@@ -162,10 +205,11 @@ static void gov_tick(int over, int hot, int under, int shed)
     }
     if (gov_lite && (under ? ++gov_lcalm >= 1720u : (gov_lcalm = 0, 0))) gov_lite = 0;
     gov_cap = (uint8_t)c;
+#endif
 }
 static __attribute__((noinline)) uint32_t shed_check(uint32_t all)
 {
-    uint32_t r = all - t5_nested_ticks;                /* (0.6.19) the budget on the render alone: a key scan or
+    uint32_t r = all > t5_nested_ticks ? all - t5_nested_ticks : 0u;                /* (0.6.19) the budget on the render alone: a key scan or
                                                          * USB burst nested in it is not the sound's */
     uint32_t eco = sys_load == LOAD_ECO, one = TIGHT_1C();
     if (r > (eco ? TIGHT_ON_ECO : one ? TIGHT_ON_1C : TIGHT_ON)) {   /* (voice.c load_tight: no voice added while set) */
@@ -180,11 +224,15 @@ static __attribute__((noinline)) uint32_t shed_check(uint32_t all)
         shed_req = 1;
     gov_tick(r > (eco ? TIGHT_ON_ECO : one ? TIGHT_ON_1C : TIGHT_ON), r > (eco ? GOV_HOT_ECO : one ? GOV_HOT_1C : GOV_HOT),
              r < (eco ? TIGHT_OFF_ECO : one ? TIGHT_OFF_1C : TIGHT_OFF), shed_req);
-    return (all - t5_nested_ticks) / FM1_TICKS_PER_US;
+    return r / FM1_TICKS_PER_US;
 }
 
 static void shed_voice(void)
 {
+#if MASHINA_WEIGHTED_POLY
+    /* Repeated deadline pressure: retire existing fade work first. */
+    if(voice_drop_fade(1,0)){shed_count++;return;}
+#endif
     uint32_t p, i;
     voice_t *best = 0;
     for (p = 0; p < NPART; p++)

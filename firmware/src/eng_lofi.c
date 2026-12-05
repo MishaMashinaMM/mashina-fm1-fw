@@ -289,6 +289,7 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
     uint32_t t0 = (uint32_t)BYTE_T0[f & 31u] << 9;    /* (0.5.1: the formula's start) */
     uint32_t mul = lofi_motion(p[P_E4]), ts = v->ph[1], var = vr;   /* (0.5.4) MOTN: the slow time, Q8 */
     hold *= 1 + (p[P_E5] >> 3);                         /* (0.5.4) GRIT: each sample held up to 16 x longer */
+    const uint32_t ts_step=((ti>>8)*mul)>>16;
     for (i = 0; i < n; i++) {
         if (--cnt <= 0) {
             uint32_t te = mul == 256u ? tt : (tt & 255u) | ((ts >> 8) & ~255u);   /* (MOTN: the slow bits at their own
@@ -303,7 +304,7 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
         tf += ti;
         tt += tf >> 24;
         tf &= 0xFFFFFFu;
-        ts += ((ti >> 8) * mul) >> 16;
+        ts += ts_step;
         l1 += ((held >> 1) - l1) >> 1;                  /* (JIANT 0.5) the 8-bit steps rounded: two one-poles before
                                                          * the filter (BYTE was knife-sharp); 0.9.11: at ~4.9 kHz, were
                                                          * ~6.3 (x 0.6): their images softer, the steps' edges filed */
@@ -337,6 +338,7 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
     int32_t rs = p[P_FRES] > 50 ? p[P_FRES] : 50, kd = 8192 - rs * 7600 / 127, y1 = v->s[4], y2 = v->s[5];
     int32_t aux = v->s[3], fb = v->s[0], fbk = p[P_E5], sm = (int32_t)v->ph[2];   /* (sm: LOFI_SOFT's state) */
     uint32_t chip = (uint32_t)p[P_E0], qs = chip == CHIP_8BIT ? 0u : chip == CHIP_1BIT ? 15u : 12u;   /* (CHIP: the bits) */
+    const uint32_t ts_step=((ti>>8)*mul)>>16;
     for (i = 0; i < n; i++) {
         uint32_t te = mul == 256u ? tt : (tt & 255u) | ((ts >> 8) & ~255u), tl, tw;
         int32_t s;
@@ -357,7 +359,7 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
         tf += ti;
         tt += tf >> 24;
         tf &= 0xFFFFFFu;
-        ts += ((ti >> 8) * mul) >> 16;
+        ts += ts_step;
         sm = LOFI_SOFT(s >> 1, sm);
         out[i] += voice_amp(soft_knee(svf_mode(flt, sm, &y1, &y2, ft, kd), 16000) << 1, m, i);
     }

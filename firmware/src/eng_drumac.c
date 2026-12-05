@@ -164,9 +164,11 @@ static void ac_render(track_t *t, voice_t *v, int32_t *out,
     if (!a->active) return;
     kind = a->kind;
     freq_ratio = drum_pad_freq_ratio((uint32_t)(t - trk), kind);
-    lp_coef = 800 + ac_param_value(t, kind, 5) * 45;
-    fast_coef = 7800 + ac_param_value(t, kind, 5) * 115;
-    wire_coef = 1800 + ac_param_value(t, kind, 5) * 65;
+    const uint8_t *patch=ac_patch_of(t,kind);
+    if(!patch)return;
+    lp_coef=800+patch[5]*45;
+    fast_coef=7800+patch[5]*115;
+    wire_coef=1800+patch[5]*65;
     if (freq_ratio != 4096u) {
         lp_coef = clamp((int32_t)(((int64_t)lp_coef * freq_ratio) >> 12), 100, 30000);
         fast_coef = clamp((int32_t)(((int64_t)fast_coef * freq_ratio) >> 12), 100, 30000);
@@ -176,15 +178,8 @@ static void ac_render(track_t *t, voice_t *v, int32_t *out,
     panstep = ((int32_t)dx_lpan[kind] - dx_lpan0[kind]) * 256 / (int32_t)n;
     /* All three instrument patches are independent; changing one pad never
      * changes the others. Initial values exactly match the old global kit. */
-    if (!ac_patch_of(t, kind)) return;
-    tune = ac_param_value(t, kind, 0);
-    damp = ac_param_value(t, kind, 1);
-    body_mix = ac_param_value(t, kind, 2);
-    strike = ac_param_value(t, kind, 3);
-    wire_amt = ac_param_value(t, kind, 4);
-    bright = ac_param_value(t, kind, 5);
-    metal = ac_param_value(t, kind, 6);
-    ring_amt = ac_param_value(t, kind, 7);
+    tune=patch[0];damp=patch[1];body_mix=patch[2];strike=patch[3];
+    wire_amt=patch[4];bright=patch[5];metal=patch[6];ring_amt=patch[7];
     /* All eight kit controls are centred at 100. Old project defaults
      * therefore retain their sound exactly, while 0..200 permits either
      * a decrease or an increase. Order:
@@ -278,6 +273,20 @@ static void ac_render(track_t *t, voice_t *v, int32_t *out,
     step_t = ((int32_t)(((int64_t)trans * mul_t) >> 16) - trans) / (int32_t)n;
     rng = a->seed; age = a->age;
     lp = a->noise_lp; fast = a->noise_fast; wire = a->wires_lp;
+    /* Kick/snare/tom body filter tuning is fixed throughout this block. */
+    int32_t body_k1=0,body_k2=0;
+    if(kind==AC_KICK){
+        body_k1=1400+tune*16;body_k2=220+tune*4;
+    }else if(kind==AC_SNARE){
+        body_k1=3500+tune*42;body_k2=650+tune*12;
+    }else if(ac_is_tom(kind)){
+        int32_t height=(int32_t)(kind-AC_FLOOR);
+        body_k1=600+height*540+64*13;body_k2=150+height*130+64*3;
+    }
+    if(kind==AC_KICK||kind==AC_SNARE||(ac_is_tom(kind)&&freq_ratio!=4096u)){
+        body_k1=clamp((int32_t)(((int64_t)body_k1*freq_ratio)>>12),80,30000);
+        body_k2=clamp((int32_t)(((int64_t)body_k2*freq_ratio)>>12),50,30000);
+    }
     for (i = 0; i < n; i++, body += step_b, trans += step_t, age++) {
         int32_t white = (int32_t)(ac_random(&rng) >> 16) - 32768;
         int32_t raw;
@@ -295,12 +304,8 @@ static void ac_render(track_t *t, voice_t *v, int32_t *out,
              * Unlike a resonant sine, each hit is genuinely aperiodic. The
              * controls shift the noise bandwidth and envelope, never pitch. */
             int32_t deep = (int32_t)ph0, low = (int32_t)ph1;
-            int32_t k_low = 1400 + tune * 16;       /* broad impact around low mids */
-            int32_t k_deep = 220 + tune * 4;       /* sub/low-frequency weight */
-            k_low = clamp((int32_t)(((int64_t)k_low * freq_ratio) >> 12), 80, 30000);
-            k_deep = clamp((int32_t)(((int64_t)k_deep * freq_ratio) >> 12), 50, 30000);
-            low += ((white - low) * k_low) >> 15;
-            deep += ((low - deep) * k_deep) >> 15;
+            low+=((white-low)*body_k1)>>15;
+            deep+=((low-deep)*body_k2)>>15;
             int32_t thud = deep * (110 + body_mix) / 128 +
                            (low - deep) * (25 + ring_amt) / 128;
             int32_t beater = (white - fast) * (20 + strike) / 256;
@@ -319,12 +324,8 @@ static void ac_render(track_t *t, voice_t *v, int32_t *out,
             /* Broadband snare-wire rasp over a non-tonal, low-mid drumhead
              * thud. RING increases the mid-body component, not a sine. */
             int32_t low = (int32_t)ph0, mid = (int32_t)ph1;
-            int32_t k_mid = 3500 + tune * 42;
-            int32_t k_low = 650 + tune * 12;
-            k_mid = clamp((int32_t)(((int64_t)k_mid * freq_ratio) >> 12), 80, 30000);
-            k_low = clamp((int32_t)(((int64_t)k_low * freq_ratio) >> 12), 50, 30000);
-            mid += ((white - mid) * k_mid) >> 15;
-            low += ((mid - low) * k_low) >> 15;
+            mid+=((white-mid)*body_k1)>>15;
+            low+=((mid-low)*body_k2)>>15;
             int32_t thud = low * (85 + body_mix) / 128 +
                            (mid - low) * (15 + ring_amt) / 128;
             int32_t rattle = (white - wire) * wire_amt / 127;
@@ -359,17 +360,10 @@ static void ac_render(track_t *t, voice_t *v, int32_t *out,
             /* Four distinct noise-excited drums: no musical boing or tuning sweep.
              * Each body filter starts in a different low-frequency region. */
             int32_t low = (int32_t)ph0, deep = (int32_t)ph1;
-            uint32_t height = kind - AC_FLOOR;
-            /* The noise-body colour is fixed for each tom. TUNE controls
-             * only the independent resonating head so it is pitch, not thud. */
-            int32_t k1 = 600 + (int32_t)height * 540 + 64 * 13;
-            int32_t k2 = 150 + (int32_t)height * 130 + 64 * 3;
-            if (freq_ratio != 4096u) {
-                k1 = clamp((int32_t)(((int64_t)k1 * freq_ratio) >> 12), 80, 30000);
-                k2 = clamp((int32_t)(((int64_t)k2 * freq_ratio) >> 12), 50, 30000);
-            }
-            low += (int32_t)(((int64_t)(white - low) * k1) >> 15);
-            deep += (int32_t)(((int64_t)(low - deep) * k2) >> 15);
+            /* Both states are bounded convex 16-bit noise integrators.
+             * |delta| <= 65535, coefficient <= 30000: signed product fits. */
+            low+=((white-low)*body_k1)>>15;
+            deep+=((low-deep)*body_k2)>>15;
             int32_t thud = deep * (100 + body_mix) / 128 +
                            (low - deep) * (22 + ring_amt) / 128;
             raw = (int32_t)(((int64_t)thud * body) >> 23);
