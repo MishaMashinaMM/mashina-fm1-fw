@@ -137,7 +137,7 @@ These engines are available alongside MASHINA's additions. Each has its own fact
 
 **INDUSTRIAL — powerful melodic basses and leads.** Unlike the DRUM-IND percussion kit, this engine follows the notes you play. **WAVE** chooses the main oscillator; **FAT** thickens it, **GRIND/METAL/CRUSH** add increasingly hard-edged color, and **FEED** introduces additional grit. **CUT/RES** shape the filter. On the third EDIT page **WAVE2**, **MIX**, **SUB** and **MODE** combine a second oscillator and low-end weight. For tight bass begin with **PASCAL** or **NEWTON**; for sharp leads try **CAVENDISH** or **LOCKE**.
 
-MASHINA has **eight voices shared across all active tracks and drum engines**. Dense layered chords can exhaust the voice budget. BRASS also has a four-voice-per-track limit. Simplify layers if notes are being cut off.
+**Dynamic polyphony:** Up to 16 shared synthesis voices with two cores. Available polyphony depends on the engines, sound settings, effects and processing load. All melodic and drum tracks share this capacity (up to eight voices on one core). Each sounding layer of a MIDI note uses at least one voice; long releases and drum tails also consume voices. BRASS retains its four-voice-per-track limit. For dense layers, use two cores at 320 MHz; reduce layers or release times if notes are cut off.
 
 ### Factory sounds in v1.0
 
@@ -203,7 +203,7 @@ The per-pad labels depend on the chosen instrument: **BEATER** and **TEXTURE** (
 
 **Tom tuning:** each tom is tuned separately. **TUNE = 0** disables pitched drumhead resonance (untuned thud); **1–127** introduces a clear head resonance that rises from low to high pitch, leaving the noise-based impact intact. **Crash/ride SPLASH** controls the noisy attack and cymbal wash.
 
-The twelve individual sounds, pad levels and eight kit-wide settings are retained with the project. DRUM-AC uses the same **eight shared synthesis voices** as the other engines, not an independent twelve-voice sampler. The cymbal sounds are synthesized acoustic approximations, not recorded cymbals.
+The twelve individual sounds, pad levels and eight kit-wide settings are retained with the project. DRUM-AC uses the same **dynamic polyphony** as the other engines, not an independent twelve-voice sampler. The cymbal sounds are synthesized acoustic approximations, not recorded cymbals.
 
 
 ### DRUM-IND: non-tonal industrial percussion
@@ -223,7 +223,7 @@ The twelve individual sounds, pad levels and eight kit-wide settings are retaine
 
 **EDIT structure:** the first two pages control the whole kit: **TONE, DAMP, BODY, ATTACK, BRIGHT, TEXTURE, RING, LEVEL** (each **0–200%**, **100% neutral**). ATTACK changes roughly the first 80 ms of the hit; BRIGHT changes its high-frequency balance after the sound's limiting. The individual SOUND 1–3 pages use **K1** for pad selection and **K2–K4** for the eight **0–127** parameters **GRAIN, DECAY, WEIGHT, STRIKE, MOTION, AIR, CRUNCH, TAIL**. **LEVELS 1–3** offer twelve independent pad volumes (**0–127**). The same parameter may act differently on different models.
 
-Three presets: **BADIOU-1**, **BADIOU-2**, **BADIOU-3**. Pad edits, levels and independent kit-wide settings save with the project. DRUM-IND shares the firmware's **eight total voices**. 
+Three presets: **BADIOU-1**, **BADIOU-2**, **BADIOU-3**. Pad edits, levels and independent kit-wide settings save with the project. DRUM-IND shares the firmware's **dynamic polyphony**. 
 
 
 ### SEQ: drum MIDI mapping

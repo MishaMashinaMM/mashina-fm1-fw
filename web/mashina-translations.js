@@ -3,6 +3,8 @@
 (() => {
   const dictionary = {
   "en": {
+    "polyTitle": "Dynamic polyphony",
+    "poly": "Up to 16 shared synthesis voices with two cores. Available polyphony depends on the engines, sound settings, effects and processing load.",
     "timingTitle": "Additive live timing for every engine",
     "timing": "Delay any track by 0–50 ms using GLO → MIX → TUNING K3. Drum pads have an additional 0–50 ms via SEQ → MIDI MAP K4. Both values add together and are stored with projects.",
     "intro": "Turn the M-VAVE FM1 into a six-track sound module for external MIDI keyboards, pad controllers and live performance.",
@@ -40,6 +42,8 @@
     "project": "Eight projects, four A–D sections each: shared numbered sound references and independent performance settings. RESTORE LAST remembers eligible performance adjustments after idle time."
   },
   "es": {
+    "polyTitle": "Polifonía dinámica",
+    "poly": "Hasta 16 voces de síntesis compartidas con dos núcleos. La polifonía disponible depende de los motores, los ajustes de sonido, los efectos y la carga de procesamiento.",
     "timingTitle": "Tiempo de disparo aditivo para todos los motores",
     "timing": "Retrasá cualquier pista entre 0 y 50 ms con GLO → MIX → TUNING K3. Los pads de batería suman otros 0–50 ms con SEQ → MIDI MAP K4. Los valores se suman y se guardan con el proyecto.",
     "intro": "Convertí el M-VAVE FM1 en un módulo de sonido de seis pistas para teclados MIDI, pads y actuaciones en vivo.",
@@ -77,6 +81,8 @@
     "project": "Ocho proyectos, cuatro secciones A–D con referencias a sonidos y ajustes independientes. RESTORE LAST recuerda los ajustes de interpretación guardables tras un período de reposo."
   },
   "ja": {
+    "polyTitle": "動的なポリフォニー",
+    "poly": "2 コアで最大 16 合成ボイスを共有します。実際の発音数は音源、音色設定、エフェクト、処理負荷によって変わります。",
     "timingTitle": "すべての音源に対応する加算式タイミング",
     "timing": "GLO → MIX → TUNING の K3 で全トラックの発音を 0〜50 ms 遅らせます。ドラムパッドは SEQ → MIDI MAP の K4 でさらに 0〜50 ms 加算できます。設定はプロジェクトに保存されます。",
     "intro": "M-VAVE FM1 を外部 MIDI キーボードやパッドで演奏できる 6 トラックのライブ音源にします。",
@@ -114,6 +120,8 @@
     "project": "8 プロジェクト各 A–D、音色番号を共有し独立した演奏設定を保存。 RESTORE LAST は待機中に保存可能な演奏設定を記憶します。"
   },
   "ru": {
+    "polyTitle": "Динамическая полифония",
+    "poly": "До 16 общих голосов синтеза на двух ядрах. Доступная полифония зависит от движков, настроек звука, эффектов и нагрузки.",
     "timingTitle": "Суммарная задержка нот для всех движков",
     "timing": "В GLO → MIX → TUNING регулятор K3 задерживает любую дорожку на 0–50 мс. Для каждого барабанного пэда SEQ → MIDI MAP K4 добавляет ещё 0–50 мс. Значения суммируются и сохраняются в проекте.",
     "intro": "Превратите M-VAVE FM1 в шестидорожечный звуковой модуль для MIDI-клавиатур, пэдов и живых выступлений.",
@@ -151,6 +159,8 @@
     "project": "Восемь проектов по четыре секции A–D с общими ссылками на звуки и независимыми настройками. RESTORE LAST запоминает доступные настройки исполнения после периода покоя."
   },
   "sr": {
+    "polyTitle": "Динамичка полифонија",
+    "poly": "До 16 заједничких гласова синтезе са два језгра. Расположива полифонија зависи од мотора, подешавања звука, ефеката и оптерећења.",
     "timingTitle": "Сабирање кашњења нота за све моторе",
     "timing": "У GLO → MIX → TUNING K3 одлаже окидање нота на било којој траци за 0–50 ms. За бубњеве SEQ → MIDI MAP K4 додаје још 0–50 ms за изабрани пад. Вредности се сабирају и чувају у пројекту.",
     "intro": "Претворите M-VAVE FM1 у шестоканални звучни модул за спољне MIDI клавијатуре, пад контролере и наступе уживо.",
@@ -188,6 +198,8 @@
     "project": "Осам пројеката са по четири A–D секције, заједничким референцама и независним подешавањима. RESTORE LAST памти подешавања наступа која могу да се сачувају после мировања."
   },
   "hi": {
+    "polyTitle": "डायनैमिक पॉलीफोनी",
+    "poly": "दो कोर पर अधिकतम 16 साझा सिंथेसिस वॉइस। उपलब्ध पॉलीफोनी इंजन, ध्वनि सेटिंग, इफ़ेक्ट और प्रोसेसिंग लोड पर निर्भर करती है।",
     "timingTitle": "सभी इंजनों में जोड़कर नोट विलंब",
     "timing": "GLO → MIX → TUNING के K3 से हर ट्रैक को 0–50 ms देर से बजाएँ। ड्रम पैड में SEQ → MIDI MAP का K4 अतिरिक्त 0–50 ms जोड़ता है। दोनों मान जुड़ते हैं और प्रोजेक्ट में सेव होते हैं।",
     "intro": "M-VAVE FM1 को बाहरी MIDI कीबोर्ड, पैड कंट्रोलर और लाइव प्रदर्शन के लिए छह-ट्रैक साउंड मॉड्यूल बनाएं।",

@@ -150,7 +150,7 @@ EDIT 3 introduce desafinación, distorsión y coloración digital. Dejá esos co
 
 WAVE/MIX mezclan osciladores; CUT/RES modelan el filtro; GRIND/METAL/CRUSH producen texturas más agresivas.
 
-Las **ocho voces de síntesis son compartidas** por todas las pistas activas y motores de batería. BRASS tiene además un máximo de **cuatro voces por pista**. Si algunas notas se cortan, reducí capas simultáneas.
+**Polifonía dinámica:** Hasta 16 voces de síntesis compartidas con dos núcleos. La polifonía disponible depende de los motores, los ajustes de sonido, los efectos y la carga de procesamiento. Todas las pistas melódicas y de batería comparten esta capacidad (hasta ocho voces con un núcleo). Cada capa que suena utiliza al menos una voz por nota MIDI; las colas de notas y tambores también ocupan voces. BRASS mantiene el límite de cuatro voces por pista. Para capas densas, usá dos núcleos a 320 MHz; reducí las capas o el release si se cortan notas.
 
 ### Sonidos de fábrica en v1.0
 
@@ -189,7 +189,7 @@ Estos ocho motores siguen disponibles junto a los nuevos. Elegí un preset para 
 
 En una pista de batería, **SEQ** configura la nota MIDI (**K1, 0–127**), panorama (**K2**) y afinación del pad (**K3, ±24 semitonos**). **PLAY** configura curva de velocidad (**K1**), intensidad (**K2**), grupo de choke (**K3**) y superposición/reinicio (**K4**). Elegí el pad con SELECT y cambiá el banco con OCT−/OCT+.
 
-Los ocho canales de voz de síntesis se **comparten entre todas las pistas**; BRASS tiene un máximo de cuatro voces por pista. Muchas capas y acordes pueden agotar las voces disponibles.
+Hasta 16 voces de síntesis compartidas con dos núcleos. La polifonía disponible depende de los motores, los ajustes de sonido, los efectos y la carga de procesamiento.
 
 ### DRUM-X: todas las notas
 
@@ -246,7 +246,7 @@ Al editar un pad, los nombres se adaptan al instrumento: **BEATER / TEXTURE** (b
 
 **Afinación de toms:** cada tom se regula por separado. **TUNE = 0** elimina la resonancia afinada de la membrana y deja el golpe sin tono; **1–127** agrega una resonancia de altura progresivamente mayor sin alterar el cuerpo de ruido. **SPLASH** modifica el ataque ruidoso y el lavado metálico de crash y ride splash.
 
-Los sonidos individuales, los volúmenes y los ocho controles globales se guardan en cada proyecto. DRUM-AC comparte las **ocho voces de síntesis** del firmware; no suma doce voces independientes. Los platos son aproximaciones sintetizadas, no grabaciones acústicas.
+Los sonidos individuales, los volúmenes y los ocho controles globales se guardan en cada proyecto. DRUM-AC comparte la **polifonía dinámica** del firmware; no suma doce voces independientes. Los platos son aproximaciones sintetizadas, no grabaciones acústicas.
 
 
 ### DRUM-IND: percusión industrial sin afinación musical
@@ -266,7 +266,7 @@ Los sonidos individuales, los volúmenes y los ocho controles globales se guarda
 
 **Páginas EDIT:** las dos primeras ofrecen ocho controles independientes para todo el kit: **TONE, DAMP, BODY, ATTACK, BRIGHT, TEXTURE, RING, LEVEL** (cada uno **0–200%**, con **100% neutro**). ATTACK modifica aproximadamente los primeros 80 ms; BRIGHT modifica el balance de agudos después de limitar el sonido. En **SOUND 1–3**, **K1** selecciona el pad y **K2–K4** editan ocho parámetros individuales (**0–127**): **GRAIN, DECAY, WEIGHT, STRIKE, MOTION, AIR, CRUNCH, TAIL**. **LEVELS 1–3** permiten doce niveles independientes (**0–127**). Los controles pueden actuar de forma distinta en cada sonido.
 
-Presets: **BADIOU-1**, **BADIOU-2**, **BADIOU-3**. Los sonidos, niveles y controles globales se guardan en el proyecto. DRUM-IND comparte las **ocho voces totales** del firmware. 
+Presets: **BADIOU-1**, **BADIOU-2**, **BADIOU-3**. Los sonidos, niveles y controles globales se guardan en el proyecto. DRUM-IND comparte la **polifonía dinámica** del firmware. 
 
 
 ### SEQ: mapa MIDI de batería

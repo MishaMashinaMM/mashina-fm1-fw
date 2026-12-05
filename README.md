@@ -4,7 +4,7 @@
 
 Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan Jiant)](https://github.com/juanjiant-bit/JIANT) and [Felucca](https://github.com/hugelton/Felucca). Free software under **GPL-3.0-only**.
 
-![MASHINA v1.0 — 128 presets, Web Library, MIDI routing and live controls](docs/mashina-overview.svg?v=1.0-vel)
+![MASHINA v1.0 — 128 presets, Web Library, MIDI routing and live controls](docs/mashina-overview.svg?v=1.0-poly)
 
 ### MASHINA online
 
@@ -19,6 +19,7 @@ MASHINA is a **live-performance instrument** for the FM1: six independently conf
 | **10 melodic sound engines** | **ANALOG** (subtractive synthesis), **PHASE** (phase distortion), **LOFI** (chip, wavetable and bytebeat tones), **VOICE** (vowels, formants and speech), **WHEEL** (tonewheel organ), **NOISE** (noise and textures), **FM6** (six-operator FM), **INDUSTRIAL** (hard-edged basses and leads), **BRASS** (synthetic horns and reeds), and **ATMOS** (evolving pads and soundscapes). |
 | **4 drum engines — 48 editable pads** | **DRUM-X** (expanded classic/electronic kit), **DRUM-LAB** (electronic percussion), **DRUM-AC** (synthesized acoustic-style drums), and **DRUM-IND** (metallic, mechanical and industrial percussion). Each engine has **12 independently editable sounds**, individual levels and live pad controls. Short MIDI notes preserve the natural decay of drum hits. |
 | **Six-track MIDI performance** | Assign each track its own **MIDI receive channel (1–16)** or share channels for layered sounds. Choose routing for tracks 1–4, tracks 1–6 or only the selected track; select four or six active tracks as needed. |
+| **Dynamic polyphony** | Up to 16 shared synthesis voices with two cores. Available polyphony depends on the engines, sound settings, effects and processing load. Optimized sound engines support richer layered performances. |
 | **Bluetooth MIDI** | Connect up to two compatible Bluetooth MIDI keyboards or pad controllers directly to FM1. The radio setting and paired devices are remembered, and each controller reconnects independently. Play both wireless controllers alongside a wired TRS MIDI controller. Open **GLO → SYSTEM → BLUETOOTH** to scan, select, connect or disconnect. |
 | **Keyboard splits and velocity layers** | Independent **minimum/maximum MIDI note and velocity zones** for each track. Split a keyboard, layer several synths on the same notes, or switch sounds with playing velocity. |
 | **Independent track tuning** | **TRN ±36 semitones** and **FINE ±50 cents** per track for octave shifts, detuned layers and custom voicings. |
@@ -38,7 +39,7 @@ MASHINA is a **live-performance instrument** for the FM1: six independently conf
 | **USB identity** | Appears as **MASHINA** in MIDI devices and DAWs. |
 
 
-All six tracks share **eight synthesis voices in total**, not eight per track; **BRASS** also has a four-voice limit. The firmware is designed for real-time playing rather than song sequencing.
+All melodic and drum tracks share this capacity (up to eight voices on one core). Each sounding layer of a MIDI note uses at least one voice; long releases and drum tails also consume voices. BRASS retains its four-voice-per-track limit. For dense layers, use two cores at 320 MHz; reduce layers or release times if notes are cut off. The firmware is designed for real-time playing rather than song sequencing.
 
 For detailed engine parameters, drum layouts, MIDI controls and operating instructions, see the **[User Manual](https://mishamashinamm.github.io/mashina-fm1-fw/manual/)** (English, Serbian, Spanish, Russian, Japanese and Hindi).
 
