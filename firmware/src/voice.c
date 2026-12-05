@@ -308,8 +308,6 @@ static volatile uint8_t sys_load;
 #define VOICE_FADE_RESERVE 8u
 #define VOICE_BASELINE 12u
 static volatile uint8_t gov_cap = VOICE_BASELINE, gov_lite;
-/* Fresh measured headroom permits one bounded demand-driven expansion per half. */
-static uint8_t voice_expand_credit;
 #else
 static volatile uint8_t gov_cap = 16u, gov_lite;
 #endif
@@ -349,7 +347,7 @@ static struct { volatile uint32_t peak, late, shed; } load_diag;
  * (load_tight) and the overload guard (audio.c) measure core 0's half with core 1's wait in it, so they hold the
  * render in its time either way; a core 1 given up mid-session: NVOICE again from the next note */
 #if MASHINA_WEIGHTED_POLY
-#define VOICES_2CORE 20u
+#define VOICES_2CORE 16u
 #else
 #define VOICES_2CORE 12u
 #endif
@@ -399,20 +397,6 @@ static voice_work_t voice_work(const voice_t *exclude)
     return r;
 }
 static uint32_t voice_work_limit(void){return voice_ref_cap()*VOICE_REF_COST;}
-/* Layered Note On events are delivered consecutively, before the slow
- * governor can qualify another increment. Spend a fresh low-load credit
- * only when actual admission would exceed the weighted allowance.
- * Never expand on one core/ECO, during tight load, or during auto LITE.
- * One step (up to four reference voices) per measured audio half. */
-static void voice_expand_for(uint32_t needed)
-{
-    uint32_t maximum=voice_cap();
-    if(needed<=voice_work_limit()||!voice_expand_credit||
-       load_tight||LOAD_EFF()||!mc_two()||gov_cap>=maximum)return;
-    uint32_t next=(uint32_t)gov_cap+voice_expand_credit;
-    gov_cap=(uint8_t)(next>maximum?maximum:next);
-    voice_expand_credit=0;
-}
 #endif
 static uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
 {
@@ -525,11 +509,9 @@ static int voice_drop_fade(int emergency,const voice_t *exclude)
 static int voice_admit(track_t *t,voice_t *target,int soft)
 {
     if(target->active&&target->stage!=4u)return 1;
-    uint32_t incoming=voice_weight(t);
-    voice_work_t r=voice_work(target);
-    if(!soft)voice_expand_for(r.live+incoming);
-    uint32_t limit=voice_work_limit();
+    uint32_t incoming=voice_weight(t),limit=voice_work_limit();
     uint32_t ceiling=voice_cap(),total=limit+(load_tight?0u:VOICE_FADE_RESERVE);
+    voice_work_t r=voice_work(target);
     if(incoming>limit)return 0;
     while(r.work+incoming>total){
         if(!voice_drop_fade(0,target))return 0;
@@ -652,7 +634,6 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
 #if MASHINA_WEIGHTED_POLY
     if(nfree){
         voice_work_t r=voice_work(0);
-        if(r.count<voice_cap())voice_expand_for(r.live+voice_weight(t));
         if(r.count>=voice_cap()||r.live+voice_weight(t)>voice_work_limit()||
            r.work+voice_weight(t)>voice_work_limit()+(load_tight?0u:VOICE_FADE_RESERVE)){
             track_t *vp=0;uint32_t k=voice_victim(t,0,&vp);

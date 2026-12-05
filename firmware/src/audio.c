@@ -149,10 +149,7 @@ static void gov_tick(int over, int hot, int under, int shed)
     uint32_t c=gov_cap>maximum?maximum:gov_cap,old=gov_cap;
     voice_work_t r=voice_work(0);
     uint32_t busy=(r.work+VOICE_REF_COST-1u)/VOICE_REF_COST;
-    uint32_t core_changed=gov_max_last!=maximum;
-    uint32_t core_reduced=gov_max_last&&maximum<gov_max_last;
-    voice_expand_credit=0;
-    if(core_changed){
+    if(gov_max_last!=maximum){
         gov_max_last=(uint8_t)maximum;gov_calm=gov_hot=gov_gap=0;
     }
     if(shed){
@@ -184,13 +181,7 @@ static void gov_tick(int over, int hot, int under, int shed)
     if(gov_win)gov_win--;
     if(gov_lite&&(under?++gov_lcalm>=1720u:(gov_lcalm=0,0)))gov_lite=0;
     gov_cap=(uint8_t)c;
-    if(c<old||core_reduced)voice_reduce_budget();
-    /* Do not infer capacity from an idle half. A real, low-pressure
-     * render can qualify the next incoming layered chord immediately.
-     * shed_check additionally vetoes this on total (IRQ-inclusive) load. */
-    if(!core_changed&&!shed&&!over&&!hot&&under&&busy>=4u&&
-       !load_tight&&!LOAD_EFF()&&mc_two()&&c<maximum)
-        voice_expand_credit=4u;
+    if(c<old)voice_reduce_budget();
 #else
     uint32_t c = gov_cap > NVOICE + 4u ? NVOICE + 4u : gov_cap;
     if (shed) {
@@ -233,11 +224,6 @@ static __attribute__((noinline)) uint32_t shed_check(uint32_t all)
         shed_req = 1;
     gov_tick(r > (eco ? TIGHT_ON_ECO : one ? TIGHT_ON_1C : TIGHT_ON), r > (eco ? GOV_HOT_ECO : one ? GOV_HOT_1C : GOV_HOT),
              r < (eco ? TIGHT_OFF_ECO : one ? TIGHT_OFF_1C : TIGHT_OFF), shed_req);
-#if MASHINA_WEIGHTED_POLY
-    /* Render-only headroom is not enough if nested IRQ/USB/BLE work
-     * already consumed the deadline. Never grant expansion there. */
-    if(all>=TIGHT_ON)voice_expand_credit=0;
-#endif
     return r / FM1_TICKS_PER_US;
 }
 
