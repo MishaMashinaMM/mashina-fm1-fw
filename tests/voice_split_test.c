@@ -25,11 +25,22 @@ int main(int argc,char **argv)
             t->p[P_LD_PIT]=15;t->p[P_LD_FLT]=25;t->p[P_LD_SHP]=31;
             t->p[P_ED_PIT]=5;t->p[P_ED_FLT]=17;t->p[P_ED_SHP]=19;
             sys_load=LOAD_FULL;gov_lite=0;gov_cap=VOICE_BASELINE;load_tight=0;
+            /* The real FX gate starts open and requires >1.5 seconds of
+             * silence before it can close. Drive the actual FX path until
+             * the idle predicate is satisfied; 96 audio blocks are too
+             * short to reach it on a cold boot. Do not fake rest_ph. */
+            memset(fxq_c,0,sizeof fxq_c);
+            memset(fxq_d,0,sizeof fxq_d);
+            memset(fxq_r,0,sizeof fxq_r);
+            for(uint32_t warm=0;prf.rest_ph<6u && warm<FXG_QUIET3+128u;warm++)
+                fx_run0(CTL);
+            assert(prf.rest_ph>=6u);
             /* Respect engine-specific caps (BRASS currently permits four). */
             uint32_t count=ENGINES[engine]->poly ? ENGINES[engine]->poly : NVOICE;
             assert(count>=4 && count<=NVOICE);
             for(uint32_t i=0;i<count;i++)trk_note_on(t,48+i*2,100);
             assert(voices_busy()==count);
+            if(split) assert(voice_split_pick()==1u);
             uint32_t jobs=voice_split_jobs;
             for(uint32_t b=0;b<96;b++) {
                 int32_t out[2*CTL];
@@ -43,8 +54,12 @@ int main(int argc,char **argv)
                     for(uint32_t k=0;k<8;k++)add(v->s[k]);
                 }
             }
-            if(split) assert(voice_split_jobs>jobs);
-            else assert(voice_split_jobs==jobs);
+            if(split && voice_split_jobs==jobs) {
+                fprintf(stderr,"no split: engine %u preset %u FX rest %u active %u\\n",
+                        engine,p,prf.rest_ph,voices_busy());
+                assert(voice_split_jobs>jobs);
+            }
+            if(!split) assert(voice_split_jobs==jobs);
         }
     }
     printf("%016" PRIx64 "\n",digest);
