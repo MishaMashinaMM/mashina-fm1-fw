@@ -34,6 +34,40 @@ int main(void)
     printf("16 inexpensive LOFI voices at 12 reference units\n");
     reset_poly(ENGI_ANALOG,1);populate(12);
     assert(voices_busy()==12 && voice_work(0).live==48);
+    /* Cheap ANALOG path earns 16 notes at the same weighted budget.
+     * Exercise explicit parameters, not assumptions about a factory preset. */
+    reset_poly(ENGI_ANALOG,1);
+    for(uint32_t k=0;k<NTRK;k++){
+        track_t *t=&trk[k];
+        t->p[P_E0]=3;t->p[P_E2]=t->p[P_E3]=t->p[P_E6]=0;
+        t->p[P_FTYPE]=t->p[P_MORPH]=t->p[P_LD_SHP]=t->p[P_ED_SHP]=0;
+        t->mo_cur=t->mo_prev=0;t->xf_on=0;
+        for(uint32_t j=0;j<NMSLOT;j++)t->p[P_M1AMT+3u*j]=0;
+        assert(voice_weight(t)==3);
+    }
+    populate(16);
+    assert(voices_busy()==16 && voice_work(0).live==48);
+    trk[0].p[P_E2]=64;assert(voice_weight(&trk[0])==4);
+    trk[0].p[P_E2]=0;trk[0].p[P_M1SRC]=MS_LFO;
+    trk[0].p[P_M1DST]=MD_E1;trk[0].p[P_M1AMT]=64;
+    assert(voice_weight(&trk[0])==4);
+    trk[0].p[P_M1AMT]=0;trk[0].mo_prev=1;
+    assert(voice_weight(&trk[0])==4);
+    trk[0].mo_prev=0;trk[0].xf_on=1;
+    assert(voice_weight(&trk[0])==4);
+    reset_poly(ENGI_INDUSTRIAL,1);
+    for(uint32_t k=0;k<NTRK;k++){
+        track_t *t=&trk[k];
+        t->p[P_E4]=72;t->p[P_E5]=0;t->xf_on=0;
+        for(uint32_t j=0;j<NMSLOT;j++)t->p[P_M1AMT+3u*j]=0;
+        assert(voice_weight(t)==3);
+    }
+    populate(16);
+    assert(voices_busy()==16 && voice_work(0).live==48);
+    trk[0].p[P_E5]=1;assert(voice_weight(&trk[0])==4);
+    trk[0].p[P_E5]=0;trk[0].p[P_E4]=53;assert(voice_weight(&trk[0])==4);
+    puts("PASS: patch-aware admission and live-edit conservative fallback");
+    reset_poly(ENGI_ANALOG,1);populate(12);
     gov_cap=16;populate(16);
     assert(voices_busy()==16);
     reset_poly(ENGI_ANALOG,1);

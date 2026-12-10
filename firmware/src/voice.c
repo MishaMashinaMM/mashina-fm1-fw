@@ -377,18 +377,39 @@ static uint32_t voice_ref_cap(void)
     uint32_t c=voice_cap();
     return c<gov_cap?c:gov_cap;
 }
-/* Provisional engine costs. Conservative relative weights, NOT target
- * timing measurements. FX and track overhead still use measured load. */
-static uint32_t voice_weight(const track_t *t)
+/* Provisional relative weights, NOT target timing measurements. The
+ * real-time governor still measures the complete audio half. Grant a
+ * small discount only to known cheaper render paths; a matrix or a
+ * crossfade can change those paths, so retain the original weight then. */
+static __attribute__((noinline)) uint32_t voice_weight(const track_t *t)
 {
+    const int16_t *p=t->p;
     switch(t->engine){
     case ENGI_LOFI: case ENGI_NOISE: return 3u;
     case ENGI_FM6: return 6u;
     case ENGI_VOICE: case ENGI_BRASS: case ENGI_ATMOS: return 5u;
     case ENGI_DRUMAC: return 6u;
     case ENGI_DRUMIND: return 5u;
+    case ENGI_ANALOG:
+        /* Only a single plain triangle/sine oscillator, no wave morph,
+         * filter extension, noise or drive. Smoothing can outlast an edit. */
+        if ((p[P_E0]!=2 && p[P_E0]!=3) || p[P_E2] || p[P_E3] ||
+            p[P_E6] || p[P_FTYPE] || p[P_MORPH] || t->mo_cur || t->mo_prev ||
+            p[P_LD_SHP] || p[P_ED_SHP])
+            return VOICE_REF_COST;
+        break;
+    case ENGI_INDUSTRIAL:
+        /* CRUSH period >=4 with FEED off: the optimized renderer evaluates
+         * only held samples plus the final pre-hold state for live edits. */
+        if (p[P_E4]<54 || p[P_E5]) return VOICE_REF_COST;
+        break;
     default: return VOICE_REF_COST;
     }
+    if (t->xf_on || t->eng_req!=t->engine) return VOICE_REF_COST;
+    for (uint32_t k=0;k<NMSLOT;k++)
+        if (p[P_M1SRC+3u*k] && p[P_M1DST+3u*k] && p[P_M1AMT+3u*k])
+            return VOICE_REF_COST;
+    return 3u;
 }
 typedef struct {uint32_t live,work,count;} voice_work_t;
 static voice_work_t voice_work(const voice_t *exclude)
@@ -396,12 +417,16 @@ static voice_work_t voice_work(const voice_t *exclude)
     voice_work_t r={0,0,0};
     for(uint32_t p=0;p<NPART;p++){
         const track_t *t=&trk[p];
-        uint32_t w=voice_weight(t);
+        uint32_t live=0,work=0;
         for(uint32_t i=0;i<NVOICE;i++){
             const voice_t *v=&t->v[i];
             if(!v->active||v==exclude)continue;
-            r.work+=w;
-            if(v->stage!=4u){r.live+=w;r.count++;}
+            ++work;
+            if(v->stage!=4u)++live;
+        }
+        if(work){
+            uint32_t w=voice_weight(t);
+            r.work+=work*w;r.live+=live*w;r.count+=live;
         }
     }
     return r;
