@@ -424,6 +424,9 @@ static void ui_leds(void)
         else if (cm_ui_open) active = 1u << B_REC;
         else if (ui.drum_map_open) active = 1u << B_SEQ;
         else if (ui.drum_perf_open) active = 1u << B_PLAY;
+#if MASHINA_WEIGHTED_POLY
+        else if (ui.perf_monitor) active = 1u << B_PLAY;
+#endif
         else if (ui.layer) active = 1u << layer_btn();
         else active = 1u << FAM_BTN[fam];
         if (live_recall_on || (!ui.menu && cm_wait == 2u)) active |= 1u << B_REC;
@@ -2275,6 +2278,50 @@ static void ui_input_frame(void)
     /* Freed REC/SEQ/PLAY buttons open three independent live editors. REC
      * captures CC first; after capture normal sound pages remain accessible
      * until a parameter knob establishes the immutable destination. */
+#if MASHINA_WEIGHTED_POLY
+    /* PLAY was tap-only in the live firmware. Delay its tap until release
+     * so a hold never opens the pad editor first. Leave REC recall alone.
+     * Keep panel physical state untouched; only consume UI events. */
+    {
+        static uint32_t play_started;
+        static uint8_t play_long;
+        uint32_t pb=1u<<panel.btn[B_PLAY], held=fm1_in.buttons & pb;
+        if (pressed & pb) {
+            play_started=fm1_ms|1u; play_long=0;
+            pressed &= ~pb;
+        }
+        if (held && play_started && !play_long &&
+            fm1_ms-(play_started&~1u)>=700u &&
+            !ui.menu && !dlg_on() && !name_on()) {
+            play_long=1;
+            ui.perf_monitor ^= 1u;
+            ui.drum_perf_open=ui.drum_map_open=ui.drum_map_reset_confirm=0;
+            cm_ui_open=cm_delete=0;
+            if (cm_wait==1u) cm_wait=0;
+            ui.ly=0;ui.ly_t0=0;
+            ui.force=1;
+        }
+        if (!held && play_started) {
+            if (!play_long && !ui.menu && !dlg_on() && !name_on()) {
+                if (ui.perf_monitor) {
+                    ui.perf_monitor=0;ui.force=1;
+                } else pressed |= pb; /* original short PLAY handler below */
+            }
+            play_started=0;play_long=0;
+        }
+        if (ui.perf_monitor) {
+            /* Any other panel button leaves the monitor and keeps its
+             * normal action (including PANIC and LIVE RECALL). */
+            if (pressed || ui.menu || dlg_on() || name_on()) {
+                ui.perf_monitor=0;ui.force=1;
+            } else {
+                panel_enc(EN_SELECT);panel_enc(EN_ALGO);panel_enc(EN_PRESET);
+                for (uint32_t k=0;k<4u;k++)panel_enc(EN_K1+k);
+                return;
+            }
+        }
+    }
+#endif
     /* LIVE RECALL: REC long hold (700 ms) toggles the mode; short REC
      * still opens its existing CC editor. Never act on button release.
      * The physical SEL button is B_SCL in the firmware's panel map;

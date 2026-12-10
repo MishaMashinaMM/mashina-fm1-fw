@@ -287,6 +287,9 @@ static struct {
     uint8_t lane;                /* SEQ > STEP on a DRUM track (the grid): the lane the keys and KNOB 3 / 4 edit */
     uint8_t drum_map_open;       /* Live-only SEQ: per-pad MIDI assignment screen */
     uint8_t drum_perf_open;      /* Live-only PLAY: per-pad performance controls */
+#if MASHINA_WEIGHTED_POLY && FELUCCA_NO_SEQUENCER
+    uint8_t perf_monitor;        /* PLAY hold: read-only track diagnostics */
+#endif
     uint8_t drum_map_pad;        /* Selected pad 0..11; OCT buttons switch groups of six */
     uint8_t drum_map_reset_confirm; /* SEQ MIDI MAP: long SEL asks before resetting one track */
     uint8_t drum_map_reset_trk;     /* snapshot target, never reset a different track */

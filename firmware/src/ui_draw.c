@@ -3025,6 +3025,115 @@ static void draw_drum_perf(void)
 }
 #endif
 
+#if MASHINA_WEIGHTED_POLY && FELUCCA_NO_SEQUENCER
+/* Existing smoothed scheduler timings are in 24 MHz ticks per CTL block.
+ * A track's split timing includes both cores' work, minus core0's wait.
+ * CPU percentages express equivalent single-core time, not shares of
+ * the global wall-clock audio deadline. No extra ISR profiling. */
+static uint32_t monitor_pct(uint32_t ticks)
+{
+    uint32_t n=CTL*DAC_TICKS;
+    if (ticks>n*9u) return 999u;
+    return (ticks*100u+n/2u)/n;
+}
+static void monitor_num(int32_t x,int32_t y,uint32_t n,uint16_t color,uint16_t bg)
+{
+    char b[12];fmt_int(b,(int32_t)n);
+    cv_text_r(x,y,&AF_S,b,color,bg);
+}
+static void draw_perf_monitor(int full)
+{
+    static uint32_t last_ms, old_row[NPART];
+    uint32_t now=fm1_ms;
+    if (!full && now-last_ms<250u) {ui.force=0;return;}
+    last_ms=now;
+    uint32_t ticks[NPART], count[NPART]={0}, fade[NPART]={0};
+    uint32_t fx, cpu, peak, killed, late, budget, cap, work=0, voices=0;
+    uint32_t tight, dual;
+    /* Only aligned counter/slot reads under the short audio IRQ guard.
+     * Format strings and transfer LCD pixels after releasing the guard. */
+    fm1_irq_off();
+    for (uint32_t t=0;t<NPART;t++){
+        for(uint32_t v=0;v<NVOICE;v++)
+            if(trk[t].v[v].active){
+                ++count[t];fade[t]+=trk[t].v[v].stage==4u;
+            }
+        ticks[t]=(!count[t] && mix_msil)?0u:mc_tk[t];
+    }
+    fx=prf.rest_ph>=6u?0u:mc_fx_tk;
+    cpu=song.cpu_q8*100u/256u;peak=load_diag.peak;
+    killed=voice_kills;late=load_diag.late;
+    budget=voice_work_limit();cap=voice_cap();tight=load_tight;dual=mc_two();
+    fm1_irq_on();
+    if(full){
+        lcd_fill(0,0,240,240,T_BG);
+        cv_begin(240,39,T_BG);
+        cv_text(5,3,&AF_M,"PERFORMANCE",T_VALUE);
+        cv_text_r(235,5,&AF_S,dual?"2 CORES":"1 CORE",T_DIM,T_BG);
+        cv_text(4,25,&AF_S,"TR",T_DIM);
+        cv_text(23,25,&AF_S,"PRESET",T_DIM);
+        cv_text(111,25,&AF_S,"ENGINE",T_DIM);
+        cv_text(179,25,&AF_S,"VOX",T_DIM);
+        cv_text_r(235,25,&AF_S,"CPU%",T_DIM,T_BG);
+        cv_blit(0,0);
+    }
+    for(uint32_t t=0;t<NPART;t++){
+        char name[16],b[12];
+        const track_t *tr=&trk[t];
+        const char *engine=ENGINES[tr->engine]->name;
+        uint32_t pct=monitor_pct(ticks[t]);
+        uint32_t sig=2166136261u;
+        sound_name(tr,name);
+        for(uint32_t i=0;name[i];i++)sig=(sig^(uint8_t)name[i])*16777619u;
+        sig=(sig^tr->engine)*16777619u;
+        sig=(sig^pct)*16777619u;sig=(sig^count[t])*16777619u;
+        sig=(sig^fade[t])*16777619u;
+        voices+=count[t];
+        if(count[t])work+=count[t]*voice_weight(tr);
+        if(!full && old_row[t]==sig)continue;
+        old_row[t]=sig;
+        uint16_t bg=t&1u?RGB(23,23,23):RGB(36,36,36);
+        cv_begin(240,23,bg);
+        fmt_int(b,(int32_t)t+1);
+        cv_text(5,CAP_IN(S,23),&AF_S,b,T_VALUE);
+        cv_text_in(23,CAP_IN(S,23),85,&AF_S,name,T_TEXT,bg);
+        cv_text_in(111,CAP_IN(S,23),64,&AF_S,engine,T_DIM,bg);
+        monitor_num(201,CAP_IN(S,23),count[t],fade[t]?T_ACCENT:T_TEXT,bg);
+#if FELUCCA_DUAL_CORE
+        monitor_num(235,CAP_IN(S,23),pct,pct>=30?T_ACCENT:T_TEXT,bg);
+#else
+        cv_text_r(235,CAP_IN(S,23),&AF_S,"--",T_DIM,bg);
+#endif
+        cv_blit(0,39+23*(int32_t)t);
+    }
+    /* No frame-wide clear while monitoring. Only rows that changed and
+     * this short footer are transferred at 4 Hz. */
+    cv_begin(240,63,T_BG);
+    char b[28];
+    str_cpy(b,"VOX ",sizeof b);fmt_int(b+4,voices);
+    str_cpy(b+str_len(b),"/",2);fmt_int(b+str_len(b),cap);
+    cv_text(5,2,&AF_S,b,T_VALUE);
+    str_cpy(b,"WORK ",sizeof b);fmt_int(b+5,work);
+    str_cpy(b+str_len(b),"/",2);fmt_int(b+str_len(b),budget);
+    cv_text(99,2,&AF_S,b,tight?T_ACCENT:T_TEXT);
+    if(tight)cv_text_r(235,2,&AF_S,"TIGHT",T_ACCENT,T_BG);
+    cv_text(5,18,&AF_S,"CPU",T_DIM);monitor_num(58,18,cpu,T_VALUE,T_BG);
+    cv_text(66,18,&AF_S,"PEAK",T_DIM);monitor_num(123,18,peak,T_VALUE,T_BG);
+    cv_text(138,18,&AF_S,"FX",T_DIM);
+#if FELUCCA_DUAL_CORE
+    monitor_num(183,18,monitor_pct(fx),T_VALUE,T_BG);
+#else
+    cv_text_r(183,18,&AF_S,"--",T_DIM,T_BG);
+#endif
+    cv_text(5,34,&AF_S,"KILLS",T_DIM);monitor_num(109,34,killed,T_TEXT,T_BG);
+    cv_text(125,34,&AF_S,"LATE",T_DIM);monitor_num(235,34,late,T_TEXT,T_BG);
+    cv_text(5,49,&AF_S,"PLAY: EXIT",T_DIM);
+    cv_text_r(235,49,&AF_S,"CPU = 1 CORE EQ.",T_DIM,T_BG);
+    cv_blit(0,177);
+    ui.force=0;
+}
+#endif
+
 static void ui_draw_body(uint32_t counting)
 {
 #if FELUCCA_NO_SEQUENCER
@@ -3045,6 +3154,17 @@ static void ui_draw_body(uint32_t counting)
         return;
     }
 #if FELUCCA_NO_SEQUENCER
+#if MASHINA_WEIGHTED_POLY
+    {
+        static uint8_t monitor_open;
+        if (ui.perf_monitor && !ui.menu) {
+            draw_perf_monitor(!monitor_open || ui.force);
+            monitor_open=1;
+            return;
+        }
+        if(monitor_open){monitor_open=0;ui.force=1;}
+    }
+#endif
     if (cm_ui_open && !ui.menu) {
         uint32_t first = (cm_pick / 6u) * 6u, changed = 0u;
         uint32_t masks[6] = {0u};
