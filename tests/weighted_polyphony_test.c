@@ -92,6 +92,8 @@ int main(void)
     trk_note_on(&trk[1],36,110);
     trk_note_on(&trk[2],36,110);
     assert(trk[2].v[0].active && LAB_STATE(2,0).active);
+    uint32_t lab_seed_before=LAB_STATE(2,0).seed;
+    int32_t lab_body_before=LAB_STATE(2,0).body_env;
     assert(trk[0].v[0].active && trk[1].v[0].active);
     assert(AC_STATE(0,0).kind==AC_KICK);
     assert(IND_STATE(1,0).kind==IND_CLANG);
@@ -99,7 +101,12 @@ int main(void)
         int32_t out[2*CTL];mix_block(out,CTL);
     }
     assert(AC_STATE(0,0).kind==AC_KICK && IND_STATE(1,0).kind==IND_CLANG);
-    assert(LAB_STATE(2,0).active && LAB_STATE(2,0).age_samples>0);
+    /* KICK/SNARE use dlab_run, which advances phase/seed/envelopes;
+     * age_samples is only maintained by dlab_run_extra. */
+    assert(LAB_STATE(2,0).active && trk[2].v[0].active);
+    assert(LAB_STATE(2,0).seed!=lab_seed_before);
+    assert(LAB_STATE(2,0).body_env<lab_body_before);
+    assert(LAB_STATE(2,0).phase!=0);
     /* Reuse retired LAB slot for AC; fresh state, no cross-track corruption. */
     trk[2].v[0].active=trk[2].v[0].gate=trk[2].v[0].stage=0;
     host_preset(&trk[2],ENGI_DRUMAC,0);
