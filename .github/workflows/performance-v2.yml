@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Isolated development artifacts only; no release, tag or Pages deployment.
+name: MASHINA performance v2
+on:
+  push:
+    branches: [performance-v2]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mashina-performance-v2-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/performance-v2'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+      - name: Verify MASHINA website, project links and published UI
+        run: node web/drums_site_test.mjs
+      - name: Check all six installer languages and manual content
+        run: python3 tools/check_installer_locales.py
+      - name: generated headers (fonts, icons, palettes, shapes, tables, samples)
+        run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - uses: emscripten-core/setup-emsdk@v15
+      - name: Fetch Bluetooth MIDI sources
+        run: sh tools/fetch_ble_experiment.sh
+      - name: the emulator
+        run: |
+          # build.sh already copies the current browser shell, substitutes
+          # version placeholders and installs the browser assets.
+          MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1 MASHINA_EMU_BLE=1 EMU_VERSION=performance-v2 EMU_PREVIEW=1 sh web/emu/build.sh
+          node web/emu/live-drums-wasm-test.mjs build/emu/felucca.wasm
+          node tests/emu_lib96_test.mjs
+          node tests/emu_ble_test.mjs
+          EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
+      - name: Host synthesis, MIDI, persistence and EQ regressions
+        run: |
+          # Run every independent gate and report all failures in one run.
+          # A failure still blocks the installer; no tests are waived.
+          failed=0
+          mkdir -p build/host
+          run_gate() {
+            local label="$1"; shift
+            echo "::group::$label"
+            if "$@"; then echo "PASS: $label"; else
+              echo "::error::$label failed"
+              failed=1
+            fi
+            echo "::endgroup::"
+          }
+          compile_run() {
+            local test="$1"; shift
+            cc -O1 -w -Ibuild/gen -Ifirmware/src "$@" -o "build/host/$test" "tests/$test.c" -lm &&
+              "build/host/$test"
+          }
+          render_equivalence() {
+            local original="$RUNNER_TEMP/mashina-render-baseline"
+            git worktree add --detach "$original" 45fdd369cfe470a2528932c59d47fa647007cb52 || return 1
+            cp tests/engine_render_equivalence.c "$original/tests/"
+            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -I"$PWD/build/gen" -I"$original/firmware/src" -o build/host/render_original "$original/tests/engine_render_equivalence.c" -lm &&
+            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/render_optimized tests/engine_render_equivalence.c -lm &&
+            build/host/render_original > build/host/render_original.txt &&
+            build/host/render_optimized > build/host/render_optimized.txt &&
+            diff -u build/host/render_original.txt build/host/render_optimized.txt
+          }
+          run_gate render_equivalence render_equivalence
+          run_gate weighted_polyphony compile_run weighted_polyphony_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
+          weighted_governor_gate() {
+            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/weighted_governor tests/audio_test.c -lm &&
+              build/host/weighted_governor weighted
+          }
+          run_gate weighted_governor weighted_governor_gate
+          run_gate settings_test compile_run settings_test
+          run_gate midi_rx_settings_test compile_run midi_rx_settings_test
+          audio_gates() {
+            cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/audio_test tests/audio_test.c -lm || return 1
+            local rc=0
+            for mode in boot mono rest; do
+              echo "Audio fixture: $mode"
+              build/host/audio_test "$mode" || rc=1
+            done
+            return "$rc"
+          }
+          run_gate audio_test audio_gates
+          run_gate project_refs_live_test compile_run project_refs_live_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
+          run_gate persistence_test compile_run persistence_test
+          run_gate global_eq_tests sh tests/run_global_eq_tests.sh
+          run_gate live_firmware bash tests/run_live_drum_tests.sh
+          eq_sanitized() {
+            cc -O1 -g -std=gnu99 -fsanitize=address,undefined -fno-sanitize-recover=all -I firmware/src tests/global_eq_test.c firmware/src/track_eq_dsp.c -lm -o build/host/mashina-eq &&
+              build/host/mashina-eq
+          }
+          run_gate global_eq_sanitized eq_sanitized
+          exit "$failed"
+      # (JIANT) the installer and the web editor next to the emulator: the package needs JieLi's toolchain (downloaded)
+      # and three files of their AC79 SDK (a partial clone: only those blobs). A firmware build failure stops deployment.
+      - name: JieLi toolchain and SDK files (cached)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK/cpu/wl82/tools
+          key: jieli-ac79-v1.2.1
+      - name: JieLi toolchain and SDK files
+        id: tc
+        run: |
+          # gitee resets connections from the runners now and then: retries with backoff; the cache above keeps them
+          retry() { for d in 0 5 15 30 60; do sleep $d; "$@" && return 0; done; return 1; }
+          T=$HOME/fw-AC79_AIoT_SDK/cpu/wl82/tools
+          [ -e "$HOME/.jieli/toolchain" ] || retry sh tools/get_toolchain.sh "$HOME/.jieli"
+          if [ ! -s "$T/uboot.boot" ] || [ ! -s "$T/cfg_tool.bin" ] || [ ! -s "$T/cfg/eq_cfg_hw.bin" ]; then
+            rm -rf "$HOME/fw-AC79_AIoT_SDK"
+            # (0.9.13) the reference release, AC79NN_SDK_V1.2.1 (d179b44), not the tip: the tip's cfg_tool.bin / eq_cfg_hw.bin
+            # are 623 B longer and pushed the app region past 0x93000 with the grown slot (tools/fm1pkg_make.py)
+            retry git clone --filter=blob:none --no-checkout https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+            cd "$HOME/fw-AC79_AIoT_SDK" && git sparse-checkout set --no-cone /cpu/wl82/tools/uboot.boot /cpu/wl82/tools/cfg_tool.bin \
+              /cpu/wl82/tools/cfg/eq_cfg_hw.bin && retry git checkout d179b4484759423312073f5fbb232501aa491047
+          fi
+          test -s "$T/uboot.boot" && test -s "$T/cfg_tool.bin" && test -s "$T/cfg/eq_cfg_hw.bin"
+      - name: the MASHINA package, installer and editor
+        if: steps.tc.outcome == 'success'
+        env:
+          AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+        run: |
+          set -o pipefail
+          python3 tools/build.py --release 1.0 2>&1 | tee build-firmware.log
+          python3 tools/check_app_flash_headroom.py build/felucca.bin 16384
+          mkdir -p build/host
+          cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/factory_drum_export tests/factory_drum_export.c -lm
+          build/host/factory_drum_export > build/host/factory-drum-records.json
+          node tests/factory_catalog_complete_test.mjs build/host/factory-drum-records.json
+          python3 web/make_site.py build/felucca-1.0.fwsc "1.0" build/site
+          test ! -e build/site/web-library/initialize.html
+          node tests/factory_catalog_selection_test.mjs
+          node tests/full_device_backup_test.mjs
+          node tests/performance_backup_test.mjs
+          node tests/web_library_manager_test.mjs
+          node tests/lib96_clean_trial_test.mjs
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'tools')
+          import fm1pkg_make as p
+          p.SDK=Path.home()/'fw-AC79_AIoT_SDK'
+          Path('build/untagged.fwsc').write_bytes(p.ufw(p.flash_image(Path('build/felucca.bin').read_bytes(),p.KEY),Path('build/loader/ota.bin').read_bytes(),'FM-1_917'))
+          PY
+          cc -O2 tests/ldr_test.c -o build/host/ldr_test
+          build/host/ldr_test build/untagged.fwsc build/felucca-1.0.fwsc 584336 clean
+          build/host/ldr_test build/felucca-1.0.fwsc build/felucca-1.0.fwsc 584336
+          test -s build/site/web-library/factory-drum-records.json
+          printf '%s\n' "$GITHUB_SHA" > build/site/firmware/SOURCE_COMMIT
+          (cd build/site/firmware && sha256sum felucca-*.fwsc > SHA256SUMS)
+          # Refuse to publish an unidentifiable or potentially cached earlier v1.0 binary.
+          test -s build/site/webapp/installer-orange-v10/index.html
+          grep -q 'v1.0 · MASHINA · BUILD' build/site/webapp/installer-orange-v10/index.html
+          grep -q 'cache: "no-store"' build/site/webapp/installer/index.html
+          grep -q 'release=' build/site/webapp/installer/index.html
+          test -s build/site/firmware/RELEASE_SHA256
+          (cd build/site/firmware && sha256sum felucca-1.0.fwsc | cut -d' ' -f1 | cmp - RELEASE_SHA256)
+          ! grep -q '/\\*BUILD_TAG\\*/' build/site/webapp/installer/index.html
+          cp -r build/site/webapp build/site/firmware build/site/web-library build/emu/
+      - name: Mark isolated development package and collect matching apps
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in [Path('build/site/webapp/installer/index.html'), Path('build/site/webapp/installer-orange-v10/index.html')]:
+              s=p.read_text(encoding='utf-8')
+              warning='<p style="border:1px solid #ff9900;padding:12px">DEVELOPMENT TEST ONLY — performance-v2. Back up all FM1 data before flashing. Not the public release.</p>'
+              assert '</body>' in s
+              p.write_text(s.replace('</body>',warning+'</body>',1),encoding='utf-8')
+          PY
+          mkdir -p build/performance-preview/emu
+          cp -r build/site/. build/performance-preview/
+          cp -r build/emu/. build/performance-preview/emu/
+          printf '%s\n' "$GITHUB_SHA" > build/performance-preview/SOURCE_COMMIT
+          printf '%s\n' 'Unmerged development preview. Serve over local HTTP, not file://. Back up before flashing.' > build/performance-preview/READ-ME-FIRST.txt
+      - name: Upload development emulator, installer and Web Library
+        uses: actions/upload-artifact@v4
+        with:
+          name: mashina-performance-v2-preview
+          path: build/performance-preview/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mashina-performance-v2-logs
+          path: |
+            build-firmware.log
+            build/host/live_drums/*.log
+          if-no-files-found: ignore

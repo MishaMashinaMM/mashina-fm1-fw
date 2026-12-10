@@ -318,6 +318,12 @@ static volatile uint8_t gov_cap = 16u, gov_lite;
 static uint32_t trk_nvoice(const track_t *t)
 {
     uint32_t c = ENGINES[t->engine]->poly;
+#if MASHINA_WEIGHTED_POLY && FELUCCA_NO_SEQUENCER
+    /* Preserve the existing UNISON spread and level. FM6 POLY can use the
+     * track's full generic slots, with engine state from its shared pool. */
+    if (t->engine == ENGI_FM6 && t->p[P_VOICE] == V_POLY)
+        c = NVOICE;
+#endif
     if (LOAD_EFF() && t->engine == ENGI_FM6 && c > LITE_FM6_POLY)
         c = LITE_FM6_POLY;
     if (sys_load == LOAD_ECO && !ENGINES[t->engine]->oneshot && (!c || c > ECO_POLY))
@@ -347,7 +353,8 @@ static struct { volatile uint32_t peak, late, shed; } load_diag;
  * (load_tight) and the overload guard (audio.c) measure core 0's half with core 1's wait in it, so they hold the
  * render in its time either way; a core 1 given up mid-session: NVOICE again from the next note */
 #if MASHINA_WEIGHTED_POLY
-#define VOICES_2CORE 16u
+#define VOICES_2CORE (NPART * NVOICE) /* physical slots; measured governor sets actual allowance */
+_Static_assert(VOICES_2CORE <= 255u, "governor counter capacity");
 #else
 #define VOICES_2CORE 12u
 #endif

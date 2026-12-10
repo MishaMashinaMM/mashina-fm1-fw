@@ -59,6 +59,19 @@ static struct {                                  /* the patch through the macros
 static fm6_lfo_t fm6_lfo[NTRK];
 static int32_t fm6_lfo_v[NTRK], fm6_lfo_d[NTRK]; /* this block's LFO value and delay (Q24) */
 static fm6_note_t fm6_note[NTRK][FM6_POLY];
+#if FELUCCA_NO_SEQUENCER
+/* Reuse the existing allocation across tracks. 0 = unassigned; owners are
+ * encoded track/slot + 1. No allocation or scanning in the render path. */
+#define FM6_POOL_SLOTS (NTRK * FM6_POLY)
+static uint8_t fm6_pool_owner[FM6_POOL_SLOTS];
+static uint8_t fm6_pool_map[NTRK][NVOICE];
+_Static_assert(NTRK * NVOICE <= 255u && FM6_POOL_SLOTS <= 255u,
+               "FM6 pool index capacity");
+static fm6_note_t *fm6_pool_at(uint32_t i)
+{
+    return &fm6_note[i / FM6_POLY][i % FM6_POLY];
+}
+#endif
 /* the voice bank (fm6_vbank.c; in the pool, zeroed at boot: no bank without the store) */
 static uint32_t fm6_bank_used __attribute__((section(".pool")));   /* bit k: B k+1 holds a voice */
 static int (*fm6_bank_read)(uint32_t k, uint8_t *pk) __attribute__((section(".pool")));   /* voice k -> pk, 0 = read */
@@ -396,16 +409,62 @@ static fm6_note_t *fm6_note_of(track_t *t, voice_t *v)
     if (t < &trk[0] || t >= &trk[NPART])
         return 0;
     i = (uint32_t)(v - t->v);
+#if FELUCCA_NO_SEQUENCER
+    if (i >= NVOICE) return 0;
+    uint32_t tr = (uint32_t)(t - trk), slot = fm6_pool_map[tr][i];
+    if (!slot || fm6_pool_owner[slot - 1u] != tr * NVOICE + i + 1u)
+        return 0;
+    return fm6_pool_at(slot - 1u);
+#else
     return i < FM6_POLY ? &fm6_note[t - trk][i] : 0;
+#endif
 }
+#if FELUCCA_NO_SEQUENCER
+/* Called only by the audio owner on note-on, before dispatch to core 1.
+ * A sounding or fading FM6 voice is never reassigned. Keep the old note
+ * state on in-place retrigger; clear it when transferring ownership. */
+static fm6_note_t *fm6_pool_claim(track_t *t, voice_t *v)
+{
+    fm6_note_t *n = fm6_note_of(t, v);
+    if (n) return n;
+    uint32_t tr = (uint32_t)(t - trk), i = (uint32_t)(v - t->v);
+    if (tr >= NTRK || i >= NVOICE) return 0;
+    uint32_t slot;
+    for (slot = 0; slot < FM6_POOL_SLOTS; ++slot) {
+        uint32_t owner = fm6_pool_owner[slot];
+        if (!owner) break;
+        --owner;
+        uint32_t oldtr = owner / NVOICE, oldi = owner % NVOICE;
+        if (trk[oldtr].engine != ENGI_FM6 || !trk[oldtr].v[oldi].active) {
+            fm6_pool_map[oldtr][oldi] = 0;
+            break;
+        }
+    }
+    if (slot == FM6_POOL_SLOTS) return 0;
+    fm6_pool_owner[slot] = (uint8_t)(tr * NVOICE + i + 1u);
+    fm6_pool_map[tr][i] = (uint8_t)(slot + 1u);
+    n = fm6_pool_at(slot);
+    memset(n, 0, sizeof *n);
+    return n;
+}
+#endif
 
 static void fm6_note_on(track_t *t, voice_t *v)
 {
+#if FELUCCA_NO_SEQUENCER
+    fm6_note_t *n = fm6_pool_claim(t, v);
+#else
     fm6_note_t *n = fm6_note_of(t, v);
+#endif
     uint32_t tr = (uint32_t)(t - trk);
     const uint8_t *p;
-    if (!n)
+    if (!n) {
+        /* No free state: refuse the note rather than render an unbacked
+         * generic voice or overwrite a sounding note on another track. */
+        v->active = v->gate = v->stage = 0;
+        v->env = v->env_out = 0;
         return;
+    }
     fm6_sync(t);
     p = fm6_eff[tr].p;
     fm6_note_init(n, p, (int32_t)v->note + p[FP_TRNSP] - 24, v->mvel ? v->mvel : v->vel,

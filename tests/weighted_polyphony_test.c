@@ -30,14 +30,37 @@ int main(void)
 {
     reset_poly(ENGI_LOFI,1);
     populate(16);
-    assert(voice_cap()==16 && voice_ref_cap()==12 && voices_busy()==16);
+    assert(voice_cap()==NPART*NVOICE && voice_ref_cap()==12 && voices_busy()==16);
     printf("16 inexpensive LOFI voices at 12 reference units\n");
     reset_poly(ENGI_ANALOG,1);populate(12);
     assert(voices_busy()==12 && voice_work(0).live==48);
     gov_cap=16;populate(16);
     assert(voices_busy()==16);
+    reset_poly(ENGI_ANALOG,1);
+    gov_cap=24;populate(24);
+    assert(voices_busy()==24 && voice_work(0).live==96);
+    reset_poly(ENGI_LOFI,1);
+    gov_cap=NPART*NVOICE;populate(NPART*NVOICE);
+    assert(voices_busy()==NPART*NVOICE);
     reset_poly(ENGI_FM6,1);populate(16);
     assert(voice_work(0).live<=48 && voices_busy()<=8);
+    reset_poly(ENGI_FM6,1);
+    for(uint32_t i=0;i<NVOICE;i++)trk_note_on(&trk[0],48+i,100);
+    assert(voices_busy()==NVOICE);
+    for(uint32_t i=0;i<NVOICE;i++)
+        assert(fm6_note_of(&trk[0],&trk[0].v[i])!=0);
+    /* FM6 state capacity is unchanged, but slots can move between tracks. */
+    gov_cap=NPART*NVOICE;
+    for(uint32_t p=1;p<3;p++)
+        for(uint32_t i=0;i<NVOICE;i++)trk_note_on(&trk[p],60+i,100);
+    assert(voices_busy()==3*NVOICE);
+    trk_note_on(&trk[3],72,100);
+    assert(voices_busy()==3*NVOICE);
+    for(uint32_t i=0;i<NVOICE;i++)trk[0].v[i].active=0;
+    trk_note_on(&trk[3],72,100);
+    assert(voices_busy()==2*NVOICE+1);
+    assert(fm6_note_of(&trk[3],&trk[3].v[1]) || fm6_note_of(&trk[3],&trk[3].v[0]));
+    puts("PASS: expanded weighted ceiling and shared FM6 state");
     reset_poly(ENGI_ANALOG,0);populate(16);
     assert(voice_cap()==8 && voices_busy()<=8);
     reset_poly(ENGI_LOFI,1);sys_load=LOAD_ECO;populate(16);
