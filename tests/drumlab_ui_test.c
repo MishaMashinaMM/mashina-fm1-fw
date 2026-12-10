@@ -114,6 +114,38 @@ int main(void)
         fm1_in.buttons |= play_bit;
         host_pressed |= play_bit;
         frame();
+#if MASHINA_WEIGHTED_POLY
+        bad += check("PLAY press defers tap and preserves physical key state",
+                     !ui.drum_perf_open && !ui.perf_monitor && (fm1_in.buttons & play_bit));
+        for (uint32_t i = 0; i < 12u; i++) frame();
+        bad += check("PLAY remains deferred before hold threshold",
+                     !ui.drum_perf_open && !ui.perf_monitor && (fm1_in.buttons & play_bit));
+        fm1_in.buttons &= ~play_bit;
+        frame();
+        bad += check("PLAY short release opens drum performance once", ui.drum_perf_open && !ui.perf_monitor);
+        press(B_PLAY);
+        bad += check("PLAY second tap closes drum performance", !ui.drum_perf_open);
+        fm1_in.buttons |= play_bit;
+        host_pressed |= play_bit;
+        frames(800);
+        bad += check("PLAY hold opens diagnostic only, preserves physical state",
+                     ui.perf_monitor && !ui.drum_perf_open && !ui.drum_map_open && (fm1_in.buttons & play_bit));
+        uint32_t drawn=host_big_fills;
+        frames(800);
+        bad += check("PLAY long hold fires once without full-screen repaint",
+                     ui.perf_monitor && !ui.drum_perf_open && host_big_fills==drawn && (fm1_in.buttons & play_bit));
+        fm1_in.buttons &= ~play_bit;
+        frame();
+        bad += check("PLAY hold release leaves monitor open", ui.perf_monitor && !ui.drum_perf_open);
+        press(B_PLAY);
+        bad += check("PLAY tap exits monitor without opening drum page", !ui.perf_monitor && !ui.drum_perf_open);
+        hold(B_PLAY);
+        bad += check("PLAY hold reopens monitor", ui.perf_monitor);
+        press(B_SEQ);
+        bad += check("SEQ exits monitor and opens normal map", !ui.perf_monitor && ui.drum_map_open);
+        press(B_SEQ);
+        bad += check("SEQ closes map normally", !ui.drum_map_open);
+#else
         bad += check("Stage 29A: PLAY held opens once and preserves physical key state",
                      ui.drum_perf_open && (fm1_in.buttons & play_bit));
         for (uint32_t i = 0; i < 12u; i++) frame();
@@ -124,6 +156,7 @@ int main(void)
         bad += check("Stage 29A: PLAY release does not close the page", ui.drum_perf_open);
         press(B_PLAY); /* second physical tap closes it */
         bad += check("Stage 29A: another PLAY tap closes the page", !ui.drum_perf_open);
+#endif
 
         fm1_in.buttons |= seq_bit;
         host_pressed |= seq_bit;
