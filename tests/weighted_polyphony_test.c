@@ -61,6 +61,18 @@ int main(void)
     assert(voices_busy()==2*NVOICE+1);
     assert(fm6_note_of(&trk[3],&trk[3].v[1]) || fm6_note_of(&trk[3],&trk[3].v[0]));
     puts("PASS: expanded weighted ceiling and shared FM6 state");
+    reset_poly(ENGI_DRUMAC,1);
+    host_preset(&trk[1],ENGI_DRUMIND,0);
+    trk_note_on(&trk[0],36,110);
+    trk_note_on(&trk[1],36,110);
+    assert(trk[0].v[0].active && trk[1].v[0].active);
+    assert(AC_STATE(0,0).kind==AC_KICK);
+    assert(IND_STATE(1,0).kind==IND_CLANG);
+    for(uint32_t b=0;b<8;b++){
+        int32_t out[2*CTL];mix_block(out,CTL);
+    }
+    assert(AC_STATE(0,0).kind==AC_KICK && IND_STATE(1,0).kind==IND_CLANG);
+    puts("PASS: simultaneous AC and IND on distinct shared-state slots");
     reset_poly(ENGI_ANALOG,0);populate(16);
     assert(voice_cap()==8 && voices_busy()<=8);
     reset_poly(ENGI_LOFI,1);sys_load=LOAD_ECO;populate(16);

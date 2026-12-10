@@ -204,6 +204,13 @@ static void con_status(void)
     con_kv("audio_max_us", (int32_t)felucca_dbg.max_us);
     con_kv("audio_late", (int32_t)felucca_dbg.late);
     con_kv("voices_shed", (int32_t)shed_count);
+#if MASHINA_WEIGHTED_POLY
+    voice_work_t w = voice_work(0);
+    con_kv("voices_live", (int32_t)w.count);
+    con_kv("voice_slots", (int32_t)voice_cap());
+    con_kv("voice_work", (int32_t)w.work);
+    con_kv("voice_budget", (int32_t)voice_work_limit());
+#endif
     con_kv("audio_lost", (int32_t)audio_lost);         /* (0.8.9) halves never rendered (a click each): a render > ~2 halves */
     con_kv("voices_given_up", (int32_t)voice_kills);    /* (0.8.9) events, one a voice: the three below */
     con_kv("voices_trimmed", (int32_t)voice_trims);     /* the load budget: a tail already under -50 dB, inaudible */
@@ -357,6 +364,35 @@ static void con_params(void)
     }
 }
 
+#if FELUCCA_DUAL_CORE && FELUCCA_NO_SEQUENCER
+static void con_voice_cost(const char *p)
+{
+    if (con_word(&p, "on")) {
+        voice_cost_on = 0;
+        memset(voice_cost_sample, 0, sizeof voice_cost_sample);
+        memset(voice_cost_engine, 255, sizeof voice_cost_engine);
+        voice_cost_on = 1;
+        con_puts("voice cost capture ON\r\n");
+        return;
+    }
+    if (con_word(&p, "off")) {
+        voice_cost_on = 0;
+        con_puts("voice cost capture OFF\r\n");
+        return;
+    }
+    if (voice_cost_on) { con_puts("stop capture with cost off first\r\n"); return; }
+    con_puts("track engine stage count min_ticks peak_ticks (24MHz)\r\n");
+    for (uint32_t t=0; t<NTRK; ++t) for (uint32_t stage=0;stage<2u;++stage) {
+        const voice_cost_sample_t *s = &voice_cost_sample[t][stage];
+        if (!s->count) continue;
+        con_dec(t+1u); con_putc(' ');
+        con_puts(ENGINES[voice_cost_engine[t]]->name); con_putc(' ');
+        con_dec(stage); con_putc(' '); con_dec(s->count); con_putc(' ');
+        con_dec(s->min); con_putc(' '); con_dec(s->peak); con_puts("\r\n");
+    }
+}
+#endif
+
 static void con_exec(const char *p)
 {
     if (con_word(&p, "help") || con_word(&p, "?"))
@@ -390,6 +426,10 @@ static void con_exec(const char *p)
         uint32_t code = mel_ble_code();
         if (code != BLE_NO_PASSKEY) { con_puts("PASSKEY "); for (uint32_t d=100000u; d; d/=10u) con_putc('0'+(code/d)%10u); con_puts("\r\n"); }
     }
+#endif
+#if FELUCCA_DUAL_CORE && FELUCCA_NO_SEQUENCER
+    else if (con_word(&p, "cost"))
+        con_voice_cost(p);
 #endif
     else if (con_word(&p, "status"))
         con_status();

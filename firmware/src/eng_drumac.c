@@ -14,15 +14,9 @@ enum { AC_KICK, AC_SNARE, AC_CRASH, AC_HAT_C, AC_HAT_O,
 static const uint8_t AC_NOTES[AC_NPAD] = {
     36, 38, 37, 42, 46, 41, 43, 45, 47, 39, 40, 44
 };
-typedef struct {
-    uint32_t phase[3], inc, seed, age;
-    int32_t body, transient, noise_lp, noise_fast, wires_lp;
-    uint8_t kind, active;
-} ac_voice_t;
-static ac_voice_t ac_state[NPART][NVOICE];
+#include "percussion_state.h"
 /* Three damped, independently noise-excited cymbal-plate bandpass modes.
  * State lives in POOL, not the FM1's tightly constrained audio .bss. */
-static int32_t ac_plate_band[NPART][NVOICE][3] __attribute__((section(".pool")));
 static uint8_t ac_patch[NPART][AC_NPAD][8] __attribute__((section(".pool")));
 static uint8_t ac_ready[NPART];
 static uint16_t ac_dirty[NPART]; /* 12 pad mask, sparse project storage */
@@ -110,10 +104,10 @@ static void ac_note_on(track_t *t, voice_t *v)
     uint32_t slot = (uint32_t)(v - t->v);
     ac_voice_t *a;
     if (slot >= NVOICE) return;
-    a = &ac_state[t - trk][slot];
+    a = &AC_STATE(t - trk,slot);
     memset(a, 0, sizeof *a);
     if (ac_is_metal(ac_kind(v->note)))
-        memset(ac_plate_band[t - trk][slot], 0, sizeof ac_plate_band[0][0]);
+        memset(AC_PLATE(t - trk,slot), 0, sizeof AC_PLATE(0,0));
     if (ac_kind(v->note) == AC_NPAD) return;
     a->kind = (uint8_t)ac_kind(v->note);
     a->seed = 0xB5297A4Du ^ ((uint32_t)v->note << 18) ^ (uint32_t)v->age;
@@ -127,7 +121,7 @@ static void ac_note_on(track_t *t, voice_t *v)
 static int32_t ac_amp(track_t *t, voice_t *v, int32_t adsr)
 {
     uint32_t slot = (uint32_t)(v - t->v);
-    if (slot >= NVOICE || !ac_state[t - trk][slot].active) {
+    if (slot >= NVOICE || !AC_STATE(t - trk,slot).active) {
         v->active = v->gate = 0;
         v->stage = 0;
         v->env = 0;
@@ -160,7 +154,7 @@ static void ac_render(track_t *t, voice_t *v, int32_t *out,
 
     ac_voice_t *a;
     if (slot >= NVOICE || !n) return;
-    a = &ac_state[t - trk][slot];
+    a = &AC_STATE(t - trk,slot);
     if (!a->active) return;
     kind = a->kind;
     freq_ratio = drum_pad_freq_ratio((uint32_t)(t - trk), kind);
@@ -221,7 +215,7 @@ static void ac_render(track_t *t, voice_t *v, int32_t *out,
         plate_coef[1] = clamp((int32_t)(((int64_t)(12200 + colour * 2) * freq_ratio) >> 12), 2000, 26000);
         plate_coef[2] = clamp((int32_t)(((int64_t)(19000 + colour * 2) * freq_ratio) >> 12), 3000, 30000);
         plate_damp = kind == AC_RIDE_BELL ? 6800 : 15000;
-        plate_bands = ac_plate_band[t - trk][slot];
+        plate_bands = AC_PLATE(t - trk,slot);
         plate_low[0] = (int32_t)ph0;
         plate_low[1] = (int32_t)ph1;
         plate_low[2] = (int32_t)ph2;

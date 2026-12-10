@@ -1373,6 +1373,25 @@ static uint32_t drift_clk[NTRK];
 /* render one block of a part into out (cleared here); returns the voices rendered */
 /* Channel bend is live performance state, outside projects/presets. Q8 semitones. */
 static int32_t midi_bend_q8[NTRK], midi_bend_target[NTRK];
+#if FELUCCA_DUAL_CORE && FELUCCA_NO_SEQUENCER
+/* Each track has one render owner; reset on engine change.
+ * Read only after capture stops. TIMER4 runs at 24 MHz. */
+typedef struct { uint32_t count, min, peak; } voice_cost_sample_t;
+static volatile uint8_t voice_cost_on;
+static uint8_t voice_cost_engine[NTRK];
+static voice_cost_sample_t voice_cost_sample[NTRK][2];
+static void voice_cost_record(uint32_t tr, uint32_t engine, uint32_t stage, uint32_t ticks)
+{
+    if (voice_cost_engine[tr] != engine) {
+        memset(voice_cost_sample[tr], 0, sizeof voice_cost_sample[tr]);
+        voice_cost_engine[tr] = (uint8_t)engine;
+    }
+    voice_cost_sample_t *s = &voice_cost_sample[tr][stage];
+    if (!s->count || ticks < s->min) s->min = ticks;
+    if (ticks > s->peak) s->peak = ticks;
+    if (s->count != 0xffffffffu) ++s->count;
+}
+#endif
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 {
     const engine_t *e = ENGINES[t->engine];
@@ -1425,6 +1444,12 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     damt = e == &ENG_DRUM ? 0 : 127 - clamp(p[P_DRIFT], 0, 127);   /* (0.7.8) DRIFT, 127 stored = 0 % */
     if (damt)
         drift_clk[ti]++;
+    /* Shared LFO contributions: preserve original fixed-point rounding. */
+    int32_t lfo_pitch = (lfo * p[P_LD_PIT] * 3) >> 15;
+    int32_t lfo_cut = (lfo * p[P_LD_FLT]) >> 7;
+    int32_t lfo_shape = (lfo * p[P_LD_SHP]) >> 7;
+    int32_t lfo_amp = p[P_LD_AMP] ?
+        32767 - mulq15((lfo + 32768) >> 1, p[P_LD_AMP] * 258) : 32767;
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &t->v[i];
         vmod_t m;
@@ -1450,7 +1475,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.envq15 = e->ownenv ? 0 : env;
             m.amp1 = e->ownenv ? env : mulq15(env, v->vel * 258);
             if (p[P_LD_AMP])
-                m.amp1 = mulq15(m.amp1, 32767 - mulq15((lfo + 32768) >> 1, p[P_LD_AMP] * 258));
+                m.amp1 = mulq15(m.amp1, lfo_amp);
             if (fade)                                   /* linear to 0 over the fade */
                 m.amp1 = m.amp1 * (int32_t)(t->xf - 1u) / (int32_t)(t->xf_len ? t->xf_len : XF_BLOCKS);
             else if (t->xin)                            /* (0.6.41) in, linear, after a switch or a dip */
@@ -1481,7 +1506,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         }
         if (!env && !m.amp0 && v->stage == 2 && !e->sampled)
             continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
-        pitch = v->pitch_cur + t->pfx_pit + tune + bend16 + ((lfo * p[P_LD_PIT] * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
+        pitch = v->pitch_cur + t->pfx_pit + tune + bend16 + lfo_pitch + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
         dfine = dcut = 0;
@@ -1493,13 +1518,20 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.fine = fsum;
         if (fsum)                                       /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * fsum);
-        m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7) + dcut;
+        m.cutoff = lfo_cut + ((m.envq15 * p[P_ED_FLT]) >> 7) + dcut;
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
-        m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
+        m.shape = (64 << 8) + lfo_shape + ((m.envq15 * p[P_ED_SHP]) >> 7);
         if (MOD.on)                                     /* the modulation matrix (mod.c) */
             mod_voice(t, v, &m, fsum);
-        e->render(t, v, out, n, &m);
+#if FELUCCA_DUAL_CORE && FELUCCA_NO_SEQUENCER
+        if (voice_cost_on) {
+            uint32_t start = fm1_mc_ticks(), stage = v->stage == 1u ? 0u : 1u;
+            e->render(t, v, out, n, &m);
+            voice_cost_record(ti, t->engine, stage, fm1_mc_ticks() - start);
+        } else
+#endif
+            e->render(t, v, out, n, &m);
         nr++;
     }
     if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */

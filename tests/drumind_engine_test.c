@@ -117,14 +117,14 @@ int main(void){
     trk_note_on(t,36u,110u);
     int same=0;
     for(uint32_t i=0;i<NVOICE;i++)
-        if(t->v[i].active && ind_state[0][i].active &&
-           ind_state[0][i].kind==IND_CLANG) same=1;
+        if(t->v[i].active && IND_STATE(0,i).active &&
+           IND_STATE(0,i).kind==IND_CLANG) same=1;
     host_tracks_init();memset(t->v,0,sizeof t->v);host_preset(t,ENGI_DRUMIND,0);
     trk_note_on(t,60u,110u);
     int repeated=0;
     for(uint32_t i=0;i<NVOICE;i++)
-        if(t->v[i].active && ind_state[0][i].active &&
-           ind_state[0][i].kind==IND_CLANG) repeated=1;
+        if(t->v[i].active && IND_STATE(0,i).active &&
+           IND_STATE(0,i).kind==IND_CLANG) repeated=1;
     bad+=ind_check("C pad identity repeats across octaves",
         same && repeated);
     /* Full 12x8 parameter effectiveness audit (0 versus 127).

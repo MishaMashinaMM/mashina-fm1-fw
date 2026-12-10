@@ -9,12 +9,7 @@ static const char *const IND_NAMES[12] = {
 static const char *const IND_FIELDS[8] = {
     "GRAIN", "DECAY", "WEIGHT", "STRIKE", "MOTION", "AIR", "CRUNCH", "TAIL"
 };
-typedef struct {
-    uint32_t rng, age;
-    int32_t lp, mid, slow, rough, band, band_low, bright_lp, amp, hit;
-    uint8_t kind, active;
-} ind_voice_t;
-static ind_voice_t ind_state[NPART][NVOICE] __attribute__((section(".pool")));
+#include "percussion_state.h"
 static uint8_t ind_patch[NPART][12][8] __attribute__((section(".pool")));
 static uint8_t ind_override[NPART][12] __attribute__((section(".pool")));
 static uint8_t ind_ready[NPART] __attribute__((section(".pool")));
@@ -63,7 +58,7 @@ static void ind_note_on(track_t *t, voice_t *v)
 {
     uint32_t slot = (uint32_t)(v - t->v);
     if (slot >= NVOICE) return;
-    ind_voice_t *a = &ind_state[t - trk][slot];
+    ind_voice_t *a = &IND_STATE(t - trk,slot);
     memset(a, 0, sizeof *a);
     a->rng = 0xA67E71D5u ^ ((uint32_t)v->note * 0x9E3779B9u) ^ (uint32_t)v->age;
     if (!a->rng) a->rng = 1;
@@ -74,7 +69,7 @@ static void ind_note_on(track_t *t, voice_t *v)
 static int32_t ind_amp(track_t *t, voice_t *v, int32_t adsr)
 {
     uint32_t slot = (uint32_t)(v - t->v);
-    if (slot >= NVOICE || !ind_state[t - trk][slot].active) {
+    if (slot >= NVOICE || !IND_STATE(t - trk,slot).active) {
         v->active = v->gate = 0; v->stage = 0; v->env = 0; return 0;
     }
     if (v->stage == 4u) return adsr;
@@ -112,7 +107,7 @@ static void ind_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
 {
     uint32_t slot=(uint32_t)(v-t->v);
     if(slot>=NVOICE||!n) return;
-    ind_voice_t *a=&ind_state[t-trk][slot];
+    ind_voice_t *a=&IND_STATE(t-trk,slot);
     if(!a->active) return;
     const uint32_t kind=a->kind;
     const uint32_t freq_ratio=drum_pad_freq_ratio((uint32_t)(t-trk),kind);
