@@ -2275,6 +2275,12 @@ static uint32_t mc_cost(const track_t *t)               /* a part's share of the
 #define MC_TICKS() 0u
 #define MC_VW 1u
 #endif
+#if MASHINA_WEIGHTED_POLY
+/* Extra core's voice-only work and core 0's wait: estimate unsplit
+ * track cost without counting FX work or a wait as synthesis work. */
+static uint32_t voice_split_render_ticks, voice_split_wait_ticks;
+static uint8_t voice_split_complete;
+#endif
 static uint32_t mc_tk[NTRK], mc_fx_tk;                  /* (and the buses': fx_run) */
 static inline __attribute__((always_inline)) void mix_part_t(track_t *t, uint32_t n)   /* mix_part, timed */
 {
@@ -2282,6 +2288,10 @@ static inline __attribute__((always_inline)) void mix_part_t(track_t *t, uint32_
     mix_part(t, n);
     d = MC_TICKS() - t0;
     prf_blk[PRF_T1 + i] = d;                             /* (0.9.14) PROFILE */
+#if MASHINA_WEIGHTED_POLY
+    if (voice_split_track == i + 1u && voice_split_complete)
+        d = (d > voice_split_wait_ticks ? d - voice_split_wait_ticks : 0u) + voice_split_render_ticks;
+#endif
     mc_tk[i] = d > mc_tk[i] ? mc_tk[i] + ((d - mc_tk[i]) >> 1) : mc_tk[i] - ((mc_tk[i] - d) >> 3);   /* (up fast) */
 }
 static void mix_part_m(track_t *t, uint32_t n) { mix_part_t(t, n); }   /* (core 1: from the flash) */
@@ -2421,58 +2431,96 @@ static __attribute__((noinline)) void fx_trip(uint32_t c1, uint32_t n)
 }
 
 #if MASHINA_WEIGHTED_POLY
-/* Experimental first stage: one busy melodic track, idle FX buses.
- * Do not compete with the existing whole-track/FX job or change the
- * order of track-level processing. FM6's shared trim and drum/speech
- * shared state deliberately remain on the original path. */
-static uint32_t voice_split_jobs;
+/* Split one dominant melodic track, only when its estimated serial work
+ * dominates the other tracks and FX. All other tracks stay in their original
+ * order on core 0. Core 1 handles the previous block's FX input and some
+ * pure per-voice renderers; neither touches the current track's mixer.
+ * FM6, drums and speech keep the original whole-track path. */
+static uint32_t voice_split_jobs, voice_split_fx_jobs;
+static uint32_t voice_split_unit, voice_split_fx_cost;
+static uint8_t voice_split_fx_pending, voice_split_fx_core1;
 static __attribute__((noinline)) uint8_t voice_split_pick(void)
 {
-    uint32_t chosen=0, count=0;
-    if (prf.rest_ph < 6u) return 0;
+    uint32_t chosen=0, best=0, total=0, count=0, fxcost=0;
 #if FELUCCA_DUAL_CORE && FELUCCA_NO_SEQUENCER
     if (voice_cost_on) return 0;
 #endif
+    if (uin_on || fx_stems) return 0;
+    if (prf.rest_ph < 6u)
+        fxcost = mc_fx_tk + 4u * MC_VW;
+    else {
+        /* FX is just waking up: use the ordinary scheduler for this block,
+         * allowing a fresh cost measurement before splitting voices. */
+        for (uint32_t i=0;i<CTL;i++)
+            if (fxq_c[i] || fxq_d[i] || fxq_r[i]) return 0;
+    }
     for (uint32_t p=0;p<NPART;p++) {
+        const track_t *t=&trk[p];
         uint32_t active=0;
-        for (uint32_t i=0;i<NVOICE;i++) active += !!trk[p].v[i].active;
-        if (!active) continue;
-        if (chosen || p >= trk_live) return 0;
-        chosen=p+1u; count=active;
+        for (uint32_t i=0;i<NVOICE;i++) active += !!t->v[i].active;
+        if (!active) {
+            if (p<trk_live && ((t->tail && t->p[P_DIST]) || ac_tone[p].tail_blocks))
+                total += mc_tk[p]+MC_VW;
+            continue;
+        }
+        if (p >= trk_live) return 0;
+        uint32_t cost=mc_tk[p]+(1u+active*voice_weight(t))*MC_VW;
+        total += cost;
+        if (active<4u || cost<=best) continue;
+        switch (t->engine) {
+        case ENGI_ANALOG: case ENGI_PHASE: case ENGI_INDUSTRIAL:
+        case ENGI_BRASS: case ENGI_ATMOS:
+            chosen=p+1u; best=cost; count=active; break;
+        default: break;
+        }
     }
-    if (count<4u) return 0;
-    switch (trk[chosen-1u].engine) {
-    case ENGI_ANALOG: case ENGI_PHASE: case ENGI_INDUSTRIAL:
-    case ENGI_BRASS: case ENGI_ATMOS: return (uint8_t)chosen;
-    default: return 0;
-    }
+    if (!chosen) return 0;
+    uint32_t unit=best/count;
+    if (!unit) unit=1;
+    /* Even with an ideal split, serial rendering of the other tracks costs
+     * time. Reserve a voice's worth of margin for dispatch and preparation. */
+    if (best <= 2u*(total-best) + fxcost + unit) return 0;
+    voice_split_unit=unit;
+    voice_split_fx_cost=fxcost;
+    return (uint8_t)chosen;
 }
 static void voice_split_job(uint32_t arg)
 {
     uint32_t start=PRF_T();
+    fx_run(CTL);                 /* previous block's sends, exactly once */
+    uint32_t t0=MC_TICKS();
     memset(voice_split_out,0,sizeof voice_split_out);
     voice_split_render(&trk[arg >> 16],voice_split_out,CTL,arg & 0xffffu);
+    voice_split_render_ticks=MC_TICKS()-t0;
     prf_blk[PRF_C1]=PRF_T()-start;
 }
 _Static_assert(NVOICE <= 16u, "voice split job mask");
 /* Keep the optional dispatch out of both inlined mix_part copies. */
 static __attribute__((noinline)) void voice_split_dispatch(track_t *t, int32_t *out, uint32_t n, uint32_t mask, uint32_t count)
 {
-    uint32_t other=0, left=count/2u;
+    uint32_t other=0, fxvoices=(voice_split_fx_cost+voice_split_unit-1u)/voice_split_unit;
+    uint32_t left=count>fxvoices ? (count-fxvoices)/2u : 0u;
     if (count>=4u)
         for (uint32_t i=0;i<NVOICE && left;i++)
             if ((mask >> i) & 1u) { other |= 1u << i; --left; }
     if (!other || !mc_run(voice_split_job,((uint32_t)(t-trk)<<16)|other)) {
+        fx_run0(n);
+        voice_split_fx_pending=0;
         voice_split_render(t,out,n,mask);
         return;
     }
+    voice_split_fx_pending=0;
+    voice_split_fx_core1=1;
     voice_split_render(t,out,n,mask & ~other);
-    uint32_t start=PRF_T();
+    uint32_t start=MC_TICKS();
     int failed=mc_wait();
-    prf_blk[PRF_WAIT]=PRF_T()-start;
+    voice_split_wait_ticks=MC_TICKS()-start;
+    prf_blk[PRF_WAIT]=voice_split_wait_ticks;
     if (failed) {
-        /* Core 1 is held. Its partial state cannot be replayed safely. */
+        /* Core 1 is held. Its partial state cannot be replayed safely.
+         * Discard its FX output as on the ordinary whole-track path. */
         mc_lost();
+        for (uint32_t i=0;i<n;i++) fx_wet[i]=fx_sl[i]=fx_sr[i]=0;
         for (uint32_t i=0;i<NVOICE;i++) if ((other>>i)&1u) {
             voice_t *v=&t->v[i];
             v->active=v->gate=v->stage=0; v->env=v->env_out=0;
@@ -2480,6 +2528,8 @@ static __attribute__((noinline)) void voice_split_dispatch(track_t *t, int32_t *
         return;
     }
     for (uint32_t i=0;i<n;i++) out[i]+=voice_split_out[i];
+    voice_split_complete=1;
+    if (voice_split_fx_cost) ++voice_split_fx_jobs;
     ++voice_split_jobs;
     ++mc_jobs;
 }
@@ -2595,6 +2645,8 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
 #endif
 #if MASHINA_WEIGHTED_POLY
     voice_split_track = !mc_off && mc_live() && n==CTL ? voice_split_pick() : 0;
+    voice_split_fx_pending=!!voice_split_track;
+    voice_split_fx_core1=voice_split_complete=0;
     if (!voice_split_track)
 #endif
     if (!mc_off && mc_live()) {                         /* (0.6.71) core 1 at its parts meanwhile; (0.6.75) and the buses */
@@ -2608,12 +2660,22 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
     }
     t1 = MC_TICKS();
     prf_blk[PRF_SEQ] = t1 - t0;                          /* (0.9.14) PROFILE: the sequencer and the block's set-up */
-    if (!c1j)
+    if (!c1j
+#if MASHINA_WEIGHTED_POLY
+        && !voice_split_fx_pending
+#endif
+        )
         fx_run0(n);                                     /* (0.6.75) the buses here: one core */
     for (i = 0; i < NPART; i++)
         if (!((c1m >> i) & 1u))
             mix_part_m0(&trk[i], n);
 #if MASHINA_WEIGHTED_POLY
+    /* All selected voices may have ended or reached silent sustain during
+     * preparation. The FX block still has to be advanced exactly once. */
+    if (voice_split_fx_pending) {
+        fx_run0(n);
+        voice_split_fx_pending=0;
+    }
     voice_split_track=0;
 #endif
     if (c1j) {
@@ -2632,7 +2694,11 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
     }
     t1 = MC_TICKS();                                    /* (PROFILE: the parts done, the FX layer .. CLIP next) */
     if (fx_bad)
-        fx_trip(c1j, n);
+        fx_trip(c1j
+#if MASHINA_WEIGHTED_POLY
+                || voice_split_fx_core1
+#endif
+                , n);
     mc_mask_last = (uint8_t)c1m;
     if (pfx_any)
         pfx_end();                                      /* (DEC- / DEC+ back) */

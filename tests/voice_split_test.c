@@ -62,6 +62,53 @@ int main(int argc,char **argv)
             if(!split) assert(voice_split_jobs==jobs);
         }
     }
+    /* Dominant 12-voice track plus two light voices, with live sends.
+     * The split must actually run with an active FX gate, and serial
+     * and parallel PCM, voice state and previous-block buses must match. */
+    memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
+    host_tracks_init();
+    for (uint32_t p=0;p<2;p++) {
+        track_t *t=&trk[p];
+        host_preset(t,p ? ENGI_LOFI : ENGI_ANALOG,0);
+        t->p[P_VOICE]=V_POLY;t->p[P_SUS]=127;t->p[P_ATK]=0;
+        t->p[P_AMODE]=0;t->p[P_HVEL]=0;t->p[P_MUTE]=0;
+        t->p[P_CHOR]=64;t->p[P_DLY]=70;t->p[P_REV]=81;
+        t->p[P_DIST]=0;
+        for(uint32_t i=0;i<(p ? 2u : NVOICE);i++)trk_note_on(t,48+i*2,100);
+    }
+    assert(voices_busy()==NVOICE+2u);
+    uint32_t wetjobs=voice_split_fx_jobs;
+    for(uint32_t b=0;b<320;b++) {
+        int32_t out[2*CTL];
+        if(b==160) {
+            song.g[G_RTYPE]=1;
+            song.g[G_DPING]=1;
+        }
+        mix_block(out,CTL);
+        for(uint32_t i=0;i<2*CTL;i++)add(out[i]);
+        for(uint32_t i=0;i<CTL;i++){
+            add(fxq_c[i]);add(fxq_d[i]);add(fxq_r[i]);
+            add(fx_wet[i]);add(fx_sl[i]);add(fx_sr[i]);
+        }
+        for(uint32_t p=0;p<2;p++)for(uint32_t i=0;i<NVOICE;i++){
+            voice_t *v=&trk[p].v[i];
+            add(v->active);add(v->gate);add(v->stage);add(v->env);add(v->env_out);
+            for(uint32_t k=0;k<3;k++)add(v->ph[k]);
+            for(uint32_t k=0;k<8;k++)add(v->s[k]);
+        }
+    }
+    assert(prf.rest_ph<6u);
+    if(split)assert(voice_split_fx_jobs>wetjobs);
+    else assert(voice_split_fx_jobs==wetjobs);
+    /* Equal-cost layers must stay on the ordinary whole-track path. */
+    memset(trk,0,sizeof trk);host_tracks_init();
+    for(uint32_t p=0;p<2;p++){
+        host_preset(&trk[p],ENGI_ANALOG,0);
+        trk[p].p[P_VOICE]=V_POLY;trk[p].p[P_AMODE]=0;
+        for(uint32_t i=0;i<6u;i++)trk_note_on(&trk[p],48+i,100);
+    }
+    assert(voice_split_pick()==0u);
+    fprintf(stderr,"active FX split jobs: %u\n",voice_split_fx_jobs);
     printf("%016" PRIx64 "\n",digest);
     fprintf(stderr,"split jobs: %u\n",voice_split_jobs);
     return 0;

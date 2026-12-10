@@ -220,6 +220,7 @@ static void con_status(void)
     con_puts("\r\n");
 #if MASHINA_WEIGHTED_POLY
     con_kv("cpu2_voice_jobs", (int32_t)voice_split_jobs);
+    con_kv("cpu2_voice_fx_jobs", (int32_t)voice_split_fx_jobs);
 #endif
     con_kv("cpu2_jobs", (int32_t)mc_jobs);              /* blocks it rendered parts in */
     con_kv("cpu2_tracks", (int32_t)mc_mask_last);       /* the last block's, a bit a track */
