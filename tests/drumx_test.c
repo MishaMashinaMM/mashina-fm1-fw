@@ -61,6 +61,21 @@ static track_t *kitx(int16_t morph, int16_t tune)
         t->p[P_DIST + i] = 0;
     return t;
 }
+/* Controlled A/B hit: reuse the same initial lane state and noise seed.
+ * Otherwise slot round-robin history (and therefore the slot count)
+ * changes the random waveform independently of the parameter under test. */
+static track_t *kitx_paired(uint32_t seed)
+{
+    track_t *t = kitx(64, 64);
+    memset(t->v, 0, sizeof t->v);
+    t->rr = 0;
+    memset(drum_overlap_voice[0], 0, sizeof drum_overlap_voice[0]);
+    memset(drum_kit[0], 0, sizeof drum_kit[0]);
+    memset(drum_kit12[0], 0, sizeof drum_kit12[0]);
+    for (uint32_t i = 0; i < NVOICE; i++)
+        drum_overlap_voice[0][i].x.rng = (int32_t)seed;
+    return t;
+}
 /* The default OVERLAP mode holds drum synthesis state per active voice. */
 static const drum_lane_t *sounding_lane(track_t *t, uint32_t lane)
 {
@@ -334,18 +349,22 @@ int main(int argc, char **argv)
             int32_t pk2 = 0;
             uint32_t h;
             int other;
-            for (h = 0; h < 2u; h++) {
-                dx_hands = (uint8_t)(h ? 15 : 0);
-                strike(kitx(64, 64), DV_CLAP, FS / 8u);
-                for (i = 0; i < FS / 8u; i++) {
-                    double x = buf[i];
-                    if (i < FS / 1000u) a0[h] += x * x;            /* its first ms: the strike */
-                    else if (i < FS * 6u / 100u) e[h] += x * x;    /* 1 .. 60 ms: the hands */
-                    if (h && abs(buf[i]) > pk2) pk2 = abs(buf[i]);
+            static const uint32_t seeds[] = {0x2545F491u, 0x13579BDFu, 0x6D2B79F5u, 0x12345678u};
+            /* Four matched noise realizations; retain the original energy
+             * and peak thresholds without relying on prior slot history. */
+            for (uint32_t z = 0; z < sizeof seeds / sizeof seeds[0]; z++)
+                for (h = 0; h < 2u; h++) {
+                    dx_hands = (uint8_t)(h ? 15 : 0);
+                    strike(kitx_paired(seeds[z]), DV_CLAP, FS / 8u);
+                    for (i = 0; i < FS / 8u; i++) {
+                        double x = buf[i];
+                        if (i < FS / 1000u) a0[h] += x * x;
+                        else if (i < FS * 6u / 100u) e[h] += x * x;
+                        if (h && abs(buf[i]) > pk2) pk2 = abs(buf[i]);
+                    }
                 }
-            }
-            dx_hands = 15; strike(kitx(64, 64), DV_KICK, FS / 8u); memcpy(r1, buf, sizeof r1);
-            dx_hands = 0; strike(kitx(64, 64), DV_KICK, FS / 8u);
+            dx_hands = 15; strike(kitx_paired(seeds[0]), DV_KICK, FS / 8u); memcpy(r1, buf, sizeof r1);
+            dx_hands = 0; strike(kitx_paired(seeds[0]), DV_KICK, FS / 8u);
             {   /* (the kick: its energy the same, within 1 %: its noise is another each strike) */
                 double k0 = 0, k1 = 0;
                 for (i = 0; i < FS / 8u; i++) { k0 += (double)buf[i] * buf[i]; k1 += (double)r1[i] * r1[i]; }
