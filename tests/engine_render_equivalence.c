@@ -82,6 +82,25 @@ static void run_case(uint32_t e,uint32_t p,int edge)
     }
     printf("%u %u %d %016" PRIx64 "\n",e,p,edge,digest);
 }
+/* Exercise all hold periods with two oscillators, ring, sub, drive,
+ * and alternating feedback. The existing historical comparison checks
+ * PCM and every generic voice state, including the final pre-hold sample. */
+static void run_industrial_crush(void)
+{
+    reset_case(ENGI_INDUSTRIAL,0);
+    track_t *t=&trk[0];
+    t->p[P_ATK]=0;t->p[P_SUS]=127;
+    t->p[IND_MIX]=64;t->p[IND_SUB]=93;t->p[P_E3]=91;t->p[P_E2]=110;
+    t->p[P_E0]=2;t->p[IND_WAVE2]=5;
+    for(uint32_t k=0;k<3;k++)trk_note_on(t,48+k*7,100);
+    for(uint32_t b=0;b<256;b++){
+        uint32_t step=b/16;
+        t->p[P_E4]=(step%8)*18;
+        t->p[P_E5]=(b%16==15 || b%16==0)?127:0;
+        sample_block();
+    }
+    printf("industrial-crush %016" PRIx64 "\n",digest);
+}
 int main(void)
 {
     for(uint32_t e=0;e<NENGINES;e++){
@@ -92,5 +111,6 @@ int main(void)
         run_case(e,0,1);
         fprintf(stderr,"%s: %u presets + live edits, host %.2f ms\n",eng->name,(unsigned)eng->npresets,(double)(now_ns()-start)/1e6);
     }
+    run_industrial_crush();
     return 0;
 }

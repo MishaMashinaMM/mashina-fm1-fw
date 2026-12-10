@@ -83,24 +83,28 @@ static void industrial_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, 
     if(!w2)w2=wave==1?5u:wave==2||wave==5?2u:wave==3?4u:wave==4?3u:1u;
     const int use_second=mix||metal;
     for (i = 0; i < n; i++) {
-        int32_t a=industrial_osc(w1,ph0,inc);
-        int32_t b=use_second?industrial_osc(w2,ph1,inc2):0;
         int32_t s;
+        subph += inc >> 1;
+        /* With feedback disabled, discarded CRUSH input samples cannot
+         * affect the held signal. Still advance every oscillator phase,
+         * keep the last pre-hold sample for a later FEED change, and run
+         * the filter at full rate. Feedback requires every input sample. */
+        if (feed || count <= 0 || i + 1u == n) {
+            int32_t a=industrial_osc(w1,ph0,inc);
+            int32_t b=use_second?industrial_osc(w2,ph1,inc2):0;
+            s = a + mulq15(b - a, mix);
+            /* Preserve Q15 rounding even at SUB=0. */
+            s = mulq15(s, 32767 - submix);
+            if(submix)s+=mulq15(osc_sine(subph),submix);
+            if(metal)s+=mulq15(mulq15(a,b)-s,metal);
+            if(feed)s+=mulq15(prev,feed);
+            s=clamp(s,-32767,32767);
+            prev=softclip(((s >> 2) * (gain >> 2)) >> 11);
+        }
         ph0 += inc;
         ph1 += inc2;
-        subph += inc >> 1;
-        s = a + mulq15(b - a, mix);
-        /* Preserve the original Q15 attenuation even at SUB=0.
-         * Multiplication by 32767 is not an exact identity. */
-        s = mulq15(s, 32767 - submix);
-        if(submix)s+=mulq15(osc_sine(subph),submix);
-        if(metal)s+=mulq15(mulq15(a,b)-s,metal);
-        if(feed)s+=mulq15(prev,feed);
-        s=clamp(s,-32767,32767);
-        s = softclip(((s >> 2) * (gain >> 2)) >> 11);
-        prev = s;
         if (count-- <= 0) {
-            held = s;
+            held = prev;
             count = holdstep - 1;
         }
         s = held;
