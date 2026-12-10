@@ -65,7 +65,9 @@ jobs:
             git worktree add --detach "$original" 45fdd369cfe470a2528932c59d47fa647007cb52 || return 1
             cp tests/engine_render_equivalence.c "$original/tests/"
             cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -I"$PWD/build/gen" -I"$original/firmware/src" -o build/host/render_original "$original/tests/engine_render_equivalence.c" -lm &&
-            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/render_optimized tests/engine_render_equivalence.c -lm &&
+            # Historical comparison uses identical slot geometry, including percussion allocation order.
+            # The separate split and weighted tests use the real expanded default.
+            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_VOICE_SLOTS=8 -Ibuild/gen -Ifirmware/src -o build/host/render_optimized tests/engine_render_equivalence.c -lm &&
             build/host/render_original > build/host/render_original.txt &&
             build/host/render_optimized > build/host/render_optimized.txt &&
             diff -u build/host/render_original.txt build/host/render_optimized.txt

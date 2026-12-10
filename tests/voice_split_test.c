@@ -24,7 +24,7 @@ int main(int argc,char **argv)
             t->p[P_DIST]=t->p[P_CHOR]=t->p[P_DLY]=t->p[P_REV]=0;
             t->p[P_LD_PIT]=15;t->p[P_LD_FLT]=25;t->p[P_LD_SHP]=31;
             t->p[P_ED_PIT]=5;t->p[P_ED_FLT]=17;t->p[P_ED_SHP]=19;
-            sys_load=LOAD_FULL;gov_lite=0;gov_cap=VOICE_BASELINE;load_tight=0;
+            sys_load=LOAD_FULL;gov_lite=0;gov_cap=24;load_tight=0;
             /* The real FX gate starts open and requires >1.5 seconds of
              * silence before it can close. Drive the actual FX path until
              * the idle predicate is satisfied; 96 audio blocks are too
@@ -36,7 +36,7 @@ int main(int argc,char **argv)
                 fx_run0(CTL);
             assert(prf.rest_ph>=6u);
             /* Respect engine-specific caps (BRASS currently permits four). */
-            uint32_t count=ENGINES[engine]->poly ? ENGINES[engine]->poly : NVOICE;
+            uint32_t count=trk_nvoice(t);
             assert(count>=4 && count<=NVOICE);
             for(uint32_t i=0;i<count;i++)trk_note_on(t,48+i*2,100);
             assert(voices_busy()==count);

@@ -9,7 +9,16 @@
 #include <stdint.h>
 
 /* ------------------------------------------------------------ sizes --- */
-#define NVOICE 8                 /* voices per part, and the budget shared by all parts */
+#define VOICE_LEGACY_SLOTS 8u     /* unchanged single-core and UNISON behavior */
+#if FELUCCA_NO_SEQUENCER
+#ifndef MASHINA_VOICE_SLOTS
+#define MASHINA_VOICE_SLOTS 12u
+#endif
+#define NVOICE MASHINA_VOICE_SLOTS
+#else
+#define NVOICE VOICE_LEGACY_SLOTS
+#endif
+_Static_assert(NVOICE >= VOICE_LEGACY_SLOTS && NVOICE <= 16u, "voice slot capacity");
 #define NPART 6                  /* synth parts: tracks 1..6 (JIANT 0.6: was 4) */
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 #define NSTEP 64

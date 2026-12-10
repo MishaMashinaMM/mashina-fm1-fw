@@ -44,21 +44,35 @@ int main(void)
     assert(voices_busy()==NPART*NVOICE);
     reset_poly(ENGI_FM6,1);populate(16);
     assert(voice_work(0).live<=48 && voices_busy()<=8);
+    reset_poly(ENGI_ANALOG,1);
+    gov_cap=24;
+    for(uint32_t i=0;i<NVOICE;i++)trk_note_on(&trk[0],48+i,100);
+    assert(NVOICE>VOICE_LEGACY_SLOTS && voices_busy()==NVOICE);
+    for(uint32_t i=0;i<NVOICE;i++)trk_note_off(&trk[0],48+i);
+    for(uint32_t i=0;i<NVOICE;i++)assert(!trk[0].v[i].gate);
+    reset_poly(ENGI_ANALOG,1);
+    trk[0].p[P_VOICE]=V_UNISON;
+    assert(trk_nvoice(&trk[0])==VOICE_LEGACY_SLOTS);
+    trk_note_on(&trk[0],60,100);
+    assert(voices_busy()==VOICE_LEGACY_SLOTS);
+    for(uint32_t i=VOICE_LEGACY_SLOTS;i<NVOICE;i++)assert(!trk[0].v[i].active);
+    puts("PASS: expanded single-track POLY and legacy UNISON");
     reset_poly(ENGI_FM6,1);
+    gov_cap=24;
     for(uint32_t i=0;i<NVOICE;i++)trk_note_on(&trk[0],48+i,100);
     assert(voices_busy()==NVOICE);
     for(uint32_t i=0;i<NVOICE;i++)
         assert(fm6_note_of(&trk[0],&trk[0].v[i])!=0);
     /* FM6 state capacity is unchanged, but slots can move between tracks. */
     gov_cap=NPART*NVOICE;
-    for(uint32_t p=1;p<3;p++)
-        for(uint32_t i=0;i<NVOICE;i++)trk_note_on(&trk[p],60+i,100);
-    assert(voices_busy()==3*NVOICE);
-    trk_note_on(&trk[3],72,100);
-    assert(voices_busy()==3*NVOICE);
+    for(uint32_t k=NVOICE;k<FM6_POOL_SLOTS;k++)
+        trk_note_on(&trk[k/NVOICE],60+k%NVOICE,100);
+    assert(voices_busy()==FM6_POOL_SLOTS);
+    trk_note_on(&trk[3],84,100);
+    assert(voices_busy()==FM6_POOL_SLOTS);
     for(uint32_t i=0;i<NVOICE;i++)trk[0].v[i].active=0;
-    trk_note_on(&trk[3],72,100);
-    assert(voices_busy()==2*NVOICE+1);
+    trk_note_on(&trk[3],84,100);
+    assert(voices_busy()==FM6_POOL_SLOTS-NVOICE+1);
     assert(fm6_note_of(&trk[3],&trk[3].v[1]) || fm6_note_of(&trk[3],&trk[3].v[0]));
     puts("PASS: expanded weighted ceiling and shared FM6 state");
     reset_poly(ENGI_DRUMAC,1);

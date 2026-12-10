@@ -6,7 +6,13 @@
  */
 #include "drumlab_voice.c"
 
+/* Large exclusive voice state in the separate zeroed pool; leave main
+ * RAM for generic voices and audio control. */
+#if FELUCCA_NO_SEQUENCER
+static dlab_voice_t drumlab_state[NPART][NVOICE] __attribute__((section(".pool")));
+#else
 static dlab_voice_t drumlab_state[NPART][NVOICE];
+#endif
 /* Stage 20B work-in-progress: one independent 11-parameter patch for each
  * chromatic note C2..B2, per track. RAM-only until project serialization and
  * the per-lane editor are added. Never share DRUM-X's kit storage. */

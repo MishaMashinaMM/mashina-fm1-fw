@@ -323,6 +323,9 @@ static uint32_t trk_nvoice(const track_t *t)
      * track's full generic slots, with engine state from its shared pool. */
     if (t->engine == ENGI_FM6 && t->p[P_VOICE] == V_POLY)
         c = NVOICE;
+    if (!ENGINES[t->engine]->oneshot && t->p[P_VOICE] == V_UNISON &&
+        (!c || c > VOICE_LEGACY_SLOTS))
+        c = VOICE_LEGACY_SLOTS;
 #endif
     if (LOAD_EFF() && t->engine == ENGI_FM6 && c > LITE_FM6_POLY)
         c = LITE_FM6_POLY;
@@ -361,7 +364,7 @@ _Static_assert(VOICES_2CORE <= 255u, "governor counter capacity");
 static int mc_two(void);                                /* (fx.c) */
 static uint32_t voice_cap(void)
 {
-    uint32_t c = sys_load == LOAD_ECO ? ECO_VOICES : mc_two() ? VOICES_2CORE : NVOICE;
+    uint32_t c = sys_load == LOAD_ECO ? ECO_VOICES : mc_two() ? VOICES_2CORE : VOICE_LEGACY_SLOTS;
 #if MASHINA_WEIGHTED_POLY
     return c; /* hard count ceiling; adaptive weighted allowance is separate */
 #else
@@ -790,8 +793,8 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
     for (i = 0; i < nv; i++) {
         voice_t *v = &t->v[i];
         int32_t k = 2 * (int32_t)i - (int32_t)(nv - 1u);   /* -7 .. 7 */
-        if (nv > 1u && nv < NVOICE)
-            k = k * (NVOICE - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
+        if (nv > 1u && nv < VOICE_LEGACY_SLOTS)
+            k = k * (VOICE_LEGACY_SLOTS - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
         v->fine = nv > 1u ? k * t->p[P_DETUNE] * 56 / 889 : 0;   /* up to ~±40 cents */
         if (retrig || !v->active || !v->gate) {
 #if MASHINA_WEIGHTED_POLY
@@ -801,7 +804,7 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
                 continue;
 #endif                                   /* no room for this extra UNISON voice */
             /* level: about the same sum for 8 or 4 voices at random phases */
-            voice_start(t, v, note, nv >= NVOICE ? vel * 36u / 100u : nv > 1u ? vel / 2u : vel, glide);
+            voice_start(t, v, note, nv >= VOICE_LEGACY_SLOTS ? vel * 36u / 100u : nv > 1u ? vel / 2u : vel, glide);
             if (nv > 1u && i && !ENGINES[t->engine]->sampled) {   /* random start phases: */
                 static uint32_t seed = 0x1234567u;          /* in phase they stack, evenly spread they cancel */
                 seed = seed * 1664525u + 1013904223u;
