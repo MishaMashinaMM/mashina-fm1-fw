@@ -71,6 +71,13 @@ jobs:
             diff -u build/host/render_original.txt build/host/render_optimized.txt
           }
           run_gate render_equivalence render_equivalence
+          split_equivalence() {
+            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/voice_split_test tests/voice_split_test.c -lm &&
+              build/host/voice_split_test serial > build/host/voice_split_serial.txt &&
+              build/host/voice_split_test split > build/host/voice_split_parallel.txt &&
+              diff -u build/host/voice_split_serial.txt build/host/voice_split_parallel.txt
+          }
+          run_gate same_track_voice_split split_equivalence
           run_gate weighted_polyphony compile_run weighted_polyphony_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
           weighted_governor_gate() {
             cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/weighted_governor tests/audio_test.c -lm &&

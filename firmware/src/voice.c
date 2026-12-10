@@ -1392,6 +1392,22 @@ static void voice_cost_record(uint32_t tr, uint32_t engine, uint32_t stage, uint
     if (s->count != 0xffffffffu) ++s->count;
 }
 #endif
+#if MASHINA_WEIGHTED_POLY
+/* Core 0 prepares every voice's envelope/pitch/matrix in slot order.
+ * Only additive renderers with exclusively per-voice writable state are
+ * eligible. Track/filter/mixer state always remains on the owning core. */
+static uint8_t voice_split_track; /* 0 = disabled, track index + 1 otherwise */
+static vmod_t voice_split_mod[NVOICE];
+static int32_t voice_split_out[CTL];
+static void voice_split_render(track_t *t, int32_t *out, uint32_t n, uint32_t mask)
+{
+    const engine_t *e = ENGINES[t->engine];
+    for (uint32_t i=0;i<NVOICE;i++)
+        if ((mask >> i) & 1u)
+            e->render(t, &t->v[i], out, n, &voice_split_mod[i]);
+}
+static void voice_split_dispatch(track_t *t, int32_t *out, uint32_t n, uint32_t mask, uint32_t count);
+#endif
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 {
     const engine_t *e = ENGINES[t->engine];
@@ -1403,6 +1419,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
      * modification, therefore no change to Note Off, sustain or zones.
      * Drums keep their original tuning behavior, as with TRN. */
     uint32_t ti = (uint32_t)(t - trk);
+#if MASHINA_WEIGHTED_POLY
+    const int split = voice_split_track == ti + 1u && n == CTL;
+    uint32_t render_mask = 0;
+#endif
     int32_t cents = song.g[G_TUNE] + ((e == &ENG_DRUM || e == &ENG_DRUMLAB) ? 0 : midi_fine[ti]);
     int32_t tune = cents >= 0 ? cents * 16 / 100 : -((-cents * 16 + 99) / 100);
     int32_t tune_fine = (cents * 16 - tune * 100) * 2367 / 16000;
@@ -1524,6 +1544,12 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.shape = (64 << 8) + lfo_shape + ((m.envq15 * p[P_ED_SHP]) >> 7);
         if (MOD.on)                                     /* the modulation matrix (mod.c) */
             mod_voice(t, v, &m, fsum);
+#if MASHINA_WEIGHTED_POLY
+        if (split) {
+            voice_split_mod[i] = m;
+            render_mask |= 1u << i;
+        } else
+#endif
 #if FELUCCA_DUAL_CORE && FELUCCA_NO_SEQUENCER
         if (voice_cost_on) {
             uint32_t start = fm1_mc_ticks(), stage = v->stage == 1u ? 0u : 1u;
@@ -1534,6 +1560,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             e->render(t, v, out, n, &m);
         nr++;
     }
+#if MASHINA_WEIGHTED_POLY
+    if (split && nr)
+        voice_split_dispatch(t, out, n, render_mask, nr);
+#endif
     if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);
     if (nr && (t->p[P_FTYPE] || t->p[P_FCUT] < 127 || t->p[P_FRES] || tf_on[(uint32_t)(t - trk) % NTRK] ||

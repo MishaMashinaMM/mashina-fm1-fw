@@ -1,0 +1,50 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Compare full PCM and voice state with and without same-track splitting.
+ * The host simulates core-1 execution, not timing or target concurrency. */
+#define main hostsim_main
+#include "hostsim.c"
+#undef main
+#include <assert.h>
+#include <inttypes.h>
+static uint64_t digest=1469598103934665603ull;
+static void add(uint32_t x) { digest=(digest^x)*1099511628211ull; }
+int main(int argc,char **argv)
+{
+    const uint32_t engines[]={ENGI_ANALOG,ENGI_PHASE,ENGI_INDUSTRIAL,ENGI_BRASS,ENGI_ATMOS};
+    int split=argc>1 && !strcmp(argv[1],"split");
+    mc_off=0;mc_host_v12=1;mc_host=split;
+    for (uint32_t e=0;e<sizeof engines/sizeof engines[0];e++) {
+        const uint32_t engine=engines[e];
+        for (uint32_t p=0;p<ENGINES[engine]->npresets;p++) {
+            memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
+            host_tracks_init();host_preset(&trk[0],engine,p);
+            track_t *t=&trk[0];
+            t->p[P_VOICE]=V_POLY;t->p[P_SUS]=127;t->p[P_ATK]=0;
+            t->p[P_AMODE]=0;t->p[P_HVEL]=0;t->p[P_MUTE]=0;
+            t->p[P_DIST]=t->p[P_CHOR]=t->p[P_DLY]=t->p[P_REV]=0;
+            t->p[P_LD_PIT]=15;t->p[P_LD_FLT]=25;t->p[P_LD_SHP]=31;
+            t->p[P_ED_PIT]=5;t->p[P_ED_FLT]=17;t->p[P_ED_SHP]=19;
+            sys_load=LOAD_FULL;gov_lite=0;gov_cap=VOICE_BASELINE;load_tight=0;
+            for(uint32_t i=0;i<NVOICE;i++)trk_note_on(t,48+i*2,100);
+            assert(voices_busy()==NVOICE);
+            uint32_t jobs=voice_split_jobs;
+            for(uint32_t b=0;b<96;b++) {
+                int32_t out[2*CTL];
+                if(b==48) for(uint32_t i=0;i<NVOICE;i+=2)trk_note_off(t,48+i*2);
+                mix_block(out,CTL);
+                for(uint32_t i=0;i<2*CTL;i++)add(out[i]);
+                for(uint32_t i=0;i<NVOICE;i++) {
+                    voice_t *v=&t->v[i];
+                    add(v->active);add(v->gate);add(v->stage);add(v->env);add(v->env_out);
+                    for(uint32_t k=0;k<3;k++)add(v->ph[k]);
+                    for(uint32_t k=0;k<8;k++)add(v->s[k]);
+                }
+            }
+            if(split) assert(voice_split_jobs>jobs);
+            else assert(voice_split_jobs==jobs);
+        }
+    }
+    printf("%016" PRIx64 "\n",digest);
+    fprintf(stderr,"split jobs: %u\n",voice_split_jobs);
+    return 0;
+}

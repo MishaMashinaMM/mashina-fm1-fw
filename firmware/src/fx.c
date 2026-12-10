@@ -2420,6 +2420,69 @@ static __attribute__((noinline)) void fx_trip(uint32_t c1, uint32_t n)
     }
 }
 
+#if MASHINA_WEIGHTED_POLY
+/* Experimental first stage: one busy melodic track, idle FX buses.
+ * Do not compete with the existing whole-track/FX job or change the
+ * order of track-level processing. FM6's shared trim and drum/speech
+ * shared state deliberately remain on the original path. */
+static uint32_t voice_split_jobs;
+static uint8_t voice_split_pick(void)
+{
+    uint32_t chosen=0, count=0;
+    if (prf.rest_ph < 6u) return 0;
+#if FELUCCA_DUAL_CORE && FELUCCA_NO_SEQUENCER
+    if (voice_cost_on) return 0;
+#endif
+    for (uint32_t p=0;p<NPART;p++) {
+        uint32_t active=0;
+        for (uint32_t i=0;i<NVOICE;i++) active += !!trk[p].v[i].active;
+        if (!active) continue;
+        if (chosen || p >= trk_live) return 0;
+        chosen=p+1u; count=active;
+    }
+    if (count<4u) return 0;
+    switch (trk[chosen-1u].engine) {
+    case ENGI_ANALOG: case ENGI_PHASE: case ENGI_INDUSTRIAL:
+    case ENGI_BRASS: case ENGI_ATMOS: return (uint8_t)chosen;
+    default: return 0;
+    }
+}
+static void voice_split_job(uint32_t arg)
+{
+    uint32_t start=PRF_T();
+    memset(voice_split_out,0,sizeof voice_split_out);
+    voice_split_render(&trk[arg >> 16],voice_split_out,CTL,arg & 0xffffu);
+    prf_blk[PRF_C1]=PRF_T()-start;
+}
+_Static_assert(NVOICE <= 16u, "voice split job mask");
+static void voice_split_dispatch(track_t *t, int32_t *out, uint32_t n, uint32_t mask, uint32_t count)
+{
+    uint32_t other=0, left=count/2u;
+    if (count>=4u)
+        for (uint32_t i=0;i<NVOICE && left;i++)
+            if ((mask >> i) & 1u) { other |= 1u << i; --left; }
+    if (!other || !mc_run(voice_split_job,((uint32_t)(t-trk)<<16)|other)) {
+        voice_split_render(t,out,n,mask);
+        return;
+    }
+    voice_split_render(t,out,n,mask & ~other);
+    uint32_t start=PRF_T();
+    int failed=mc_wait();
+    prf_blk[PRF_WAIT]=PRF_T()-start;
+    if (failed) {
+        /* Core 1 is held. Its partial state cannot be replayed safely. */
+        mc_lost();
+        for (uint32_t i=0;i<NVOICE;i++) if ((other>>i)&1u) {
+            voice_t *v=&t->v[i];
+            v->active=v->gate=v->stage=0; v->env=v->env_out=0;
+        }
+        return;
+    }
+    for (uint32_t i=0;i<n;i++) out[i]+=voice_split_out[i];
+    ++voice_split_jobs;
+    ++mc_jobs;
+}
+#endif
 static const char *mc_status(void)                      /* MENU > ABOUT's line */
 {
 #if FELUCCA_DUAL_CORE
@@ -2529,6 +2592,10 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
         return;
     }
 #endif
+#if MASHINA_WEIGHTED_POLY
+    voice_split_track = !mc_off && mc_live() && n==CTL ? voice_split_pick() : 0;
+    if (!voice_split_track)
+#endif
     if (!mc_off && mc_live()) {                         /* (0.6.71) core 1 at its parts meanwhile; (0.6.75) and the buses */
         c1m = mc_split(mc_fx_tk + 4u * MC_VW);
         if ((c1m || prf.rest_ph < 6u) &&               /* (0.9.16: no parts for it and the buses at rest: no job, the
@@ -2545,6 +2612,9 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
     for (i = 0; i < NPART; i++)
         if (!((c1m >> i) & 1u))
             mix_part_m0(&trk[i], n);
+#if MASHINA_WEIGHTED_POLY
+    voice_split_track=0;
+#endif
     if (c1j) {
         t0 = MC_TICKS();
         i = (uint32_t)mc_wait();
