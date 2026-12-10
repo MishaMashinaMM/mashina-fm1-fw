@@ -56,6 +56,16 @@ int main(void)
     trk_note_on(&trk[0],60,100);
     assert(voices_busy()==VOICE_LEGACY_SLOTS);
     for(uint32_t i=VOICE_LEGACY_SLOTS;i<NVOICE;i++)assert(!trk[0].v[i].active);
+    /* Reduced UNISON must retain signed detune arithmetic and the same
+     * outer spread as eight voices. FM6 uses four UNISON oscillators. */
+    reset_poly(ENGI_FM6,1);
+    trk[0].p[P_VOICE]=V_UNISON;
+    trk[0].p[P_DETUNE]=127;
+    assert(trk_nvoice(&trk[0])==4);
+    trk_note_on(&trk[0],60,100);
+    assert(voices_busy()==4);
+    assert(trk[0].v[0].fine==-56 && trk[0].v[3].fine==56);
+    assert(trk[0].v[1].fine==-16 && trk[0].v[2].fine==16);
     puts("PASS: expanded single-track POLY and legacy UNISON");
     reset_poly(ENGI_FM6,1);
     gov_cap=24;

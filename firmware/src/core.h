@@ -9,10 +9,10 @@
 #include <stdint.h>
 
 /* ------------------------------------------------------------ sizes --- */
-#define VOICE_LEGACY_SLOTS 8u     /* unchanged single-core and UNISON behavior */
+#define VOICE_LEGACY_SLOTS 8     /* unchanged single-core and UNISON behavior */
 #if FELUCCA_NO_SEQUENCER
 #ifndef MASHINA_VOICE_SLOTS
-#define MASHINA_VOICE_SLOTS 12u
+#define MASHINA_VOICE_SLOTS 12
 #endif
 #define NVOICE MASHINA_VOICE_SLOTS
 #else
