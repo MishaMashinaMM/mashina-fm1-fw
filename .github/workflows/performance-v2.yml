@@ -196,5 +196,6 @@ jobs:
           name: mashina-performance-v2-logs
           path: |
             build-firmware.log
+            build/felucca.symbols.txt
             build/host/live_drums/*.log
           if-no-files-found: ignore
