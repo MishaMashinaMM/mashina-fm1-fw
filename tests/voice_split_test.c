@@ -25,12 +25,15 @@ int main(int argc,char **argv)
             t->p[P_LD_PIT]=15;t->p[P_LD_FLT]=25;t->p[P_LD_SHP]=31;
             t->p[P_ED_PIT]=5;t->p[P_ED_FLT]=17;t->p[P_ED_SHP]=19;
             sys_load=LOAD_FULL;gov_lite=0;gov_cap=VOICE_BASELINE;load_tight=0;
-            for(uint32_t i=0;i<NVOICE;i++)trk_note_on(t,48+i*2,100);
-            assert(voices_busy()==NVOICE);
+            /* Respect engine-specific caps (BRASS currently permits four). */
+            uint32_t count=ENGINES[engine]->poly ? ENGINES[engine]->poly : NVOICE;
+            assert(count>=4 && count<=NVOICE);
+            for(uint32_t i=0;i<count;i++)trk_note_on(t,48+i*2,100);
+            assert(voices_busy()==count);
             uint32_t jobs=voice_split_jobs;
             for(uint32_t b=0;b<96;b++) {
                 int32_t out[2*CTL];
-                if(b==48) for(uint32_t i=0;i<NVOICE;i+=2)trk_note_off(t,48+i*2);
+                if(b==48) for(uint32_t i=0;i<count;i+=2)trk_note_off(t,48+i*2);
                 mix_block(out,CTL);
                 for(uint32_t i=0;i<2*CTL;i++)add(out[i]);
                 for(uint32_t i=0;i<NVOICE;i++) {
