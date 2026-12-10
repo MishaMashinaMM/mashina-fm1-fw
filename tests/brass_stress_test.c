@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * BRASS release-candidate stress: 4-note cap, extreme knobs, repeated notes.
+ * BRASS release-candidate stress: adaptive POLY cap, extreme knobs, repeated notes.
  * Performance timings are host diagnostics, NOT measurements of FM1 CPU.
  * Neither original synthesis files nor factory presets are changed.
  */
@@ -16,7 +16,7 @@ static void result(const char *name, int pass)
 static void run_case(const char *name, int extreme, uint32_t morph, uint32_t repeat)
 {
     track_t *t = &trk[0];
-    static const uint8_t notes[6] = {45, 52, 57, 64, 69, 76};
+    static const uint8_t notes[12] = {45, 48, 52, 55, 57, 60, 64, 67, 69, 72, 76, 79};
     int32_t buffer[CTL * 2];
     uint64_t peak = 0, activity = 0, start, elapsed;
     uint32_t voices = 0, largest = 0;
@@ -26,7 +26,14 @@ static void run_case(const char *name, int extreme, uint32_t morph, uint32_t rep
     host_preset(t, ENGI_BRASS, 0);
     t->p[P_MUTE] = 0;
     t->p[P_VOICE] = V_POLY;
+    t->p[P_AMODE] = 0;
+    t->p[P_HVEL] = 0;
     t->p[P_SUS] = 127;
+#if MASHINA_WEIGHTED_POLY && FELUCCA_NO_SEQUENCER
+    sys_load=LOAD_FULL;gov_lite=0;gov_cap=24;load_tight=0;
+    mc_off=0;mc_host_v12=1;
+#endif
+    uint32_t cap=trk_nvoice(t);
     t->p[P_E0] = (int16_t)morph;
     if (extreme) {
         for (uint32_t j = 1; j < 8u; j++)
@@ -37,7 +44,7 @@ static void run_case(const char *name, int extreme, uint32_t morph, uint32_t rep
     start = now_ns();
     for (uint32_t b = 0; b < 512u; b++) {
         if (b == 0u || (repeat && !(b % 15u)))
-            for (uint32_t k = 0; k < 6u; k++)
+            for (uint32_t k = 0; k < cap; k++)
                 trk_note_on(t, notes[k], 100u);
         if (repeat && !(b % 15u))
             t->p[P_E0] = (int16_t)((morph + b) % 128u);
@@ -56,7 +63,7 @@ static void run_case(const char *name, int extreme, uint32_t morph, uint32_t rep
     printf("brass_stress: %s: %u active voices, %llu active samples, peak %llu, host %.2f ms\n",
            name, largest, (unsigned long long)activity, (unsigned long long)peak,
            (double)elapsed / 1e6);
-    result(name, largest > 0 && largest <= ENG_BRASS.poly &&
+    result(name, largest == cap &&
            activity > 0 && peak > 0 && elapsed > 0);
 }
 int main(void)

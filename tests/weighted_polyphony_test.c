@@ -100,6 +100,38 @@ int main(void)
     assert(voices_busy()==4);
     assert(trk[0].v[0].fine==-56 && trk[0].v[3].fine==56);
     assert(trk[0].v[1].fine==-16 && trk[0].v[2].fine==16);
+    /* Heavy melodic engines have generic per-voice state. Keep four
+     * UNISON oscillators and the conservative one-core/LITE cap. */
+    for (uint32_t engine_index=0;engine_index<3;engine_index++){
+        uint32_t engine=engine_index ? ENGI_VOICE : ENGI_BRASS;
+        reset_poly(engine,1);
+        track_t *t=&trk[0];
+        t->p[P_VLANG]=engine_index==2 ? LG_EN : LG_OFF;
+        t->p[P_ATK]=0;
+        t->p[P_CHOR]=t->p[P_DLY]=t->p[P_REV]=0;
+        gov_cap=24;
+        assert(trk_nvoice(t)==NVOICE);
+        for(uint32_t i=0;i<NVOICE;i++)trk_note_on(t,48+i,100);
+        assert(voices_busy()==NVOICE);
+        assert(voice_work(0).live==5u*NVOICE);
+        uint32_t audible=0;
+        for(uint32_t block=0;block<128;block++){
+            int32_t out[2*CTL];mix_block(out,CTL);
+            for(uint32_t i=0;i<2*CTL;i++)audible |= (uint32_t)out[i];
+        }
+        assert(audible && voices_busy()==NVOICE);
+        for(uint32_t i=0;i<NVOICE;i++)trk_note_off(t,48+i);
+        for(uint32_t i=0;i<NVOICE;i++)assert(!t->v[i].gate);
+        t->p[P_VOICE]=V_UNISON;
+        assert(trk_nvoice(t)==4u);
+        t->p[P_VOICE]=V_POLY;
+        gov_lite=LOAD_LITE;
+        assert(trk_nvoice(t)==4u);
+        gov_lite=0;mc_host_v12=0;
+        assert(trk_nvoice(t)==4u);
+        printf("PASS: expanded %s %s POLY, note-off and fallback\n",
+               engine==ENGI_BRASS?"BRASS":"VOICE",engine_index==2?"WORDS":"");
+    }
     puts("PASS: expanded single-track POLY and legacy UNISON");
     reset_poly(ENGI_FM6,1);
     gov_cap=24;

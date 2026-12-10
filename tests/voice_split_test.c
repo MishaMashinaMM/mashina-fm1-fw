@@ -35,7 +35,7 @@ int main(int argc,char **argv)
             for(uint32_t warm=0;prf.rest_ph<6u && warm<FXG_QUIET3+128u;warm++)
                 fx_run0(CTL);
             assert(prf.rest_ph>=6u);
-            /* Respect engine-specific caps (BRASS currently permits four). */
+            /* Respect the actual engine/mode capacity. */
             uint32_t count=trk_nvoice(t);
             assert(count>=4 && count<=NVOICE);
             for(uint32_t i=0;i<count;i++)trk_note_on(t,48+i*2,100);

@@ -315,14 +315,18 @@ static volatile uint8_t gov_cap = 16u, gov_lite;
 #define LITE_FM6_POLY 2u
 #define ECO_POLY 4u
 #define ECO_VOICES 6u            /* (0.6.70) LOAD ECO: the voices all parts share (NVOICE else) */
+static int mc_two(void); /* fx.c: actual dual-core availability */
 static uint32_t trk_nvoice(const track_t *t)
 {
     uint32_t c = ENGINES[t->engine]->poly;
 #if MASHINA_WEIGHTED_POLY && FELUCCA_NO_SEQUENCER
     /* Preserve the existing UNISON spread and level. FM6 POLY can use the
      * track's full generic slots, with engine state from its shared pool. */
-    if (t->engine == ENGI_FM6 && t->p[P_VOICE] == V_POLY)
-        c = NVOICE;
+    if (t->p[P_VOICE] == V_POLY &&
+        (t->engine == ENGI_FM6 ||
+         ((t->engine == ENGI_BRASS || t->engine == ENGI_VOICE) &&
+          mc_two() && !LOAD_EFF())))
+        c = NVOICE; /* heavy melodic engines: measured budget, not four slots */
     if (!ENGINES[t->engine]->oneshot && t->p[P_VOICE] == V_UNISON &&
         (!c || c > VOICE_LEGACY_SLOTS))
         c = VOICE_LEGACY_SLOTS;
@@ -361,7 +365,6 @@ _Static_assert(VOICES_2CORE <= 255u, "governor counter capacity");
 #else
 #define VOICES_2CORE 12u
 #endif
-static int mc_two(void);                                /* (fx.c) */
 static uint32_t voice_cap(void)
 {
     uint32_t c = sys_load == LOAD_ECO ? ECO_VOICES : mc_two() ? VOICES_2CORE : VOICE_LEGACY_SLOTS;
