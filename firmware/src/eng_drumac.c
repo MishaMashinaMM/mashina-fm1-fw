@@ -17,10 +17,11 @@ static const uint8_t AC_NOTES[AC_NPAD] = {
 #include "percussion_state.h"
 /* Three damped, independently noise-excited cymbal-plate bandpass modes.
  * State lives in POOL, not the FM1's tightly constrained audio .bss. */
-static uint8_t ac_patch[NPART][AC_NPAD][8] __attribute__((section(".pool")));
+/* Patch data remains independent of voice state. */
+static uint8_t ac_patch[NPART][AC_NPAD][8];
 static uint8_t ac_ready[NPART];
 static uint16_t ac_dirty[NPART]; /* 12 pad mask, sparse project storage */
-static uint8_t ac_override[NPART][AC_NPAD] __attribute__((section(".pool"))); /* one bit per overridden field */
+static uint8_t ac_override[NPART][AC_NPAD]; /* one bit per overridden field */
 
 static void ac_patch_ensure(track_t *t)
 {

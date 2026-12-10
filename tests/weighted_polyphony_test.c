@@ -87,8 +87,11 @@ int main(void)
     puts("PASS: expanded weighted ceiling and shared FM6 state");
     reset_poly(ENGI_DRUMAC,1);
     host_preset(&trk[1],ENGI_DRUMIND,0);
+    host_preset(&trk[2],ENGI_DRUMLAB,0);
     trk_note_on(&trk[0],36,110);
     trk_note_on(&trk[1],36,110);
+    trk_note_on(&trk[2],36,110);
+    assert(trk[2].v[0].active && LAB_STATE(2,0).active);
     assert(trk[0].v[0].active && trk[1].v[0].active);
     assert(AC_STATE(0,0).kind==AC_KICK);
     assert(IND_STATE(1,0).kind==IND_CLANG);
@@ -96,7 +99,16 @@ int main(void)
         int32_t out[2*CTL];mix_block(out,CTL);
     }
     assert(AC_STATE(0,0).kind==AC_KICK && IND_STATE(1,0).kind==IND_CLANG);
-    puts("PASS: simultaneous AC and IND on distinct shared-state slots");
+    assert(LAB_STATE(2,0).active && LAB_STATE(2,0).age_samples>0);
+    /* Reuse retired LAB slot for AC; fresh state, no cross-track corruption. */
+    trk[2].v[0].active=trk[2].v[0].gate=trk[2].v[0].stage=0;
+    host_preset(&trk[2],ENGI_DRUMAC,0);
+    trk[2].rr=0;
+    trk_note_on(&trk[2],36,110);
+    assert(trk[2].v[0].active && AC_STATE(2,0).active && AC_STATE(2,0).kind==AC_KICK);
+    assert(AC_STATE(2,0).age==0 && AC_STATE(2,0).body==(1<<24));
+    assert(IND_STATE(1,0).kind==IND_CLANG && AC_STATE(0,0).kind==AC_KICK);
+    puts("PASS: simultaneous AC, IND and LAB and retired-slot reuse");
     reset_poly(ENGI_ANALOG,0);populate(16);
     assert(voice_cap()==8 && voices_busy()<=8);
     reset_poly(ENGI_LOFI,1);sys_load=LOAD_ECO;populate(16);

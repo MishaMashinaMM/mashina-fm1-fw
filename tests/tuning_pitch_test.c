@@ -22,7 +22,7 @@ static uint64_t fine_digest(uint32_t eng, int8_t cents, uint64_t *energy)
     vage = 0; /* DRUM-LAB's deterministic noise seed includes voice age. */
     /* DRUM-LAB's voice/patch caches persist outside track_t; reset so
      * two renders differ only in FINE, never in a previous pad tail. */
-    memset(drumlab_state, 0, sizeof drumlab_state);
+    memset(percussion_state, 0, sizeof percussion_state);
     memset(drumlab_kit_ready, 0, sizeof drumlab_kit_ready);
     /* Note 60 now actually triggers the octave-repeating DRUM-X KICK.
      * Reset its own per-voice and percussion state between FINE runs. */

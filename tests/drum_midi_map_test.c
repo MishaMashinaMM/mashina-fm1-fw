@@ -98,7 +98,7 @@ int main(void)
     {
         int changed = 0;
         for (i = 0; i < NVOICE; i++)
-            if (t->v[i].active && t->v[i].note == 36 && drumlab_state[0][i].perf_timbre > 0)
+            if (t->v[i].active && t->v[i].note == 36 && LAB_STATE(0,i).perf_timbre > 0)
                 changed = 1;
         bad += test("Stage 25B: DRUM-LAB velocity-to-sound changes hit timbre", changed);
     }
@@ -128,7 +128,7 @@ int main(void)
         uint32_t want = pitch_inc((uint32_t)(24 + (uint32_t)patch->pitch * 60u / 127u - 12u) * 16u);
         for (i = 0; i < NVOICE; i++)
             if (t->v[i].active && t->v[i].note == 36 &&
-                drumlab_state[0][i].base_inc == want) found = 1u;
+                LAB_STATE(0,i).base_inc == want) found = 1u;
         bad += test("DRUM-LAB applies signed pitch offset at note trigger", found);
     }
     {
