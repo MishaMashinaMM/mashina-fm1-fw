@@ -1406,7 +1406,7 @@ static void voice_split_render(track_t *t, int32_t *out, uint32_t n, uint32_t ma
         if ((mask >> i) & 1u)
             e->render(t, &t->v[i], out, n, &voice_split_mod[i]);
 }
-static void voice_split_dispatch(track_t *t, int32_t *out, uint32_t n, uint32_t mask, uint32_t count);
+static __attribute__((noinline)) void voice_split_dispatch(track_t *t, int32_t *out, uint32_t n, uint32_t mask, uint32_t count);
 #endif
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 {

@@ -51,7 +51,7 @@ EVENT_PFX = ("ep0_", "e0_", "ep1_", "ep3_", "sysex_", "midi_", "um_", "uart_midi
              "srec_finish", "scene_capture", "fx_trip", "rev_state_clear", "sl_enter", "perf_buf_start", "perf_buf_select",
              "perf_buf_done", "perf_glt_step", "perf_switch", "perf_press", "perf_hush_end", "pfx_resync", "pfx_note",
              "pfx_hush", "pfx_lane_", "strn_note", "scale_steps", "cg_near", "dxo_part", "trk_nvoice", "lofi_note_on",
-             "noise_note_on", "analog_note_on", "phase_note_on", "fm6_note_of", "glide_set", "glide_from",
+             "noise_note_on", "analog_note_on", "phase_note_on", "fm6_note_of", "fm6_pool_claim", "glide_set", "glide_from",
              "mono_pick", "mono_remove", "lowest_held", "srec_", "trk_fade_out", "voice_kill", "trk_all_off", "fg_reset",
              "fg_release", "step_set_lmode", "st_micro_set", "lofi_desc", "noise_desc", "formant_desc",
              "param_desc_of", "param_fit", "uac_rate_set", "uac_ep4_reset", "fl_reset", "rev_line_clear", "dly_line_clear",

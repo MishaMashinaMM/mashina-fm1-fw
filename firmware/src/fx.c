@@ -2426,7 +2426,7 @@ static __attribute__((noinline)) void fx_trip(uint32_t c1, uint32_t n)
  * order of track-level processing. FM6's shared trim and drum/speech
  * shared state deliberately remain on the original path. */
 static uint32_t voice_split_jobs;
-static uint8_t voice_split_pick(void)
+static __attribute__((noinline)) uint8_t voice_split_pick(void)
 {
     uint32_t chosen=0, count=0;
     if (prf.rest_ph < 6u) return 0;
@@ -2455,7 +2455,8 @@ static void voice_split_job(uint32_t arg)
     prf_blk[PRF_C1]=PRF_T()-start;
 }
 _Static_assert(NVOICE <= 16u, "voice split job mask");
-static void voice_split_dispatch(track_t *t, int32_t *out, uint32_t n, uint32_t mask, uint32_t count)
+/* Keep the optional dispatch out of both inlined mix_part copies. */
+static __attribute__((noinline)) void voice_split_dispatch(track_t *t, int32_t *out, uint32_t n, uint32_t mask, uint32_t count)
 {
     uint32_t other=0, left=count/2u;
     if (count>=4u)
