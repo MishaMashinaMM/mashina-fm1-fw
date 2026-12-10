@@ -130,6 +130,18 @@ int main(void)
         frames(800);
         bad += check("PLAY hold opens diagnostic only, preserves physical state",
                      ui.perf_monitor && !ui.drum_perf_open && !ui.drum_map_open && (fm1_in.buttons & play_bit));
+        bad += check("monitor enables existing profile and uses four visible tracks",
+                     prf_on && MON_TRACKS==4u && monitor_window_pct(PRF_BLK*40u,100u)==40u &&
+                     monitor_window_pct(PRF_BLK*65u,100u)==65u);
+        /* Supply a known full profiling window to the UI-only fixture. */
+        prf_win[0].blocks=100u;
+        prf_win[0].sum[PRF_HALF]=PRF_BLK*65u;
+        prf_win[0].sum[PRF_WAIT]=PRF_BLK*20u;
+        prf_win[0].sum[PRF_C1]=PRF_BLK*60u;
+        prf_have|=1u;prf_seq++;
+        frames(300);
+        bad += check("monitor observes a fresh measured window and core0 excludes wait",
+                     monitor_prof_ready && monitor_window_pct(prf_win[0].sum[PRF_HALF]-prf_win[0].sum[PRF_WAIT],100u)==45u);
         uint32_t drawn=host_big_fills;
         frames(800);
         bad += check("PLAY long hold fires once without full-screen repaint",
@@ -139,6 +151,7 @@ int main(void)
         bad += check("PLAY hold release leaves monitor open", ui.perf_monitor && !ui.drum_perf_open);
         press(B_PLAY);
         bad += check("PLAY tap exits monitor without opening drum page", !ui.perf_monitor && !ui.drum_perf_open);
+        bad += check("monitor restores the previous profiling setting", prf_on==monitor_prof_saved);
         hold(B_PLAY);
         bad += check("PLAY hold reopens monitor", ui.perf_monitor);
         press(B_SEQ);
