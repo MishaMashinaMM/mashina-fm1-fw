@@ -3032,7 +3032,8 @@ static void draw_drum_perf(void)
  * the global wall-clock audio deadline. No extra ISR profiling. */
 static uint32_t monitor_pct(uint32_t ticks)
 {
-    uint32_t n=CTL*DAC_TICKS;
+    /* Same 544 timer ticks/frame as audio.c; host UI fixtures omit audio.c. */
+    uint32_t n=CTL*544u;
     if (ticks>n*9u) return 999u;
     return (ticks*100u+n/2u)/n;
 }
