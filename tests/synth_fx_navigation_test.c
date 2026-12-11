@@ -1,7 +1,6 @@
 /* Production FX navigation and retired control regression. */
-#define main project_refs_live_main
+#define MPR_LIVE_NO_MAIN 1
 #include "project_refs_live_test.c"
-#undef main
 int main(void)
 {
     int bad=0;

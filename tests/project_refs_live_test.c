@@ -130,6 +130,7 @@ static int check(const char *what,int yes)
     printf("MPR LIVE %-61s %s\n",what,yes?"PASS":"FAIL");
     return !yes;
 }
+#ifndef MPR_LIVE_NO_MAIN
 int main(void)
 {
     int bad=0;
@@ -849,3 +850,5 @@ int main(void)
 #endif
     return !!bad;
 }
+
+#endif /* MPR_LIVE_NO_MAIN */
