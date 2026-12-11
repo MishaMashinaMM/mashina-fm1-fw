@@ -205,7 +205,11 @@ static uint32_t ed_bk_commit(void)
         obj = proj_obj(ed_bk_id - 2u);             /* (the current song's sections) */
     } else if (ed_bk_id == 1u) {
         persist_t *p = (persist_t *)raw;
+#if MASHINA_SYNTH_ONLY
+        int old4 = 0;
+#else
         int old4 = ed_bk_len == PERSIST_V4_SIZE && p->magic == PERSIST_MAGIC_V4;
+#endif
         if ((!old4 && (ed_bk_len != sizeof *p || p->magic != PERSIST_MAGIC)) || !palette_stored_ok(p->palette) ||
             p->lowcut > 2u || !leds_stored_ok(p->zoom) || !hold_stored_ok(p->bold) || p->favorites.filter > 1u || !ed_bk_panel_valid(&p->panel)) return 2;
         /* CRC and legacy fields validated first. No live changes on a failed write. */
@@ -224,14 +228,22 @@ static uint32_t ed_bk_commit(void)
         const up_bank_t *p = (const up_bank_t *)raw;
         if (ed_bk_len && (ed_bk_len != sizeof *p || p->magic != UP_BANK_MAGIC ||
             p->rsize != sizeof(up_rec_t) || p->nslot != UP_PER_BANK)) return 2;
-        /* Unknown record versions remain inert bytes, preserving future/older bank data. */
+#if MASHINA_SYNTH_ONLY
+        if (ed_bk_len) for (uint32_t k=0;k<UP_PER_BANK;k++)
+            if (p->r[k].used && !up_valid(&p->r[k])) return 2;
+#endif
+        /* Historical builds retain unknown records; production rejects incompatible records. */
         obj = OBJ_UPRESET0 + ed_bk_id - 6u;
     } else if (ed_bk_id == 8u) {                    /* an older archive's FM6 bank: into the restored user presets */
         if (!ed_bk_len) return 0;
+#if MASHINA_SYNTH_ONLY
+        return 2;
+#else
         if (ed_bk_len != sizeof(fm6_bank_t) || !fm6_bank_valid((const fm6_bank_t *)raw)) return 2;
         upf_migrate((const fm6_bank_t *)raw);
         sync_reload = 1; ui.force = 1;
         return upf_save() == 2 ? 4u : 0u;
+#endif
     } else if (ed_bk_id == 9u) {                    /* the user presets' FM6 patches (0: none) */
         const upf_t *u = (const upf_t *)raw;
         if (ed_bk_len && (ed_bk_len != sizeof *u || !upf_valid(u) || (u->used >> (UP_SLOTS - 1u) >> 1))) return 2;

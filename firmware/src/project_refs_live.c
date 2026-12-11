@@ -163,6 +163,7 @@ static void mpr_capture_settings(project_t *p)
     memcpy(p->fixed_vel,midi_fixed_vel,sizeof p->fixed_vel);
     p->cm_count=cm_count;
     memcpy(p->cm_rows,cm_rows,sizeof p->cm_rows);
+#if !MASHINA_SYNTH_ONLY
     for(k=0;k<NPART;k++){
         uint32_t e=trk[k].eng_req;
         p->lab_note_on[k]=(e==ENGI_DRUMLAB || e==ENGI_DRUMAC || e==ENGI_DRUMIND)?drumlab_midi_custom[k]:0u;
@@ -180,6 +181,7 @@ static void mpr_capture_settings(project_t *p)
         memcpy(p->perf_retrigger[k],drum_retrigger[k],12u);
     }
     p->dx_mute=dx_mute;
+#endif
     memcpy(p->pfx_lane,pfx_lane,sizeof p->pfx_lane);
     p->pfx_ltgt=pfx_ltgt;
     memcpy(p->macro,macro_v,sizeof p->macro);
@@ -330,7 +332,9 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
     memcpy(macro_v,p->macro,sizeof macro_v);
     memcpy(pfx_lane,p->pfx_lane,sizeof pfx_lane);
     pfx_ltgt=p->pfx_ltgt;
+#if !MASHINA_SYNTH_ONLY
     dx_mute_set(p->dx_mute);
+#endif
     for(i=0;i<G_COUNT;i++)
         if(i!=G_SLOT && i!=G_LOAD && i!=G_SAVE)
             song.g[i]=(int16_t)clamp(p->g[i],GP[i].min,GP[i].max);
@@ -340,6 +344,7 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
         for(i=0;i<P_COUNT;i++)
             if(mpr_is_project_param(i))
                 t->p[i]=(int16_t)param_fit(param_desc_of(e,i),p->t[k].p[i]);
+#if !MASHINA_SYNTH_ONLY
         memcpy(drum_pad_pan[k],p->pad_pan[k],12u);
         memcpy(drum_pad_pitch[k],p->pad_pitch[k],12u);
         memcpy(drum_pad_delay[k],p->pad_timing[k],12u);
@@ -352,6 +357,7 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
         drumlab_midi_custom[k]=(uint8_t)((e==ENGI_DRUMLAB || e==ENGI_DRUMAC ||
                                           e==ENGI_DRUMIND) && p->lab_note_on[k]);
         if(drumlab_midi_custom[k])memcpy(drumlab_midi_note[k],p->lab_note[k],12u);
+#endif
         if(refs[k]==MPR_EMPTY)t->p[P_MUTE]=1; /* no stale sound from prior section */
     }
     song.sel=p->sel;

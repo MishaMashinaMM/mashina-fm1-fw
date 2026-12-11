@@ -590,7 +590,11 @@ static int proj_engines_ok(const project_t *q)
 {
     uint32_t t;
     for (t = 0; t < NTRK; t++)
-        if (q->t[t].engine >= NENGINES || q->t[t].engine == ENGI_RESERVED_1)
+        if (q->t[t].engine >= NENGINES || q->t[t].engine == ENGI_RESERVED_1
+#if MASHINA_SYNTH_ONLY
+            || eng_gone(q->t[t].engine)
+#endif
+            )
             return 0;
     return 1;
 }
@@ -645,6 +649,7 @@ static int proj_import(project_t *q, const void *b, int n)
             q->zone[zi][Z_VEL_MAX] = 127u;
         }
     }
+#if !MASHINA_SYNTH_ONLY
     if (!proj_sl_found) {
         proj_sl_migrate(q);
         q->sum = proj_sum(q);
@@ -663,11 +668,21 @@ static int proj_import(project_t *q, const void *b, int n)
         for (uint32_t t = 0; t < NPART; t++)
             for (uint32_t field = 0; field < 8u; field++)
                 q->lab_global[t][field] = 100u;
+#endif
     q->sum = proj_sum(q);
     return 1;
 }
 static int proj_import_any(project_t *q, const void *b, int n)
 {
+#if MASHINA_SYNTH_ONLY
+    if (n == PROJ_STORE_SIZE && ((const uint32_t *)b)[0] == PROJ_MAGIC)
+        return ((const uint8_t *)b)[66] == P_COUNT && ((const uint8_t *)b)[67] == NTRK && proj_unpack_c(q,b);
+    if (n == (int)sizeof *q && proj_ok((const project_t *)b)) {
+        if ((const void *)q != b) memcpy(q,b,sizeof *q);
+        return 1;
+    }
+    return 0;
+#else
     if (n == PROJ_STORE_SIZE && ((const uint32_t *)b)[0] == PROJ_MAGIC)
         return proj_unpack_c(q, b);                     /* (JIANT 0.6: six tracks, packed) */
     if (n == PROJ_STORE_SIZE && ((const uint32_t *)b)[0] == PROJ_MAGIC_VB)
@@ -700,6 +715,7 @@ static int proj_import_any(project_t *q, const void *b, int n)
         q->sum = proj_sum(q);
     }
     return 1;
+#endif
 }
 static int proj_import_old(project_t *q, const void *b, int n)
 {
@@ -2440,10 +2456,11 @@ static void sound_put(project_t *p, uint32_t k)
     track_t *t = &trk[k % NTRK];
     const proj_trk_t *s;
     uint32_t i, e;
-    proj_phys(p);                                       /* (as project_restore_runtime: the old formats' tracks) */
-
+#if !MASHINA_SYNTH_ONLY
+    proj_phys(p);
     proj_perc(p);
     proj_phys_gone(p);
+#endif
     s = &p->t[k % NTRK];
     e = s->engine;
     load_begin(t, LOAD_SOUND);
@@ -2651,11 +2668,12 @@ static int project_restore_runtime(const project_t *input)
     uint32_t i, k;
     if (!proj_ok(input) || !proj_engines_ok(input)) return 1;
     if (p != input) memcpy(p, input, sizeof *p);
-    proj_drums_to_part(p);                              /* a RAM slot of firmware before 1.0 */
-    proj_phys(p);                                       /* .. before PHYS lost DUST and DRUM */
-
-    proj_perc(p);                                       /* .. or SAMPLE PERC tracks (DRUM) */
-    proj_phys_gone(p);                                  /* .. or tracks of a retired engine (core.h eng_gone: ANALOG) */
+#if !MASHINA_SYNTH_ONLY
+    proj_drums_to_part(p);
+    proj_phys(p);
+    proj_perc(p);
+    proj_phys_gone(p);
+#endif
     transport_req = 2;
     panic_req = (1u << NTRK) - 1u;
     fm1_irq_off();                                      /* the audio ISR must not see half a project */

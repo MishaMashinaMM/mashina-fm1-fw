@@ -67,6 +67,10 @@ static up_rec_t *up_rec(uint32_t k) { return &up_bank[k / UP_PER_BANK].r[k % UP_
 
 static int up_valid(const up_rec_t *r)
 {
+#if MASHINA_SYNTH_ONLY
+    if (r->ver != UP_VER || r->np != P_COUNT || eng_gone(r->engine) ||
+        r->packed[UP_FM_AT] != UP_V04_MARK) return 0;
+#endif
     if (!(r->used == UP_USED && r->ver >= 1u && r->ver <= UP_VER_GRID && r->engine < NENGINES && r->engine != ENGI_RESERVED_1 &&
           r->np >= 8u && r->np <= (r->ver >= 4u ? UP_PMAX * 2u : UP_PMAX) && r->name[0])) return 0;
     if (r->ver >= 4u) for (uint32_t i = 0; i < r->np; i++) if (r->packed[i] > 191u) return 0;
@@ -84,6 +88,9 @@ static void up_set_value(up_rec_t *r, uint32_t k, int16_t v)
 /* Legacy PHYS drums map through decoded parameters, not their disk representation. */
 static void up_migrate(up_rec_t *r)
 {
+#if MASHINA_SYNTH_ONLY
+    (void)r;
+#else
     int16_t e[8]; uint32_t k, pe;
     if (!up_valid(r)) return;
     pe = r->np == P_COUNT ? P_E0 : r->np - 8u;
@@ -107,6 +114,7 @@ static void up_migrate(up_rec_t *r)
             r->packed[UP_FM_AT] = UP_V04_MARK;
         }
     }
+#endif
 }
 
 static void up_pat_norm(uint8_t *note, uint8_t *flags);
@@ -204,6 +212,9 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
     if (na < 3u)
         return 1;
     *slot = a[0];
+#if MASHINA_SYNTH_ONLY
+    if (a[1] >= NENGINES || eng_gone(a[1])) return 1;
+#endif
     for (n = 0; 2u + n < na && a[2 + n]; n++)
         ;
     k = 3u + n;                                  /* after the name's 0 */
@@ -228,6 +239,9 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
             up_set_value(r, i, (int16_t)value);
         }
     if (na >= k + 33u + 16u && a[k + 32u] == 1u) {    /* a drum grid */
+#if MASHINA_SYNTH_ONLY
+        return 1;
+#else
         r->ver = UP_VER_GRID;
         for (i = 0; i < 16u; i++) {
             uint32_t hi = a[k + 33u + i];
@@ -236,6 +250,7 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
         }
         *target = *r;
         return 0;
+#endif
     }
     for (i = 0; i < 16u; i++, k += 2u) {
         r->note[i] = a[k];
@@ -290,6 +305,9 @@ static int up_put(uint32_t k, const up_rec_t *r)
 #endif
     if (k >= UP_SLOTS)
         return 1;
+#if MASHINA_SYNTH_ONLY
+    if (r && !up_valid(r)) return 1;
+#endif
     if (transport_busy()) {                            /* no flash erase while playing (project_save) */
         ui_message("STOP TO SAVE");
         return 2;

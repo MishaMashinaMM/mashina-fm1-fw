@@ -28,6 +28,15 @@ _Static_assert(sizeof(dx_lane_t) == 11u, "DRUM-X lane format changed");
 
 _Static_assert(UPD_MARK_AT < UP_FM_AT, "USER record must have spare packed bytes for kit-wide controls");
 
+#if MASHINA_SYNTH_ONLY
+/* No drum companion data in this product. Shared FM6 storage unchanged. */
+static int upd_engine(uint32_t e) { (void)e; return 0; }
+static void upd_capture_globals(up_rec_t *r, track_t *t) { (void)r; (void)t; }
+static int upd_store(uint32_t k, track_t *t) { (void)k; (void)t; return 0; }
+static void upd_track_load(track_t *t, uint32_t k) { (void)t; (void)k; }
+static void upd_track_load_data(track_t *t, const up_rec_t *r, const uint8_t *data, int have)
+{ (void)t; (void)r; (void)data; (void)have; }
+#else
 static int upd_engine(uint32_t e)
 {
     return e == ENGI_DRUM || e == ENGI_DRUMLAB || e == ENGI_DRUMAC || e == ENGI_DRUMIND;
@@ -304,3 +313,5 @@ static void upd_track_load(track_t *t, uint32_t k)
     int have = !upd_companion_get(k, data);
     upd_track_load_data(t, up_rec(k), data, have);
 }
+
+#endif

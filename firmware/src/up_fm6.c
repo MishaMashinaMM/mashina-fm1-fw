@@ -149,8 +149,12 @@ static int upf_save(void)
     int to = -1;
     if (!flash_ok)
         return 3;
+#if !MASHINA_SYNTH_ONLY
     if (st_current(OBJ_UPFM6, &h) < 0)
         to = st_current(OBJ_FM6BANK, &h) == 0 ? 1 : 0;
+#else
+    (void)h;
+#endif
     return st_save_to(OBJ_UPFM6, &upf, sizeof upf, to) ? 2 : 0;
 #else
     return 3;
@@ -158,6 +162,7 @@ static int upf_save(void)
 }
 
 /* the retired bank's patches -> the FM6 user presets whose stored SLOT is a B slot and have no patch yet; the count */
+#if !MASHINA_SYNTH_ONLY
 static uint32_t upf_migrate(const fm6_bank_t *b)
 {
     uint32_t k, moved = 0;
@@ -178,6 +183,7 @@ static uint32_t upf_migrate(const fm6_bank_t *b)
     return moved;
 }
 
+#endif
 static void upf_boot(void)                       /* up_boot, after the user preset banks */
 {
 #if FELUCCA_FLASH
@@ -185,11 +191,15 @@ static void upf_boot(void)                       /* up_boot, after the user pres
     if (flash_ok && st_load(OBJ_UPFM6, &upf, sizeof upf) == (int)sizeof upf && upf_valid(&upf))
         return;
     upf_empty();
+#if !MASHINA_SYNTH_ONLY
     if (flash_ok && st_current(OBJ_FM6BANK, &h) >= 0 && h.len == sizeof(fm6_bank_t) &&
         fm6_bank_valid((const fm6_bank_t *)st_buf)) {
         upf_migrate((const fm6_bank_t *)st_buf);   /* (st_buf holds the bank until upf_save) */
         upf_save();
     }
+#else
+    (void)h;
+#endif
 #else
     upf_empty();
 #endif

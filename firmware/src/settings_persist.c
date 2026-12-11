@@ -34,11 +34,15 @@ typedef struct {
 static int settings_import(persist_t *p, int n)
 {
     int current = n == (int)sizeof *p && p->magic == PERSIST_MAGIC;
+#if MASHINA_SYNTH_ONLY
+    const int old5=0, old4=0, old3=0, old2=0, old1=0;
+#else
     int old5 = n == (int)PERSIST_V5_SIZE && p->magic == PERSIST_MAGIC_V5;
     int old4 = n == (int)PERSIST_V4_SIZE && p->magic == PERSIST_MAGIC_V4;
     int old3 = n == (int)(PERSIST_V4_SIZE - sizeof p->favorites) && p->magic == 0x50455233u;
     int old2 = n == (int)(PERSIST_V4_SIZE - sizeof p->favorites - sizeof p->bold) && p->magic == 0x50455232u;
     int old1 = n == (int)(8u + sizeof(panel_t)) && p->magic == 0x50455231u;
+#endif
     if (!(current || old5 || old4 || old3 || old2 || old1)) return 0;
     if (old1) {
         panel_t old;
@@ -105,7 +109,7 @@ static int settings_import(persist_t *p, int n)
 #ifdef FELUCCA_FAVORITES
     memcpy(&favorites, &p->favorites, sizeof favorites);
     favorites.filter = favorites.filter == 1u;
-#ifdef SMP_SET_PERC
+#if defined(SMP_SET_PERC) && !MASHINA_SYNTH_ONLY
     if ((favorites.factory[ENGI_SAMPLE][0] >> SMP_SET_PERC) & 1u) {   /* SAMPLE's PERC (preset 4, retired): DRUM's */
         favorites.factory[ENGI_DRUM][0] |= 1u;                         /* kit (core.h drum_from_perc) */
         favorites.factory[ENGI_SAMPLE][0] &= (uint8_t)~(1u << SMP_SET_PERC);
