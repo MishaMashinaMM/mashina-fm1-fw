@@ -15,6 +15,7 @@
 #define MPR_SETTINGS_VERSION 1u
 #define MPR_SETTINGS_FIXED_VEL 2u
 #define MPR_SETTINGS_FX_QUALITY 3u
+#define MPR_SETTINGS_FX_LITE 4u
 
 static int mpr_is_project_param(uint32_t i)
 {
@@ -92,8 +93,8 @@ static uint32_t mpr_project_settings_encode(const project_t *p,uint8_t *data,uin
     }
     /* OFF-only records keep exactly the original v1 bytes. */
 #if MASHINA_RENDER_EXPERIMENT
-    if(p->rsv>15u)return 0;
-    mpr_byte(&o,p->rsv?MPR_SETTINGS_FX_QUALITY:has_fixed?MPR_SETTINGS_FIXED_VEL:MPR_SETTINGS_VERSION);
+    if((p->rsv&0x70u) || (p->rsv&0x88u)==0x88u)return 0;
+    mpr_byte(&o,(p->rsv&0x80u)?MPR_SETTINGS_FX_LITE:p->rsv?MPR_SETTINGS_FX_QUALITY:has_fixed?MPR_SETTINGS_FIXED_VEL:MPR_SETTINGS_VERSION);
 #else
     mpr_byte(&o,has_fixed?MPR_SETTINGS_FIXED_VEL:MPR_SETTINGS_VERSION);
 #endif
@@ -156,7 +157,7 @@ static int mpr_project_settings_decode(project_t *p,const uint8_t *data,uint32_t
     uint32_t version=mpr_take(&o);
     if((version!=MPR_SETTINGS_VERSION && version!=MPR_SETTINGS_FIXED_VEL
 #if MASHINA_RENDER_EXPERIMENT
-        && version!=MPR_SETTINGS_FX_QUALITY
+        && version!=MPR_SETTINGS_FX_QUALITY && version!=MPR_SETTINGS_FX_LITE
 #endif
         ) ||
        mpr_take(&o)!=G_COUNT ||
@@ -202,6 +203,7 @@ static int mpr_project_settings_decode(project_t *p,const uint8_t *data,uint32_t
 #if MASHINA_RENDER_EXPERIMENT
     if(version>=MPR_SETTINGS_FIXED_VEL)mpr_read(&o,p->fixed_vel,NTRK);
     if(version==MPR_SETTINGS_FX_QUALITY){p->rsv=(uint8_t)mpr_take(&o);if(!p->rsv || p->rsv>15u)return 0;}
+    if(version==MPR_SETTINGS_FX_LITE){p->rsv=(uint8_t)mpr_take(&o);if((p->rsv&0xF8u)!=0x80u)return 0;}
 #else
     if(version==MPR_SETTINGS_FIXED_VEL)mpr_read(&o,p->fixed_vel,NTRK);
 #endif

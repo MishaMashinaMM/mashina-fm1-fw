@@ -724,20 +724,24 @@ static int16_t global_eq_gain[3];
 static int16_t global_eq_on = 1;
 #if MASHINA_RENDER_EXPERIMENT
 enum { FQ_CHO,FQ_DLY,FQ_REV,FQ_DIST,FQ_N };
-static int16_t fx_quality[FQ_N]={1,1,1,1};
+enum { FQ_DIST_OFF, FQ_DIST_LITE, FQ_DIST_FULL };
+static int16_t fx_quality[FQ_N]={1,1,1,FQ_DIST_FULL};
 static const char *const N_FQ[]={"OFF","FULL"};
+static const char *const N_FQ_DIST[]={"OFF","LITE","FULL"};
 static const param_desc_t FQ_DESC[FQ_N]={
-    PE("CHORUS",N_FQ,1),PE("DELAY",N_FQ,1),PE("REVERB",N_FQ,1),PE("DIST",N_FQ,1)
+    PE("CHORUS",N_FQ,1),PE("DELAY",N_FQ,1),PE("REVERB",N_FQ,1),PE("DIST",N_FQ_DIST,FQ_DIST_FULL)
 };
 static uint8_t fx_quality_pack(void)
 {
     uint8_t m=0;
     for(uint32_t i=0;i<FQ_N;i++)if(!fx_quality[i])m|=1u<<i;
+    if(fx_quality[FQ_DIST]==FQ_DIST_LITE)m|=0x80u;
     return m;
 }
 static void fx_quality_unpack(uint8_t m)
 {
     for(uint32_t i=0;i<FQ_N;i++)fx_quality[i]=!(m&(1u<<i));
+    fx_quality[FQ_DIST]=(m&(1u<<FQ_DIST))?FQ_DIST_OFF:(m&0x80u)?FQ_DIST_LITE:FQ_DIST_FULL;
 }
 #define FX_ENABLED(i) (fx_quality[i]!=0)
 #else

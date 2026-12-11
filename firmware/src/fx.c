@@ -12,7 +12,9 @@ static eq_dsp_t global_eq_state;
 static uint16_t global_eq_tail;         /* allow the low shelf's state to decay after the last note */
 
 /* Lightweight built-in DRUM-AC contour. Global EQ remains unchanged. */
+#if !MASHINA_SYNTH_ONLY
 #include "drumac_tone.c"
+#endif
 
 #define CHO_LEN 2048u
 static union {
@@ -177,6 +179,34 @@ static __attribute__((noinline)) void dist_amp(track_t *t, int32_t *b, uint32_t 
 /* (JIANT 0.6.8, the crackles turning DIST up from 0) DST 1..8 blends the dry part into the drive (it was all drive
  * at 1: the low cut and the clip at once), the blend eased a block at a time and ramped across it; at 0 out of the
  * chain once the blend is down */
+#if MASHINA_RENDER_EXPERIMENT
+/* LITE: same full-rate nonlinear shapes, one tone pole (approximately
+ * matched bandwidth), no AMP resonant cabinet. Use lp2 as the shared
+ * output state; prime lp1/cabinet on the return to FULL. No extra buffers.
+ * CRUSH sample-hold and RECT/AMP DC histories run at the original rate. */
+static __attribute__((noinline)) void dist_lite(track_t *t,int32_t *b,uint32_t n,
+        uint32_t type,int32_t g,int32_t d,int32_t k,int32_t mk,int32_t b0,
+        int32_t full,int32_t w0,int32_t dw)
+{
+    int32_t hp=t->dist_hp,l=t->dist_lp2;
+    int32_t cab=type==DT_AMP?mulq15(t->dist_cab_b,19660):0;
+    int32_t dcab=cab/(int32_t)(n?n:1u);
+    k=mulq15(k,16384+(k>>1));
+    for(uint32_t i=0;i<n;i++){
+        int32_t x=b[i],y;
+        hp+=(x-hp+64)>>7;
+        x=clamp(x-hp,-230000,230000);
+        y=type==DT_SOFT?softclip((((x>>2)*g)>>10)+2400)-b0:dist_shape(t,type,x,g,d);
+        l+=mulq15(y-l,k);
+        /* First LITE block smoothly removes the preceding AMP presence. */
+        y=mulq15(l+cab,mk);
+        cab-=dcab;
+        b[i]=full?y:b[i]+((((y-b[i])>>2)*(w0+dw*(int32_t)(i+1u)))>>10);
+    }
+    t->dist_hp=hp;t->dist_lp1=t->dist_lp2=l;
+    t->dist_cab_l=l;t->dist_cab_b=0;
+}
+#endif
 static int32_t dist_w[NTRK];                            /* the blend the last block ended at, Q12 */
 static void track_dist(track_t *t, int32_t *b, uint32_t n)
 {
@@ -204,6 +234,12 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
         if (!w0)
             t->dist_dc = t->dist_cab_l = t->dist_cab_b = 0;
     }
+#if MASHINA_RENDER_EXPERIMENT
+    if(fx_quality[FQ_DIST]==FQ_DIST_LITE){
+        dist_lite(t,b,n,type,g,d,k,mk,b0,full,w0,dw);
+        return;
+    }
+#endif
     if (type == DT_AMP) {                               /* (0.7.9) AMP: its own loop, the cabinet in it */
         dist_amp(t, b, n, g, d, k, mk, full, w0, dw);
         return;
@@ -2069,7 +2105,9 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         pf.mg[(uint32_t)(t - trk) % NTRK] = 32768;
         if (!on) {
             mp_seen[(uint32_t)(t - trk) % NTRK] = 0;
+#if !MASHINA_SYNTH_ONLY
             ac_tone_forget((uint32_t)(t - trk) % NTRK);
+#endif
             return;
         }
     }
@@ -2079,25 +2117,31 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
     uint32_t sound_now = track_render(t, b, n);
     if (sound_now) {
         t->tail = 16;                                   /* blocks of DIST state to run out after the last voice */
+#if !MASHINA_SYNTH_ONLY
         if (t->engine == ENGI_DRUMAC)
             ac_tone[ti_tone].tail_blocks = AC_TONE_TAIL_BLOCKS;
     } else if (t->engine == ENGI_DRUMAC && ac_tone[ti_tone].tail_blocks) {
         /* Keep processing silence through the filter until the low-pole
          * tail dies, rather than discarding its state at every note-off. */
         ac_tone[ti_tone].tail_blocks--;
+#endif
     } else if (!uin && (!t->tail || !FX_ENABLED(FQ_DIST) || !t->p[P_DIST] || !--t->tail)) {
         if(!FX_ENABLED(FQ_DIST))t->tail=0;
         mp_seen[ti_tone] = 0;                            /* silent: reset mixer ramp */
+#if !MASHINA_SYNTH_ONLY
         ac_tone_forget(ti_tone);
+#endif
         if (MOD.on)
             mod_end(t);
         return;
     }
+#if !MASHINA_SYNTH_ONLY
     /* In-engine AC contour: once per mono track, before distortion/sends. */
     if (t->engine == ENGI_DRUMAC)
         ac_tone_process(t, b, n);
     else if (ac_tone[ti_tone].ready)
         ac_tone_forget(ti_tone);
+#endif
     {
         uint32_t ti = (uint32_t)(t - trk) % NTRK;
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127] << 8, pan = t->p[P_PAN] << 8, l0, p0, lq, dl, gl, gr, dgl, dgr;
@@ -2156,12 +2200,14 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             return;
         }
         int32_t lq0 = lq, gl0 = gl, gr0 = gr;           /* (0.7.5: uin_mix, the same ramps) */
+#if !MASHINA_SYNTH_ONLY
         if (dx_xon && (ENGINES[t->engine] == &ENG_DRUM || ENGINES[t->engine] == &ENG_DRUMLAB ||
                        ENGINES[t->engine] == &ENG_DRUMAC || ENGINES[t->engine] == &ENG_DRUMIND))
         {
             int32_t *const sx[3] = {sc, sd, sr};
             drum_mix(ol, or_, n, lq, dl, gl, dgl, gr, dgr, pm0, pm1, sx);
         }
+#endif
         for (i = 0; i < n; i++, lq += dl, gl += dgl, gr += dgr) {
             int32_t x = ((b[i] >> 2) * (lq >> 8)) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
             int32_t xs = clamp(x, -xmax, xmax);         /* sends: mulq15 would overflow */
@@ -2583,7 +2629,11 @@ static __attribute__((noinline)) uint8_t voice_split_pick(void)
         uint32_t active=0;
         for (uint32_t i=0;i<NVOICE;i++) active += !!t->v[i].active;
         if (!active) {
-            if (p<trk_live && ((t->tail && t->p[P_DIST]) || ac_tone[p].tail_blocks))
+            if (p<trk_live && ((t->tail && t->p[P_DIST])
+#if !MASHINA_SYNTH_ONLY
+                || ac_tone[p].tail_blocks
+#endif
+                ))
                 total += mc_tk[p]+MC_VW;
             continue;
         }
@@ -2757,7 +2807,9 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
                                                          * the transport's grid (through tempo changes, an external clock) */
         ms_clock = clk_pos == CLK_START ? ms_clock + n : clk_n * div_samples(2) + clk_pos + n;
     macro_master();                                     /* CLIP / PNCH with the matrix (mod.c) */
+#if !MASHINA_SYNTH_ONLY
     dx_mot_block(n);                                    /* (0.5.1) DRUM-X X-MOD's LFO */
+#endif
     master_begin();
     duck_block();
     perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */

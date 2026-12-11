@@ -182,8 +182,10 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
                 y = y + (((x - y) * w) >> 12);          /* out */
             out[i] = y;
         }
+#if !MASHINA_SYNTH_ONLY
         if ((dx_xon & 1u) && (ENGINES[t->engine] == &ENG_DRUM || ENGINES[t->engine] == &ENG_DRUMLAB))
             tf_sides(ti, &c, k, ft, was, on, n > CTL ? CTL : n);
+#endif
         tf_on[ti] = (uint8_t)on;
     }
     tf_ic1[ti] = ic1;
@@ -1543,9 +1545,11 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         t->mo_prev = (uint16_t)c;
         t->mo_cur = (uint16_t)(c + clamp(g - c, -(3 << 8), 3 << 8));
     }
+#if !MASHINA_SYNTH_ONLY
     dx_xon = 0;                                         /* (0.6.48) a DRUM part's IMAGE and SENDs (eng_drum.c) */
     if (e == &ENG_DRUM || e == &ENG_DRUMLAB || e == &ENG_DRUMAC || e == &ENG_DRUMIND)
         drum_side_begin(t, n);
+#endif
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
     damt = e == &ENG_DRUM ? 0 : 127 - clamp(p[P_DRIFT], 0, 127);   /* (0.7.8) DRIFT, 127 stored = 0 % */
@@ -1655,8 +1659,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     if (split && nr)
         voice_split_dispatch(t, out, n, render_mask, nr);
 #endif
+#if !MASHINA_SYNTH_ONLY
     if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);
+#endif
     if (nr && (t->p[P_FTYPE] || t->p[P_FCUT] < 127 || t->p[P_FRES] || tf_on[(uint32_t)(t - trk) % NTRK] ||
                ((e == &ENG_WHEEL || e == &ENG_DRUM) && (t->p[P_LD_FLT] || t->p[P_ED_FLT])) ||   /* (0.6.81: their
                                                          * only filter, for the LFO / ENV -> FILTER) */

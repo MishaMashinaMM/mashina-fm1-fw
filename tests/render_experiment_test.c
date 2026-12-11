@@ -166,6 +166,40 @@ static void fx_quality_test(void)
     CHECK(!fxg_g);
     fx_quality_unpack(0);
 }
+static void dist_quality_test(void)
+{
+    track_t *t=&trk[0];
+    int32_t full[CTL],lite[CTL];
+    CHECK(FQ_DESC[FQ_DIST].max==FQ_DIST_FULL);
+    fx_quality_unpack(0x85u);
+    CHECK(fx_quality_pack()==0x85u && fx_quality[FQ_DIST]==FQ_DIST_LITE);
+    fx_quality_unpack(8);
+    CHECK(fx_quality_pack()==8 && !FX_ENABLED(FQ_DIST));
+    for(uint32_t type=0;type<=DT_AMP;type++){
+        int different=0, audible=0;
+        for(uint32_t mode=0;mode<2;mode++){
+            memset(t,0,sizeof *t);t->p[P_DTYPE]=type;t->p[P_DIST]=80;t->p[P_DTONE]=10;
+            dist_w[0]=4096;
+            fx_quality_unpack(mode?0x80u:0);
+            for(uint32_t block=0;block<24;block++){
+                int32_t *b=mode?lite:full;
+                for(uint32_t i=0;i<CTL;i++)b[i]=osc_sine((i+block*CTL)*0x07123456u);
+                track_dist(t,b,CTL);
+                for(uint32_t i=0;i<CTL;i++){
+                    CHECK(b[i]>=-131072 && b[i]<=131072);
+                    if(mode && block==23){different|=b[i]!=full[i];audible|=b[i]!=0;}
+                }
+            }
+        }
+        CHECK(different && audible);
+        CHECK(t->dist_lp1==t->dist_lp2 && t->dist_cab_b==0);
+        fx_quality_unpack(0);
+        for(uint32_t i=0;i<CTL;i++)lite[i]=osc_sine(i*0x07123456u);
+        track_dist(t,lite,CTL);
+        for(uint32_t i=0;i<CTL;i++)CHECK(lite[i]>=-131072 && lite[i]<=131072);
+    }
+    fx_quality_unpack(0);
+}
 int main(void)
 {
     half_weight_test();
@@ -173,7 +207,7 @@ int main(void)
     for(uint32_t p=0;p<ENG_ANALOG.npresets;p++)half_test(ENGI_ANALOG,p);
     for(uint32_t p=0;p<ENG_ATMOS.npresets;p++)half_test(ENGI_ATMOS,p);
     host_preset(&trk[0],ENGI_FM6,0);CHECK(!render_half_set(0,1));
-    fx_quality_test();
+    fx_quality_test();dist_quality_test();
     printf("render experiment: %d failures\n",failures);
     return failures?1:0;
 }

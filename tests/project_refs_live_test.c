@@ -822,6 +822,15 @@ int main(void)
         bad+=check("FX quality v3 roundtrip",n && data[0]==3 &&
             mpr_project_settings_decode(&proj_scratch,data,n) && proj_scratch.rsv==5);
         fx_quality_unpack(5);bad+=check("FX bypass mask",fx_quality_pack()==5);
+        proj_scratch.rsv=0x85u;
+        n=mpr_project_settings_encode(&proj_scratch,data,sizeof data);
+        memset(&proj_scratch,0,sizeof proj_scratch);
+        bad+=check("DIST LITE v4 roundtrip",n && data[0]==4 &&
+            mpr_project_settings_decode(&proj_scratch,data,n) && proj_scratch.rsv==0x85u);
+        if(n){data[n-1]=0x88u;bad+=check("DIST LITE and OFF conflict rejected",!mpr_project_settings_decode(&proj_scratch,data,n));}
+        proj_scratch.rsv=0x88u;
+        bad+=check("DIST LITE and OFF not encoded",!mpr_project_settings_encode(&proj_scratch,data,sizeof data));
+        fx_quality_unpack(0x85u);bad+=check("DIST LITE mask",fx_quality_pack()==0x85u);
         fx_quality_unpack(0);
     }
 #endif
