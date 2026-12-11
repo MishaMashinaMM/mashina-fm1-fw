@@ -582,6 +582,10 @@ static uint32_t layer_btn(void);
 /* Retired parameter pages are hidden; drum pages are available only on their engines. */
 static int page_visible(uint32_t i)
 {
+#if MASHINA_SYNTH_ONLY
+    /* Keep the reserved page index; the mono delay's TYPE lives on DLY 2. */
+    if(PAGES[i].fam==FAM_FX && str_eq(PAGES[i].title,"DLY 3"))return 0;
+#endif
 #if FELUCCA_SEQ_PROBE || FELUCCA_NO_SEQUENCER
     if (PAGES[i].fam == FAM_SEQ)
         return 0;   /* Stage 18A: hide sequencer-only pages in the measurement build */
@@ -663,12 +667,12 @@ static void page_flash(void);
 #define FX_NMOD 5u
 static const char *const FX_MOD[FX_NMOD] = {"DELAY", "REVERB", "CHORUS", "SLICER", "MASTER"};
 static const char *const FX_MHEAD[FX_NMOD] = {"DLY", "REVERB", "CHORUS", "SLICER", "MASTER"};
-static const uint8_t FX_MN[FX_NMOD] = {3, 2, 1, 4, 1};
+static const uint8_t FX_MN[FX_NMOD] = {MASHINA_SYNTH_ONLY?2:3, 2, 1, 4, 1};
 #else
 #define FX_NMOD 6u
 static const char *const FX_MOD[FX_NMOD] = {"DELAY", "REVERB", "CHORUS", "SLICER", "MASTER", "PUNCH"};
 static const char *const FX_MHEAD[FX_NMOD] = {"DLY", "REVERB", "CHORUS", "SLICER", "MASTER", "PUNCH"};   /* its first page */
-static const uint8_t FX_MN[FX_NMOD] = {3, 2, 1, 4, 1, 1};   /* its pages, one after another in PAGES */
+static const uint8_t FX_MN[FX_NMOD] = {MASHINA_SYNTH_ONLY?2:3, 2, 1, 4, 1, 1};   /* its pages, one after another in PAGES */
 #endif
 static int page_visible(uint32_t i);
 static int fx_on(void) { return !ui.home && !page_over && PAGES[ui.page].fam == FAM_FX; }
