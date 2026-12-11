@@ -81,3 +81,17 @@ Allocator 78ef161 passed CI 48809491927 (6092 B flash, 1568 B main RAM, 8288 B p
 ## Synth-only product scope
 
 User explicitly requested removal of DRUM-X, DRUM-LAB, DRUM-AC and DRUM-IND after FX quality build ace7180 failed application headroom gate (3084 B free vs 4096 required). MASHINA_SYNTH_ONLY excludes their entries from engine browsing/dispatch, reserves numeric IDs, disconnects render/note-on callbacks, disables PLAY tap drum performance and SEQ drum map; long PLAY performance monitor retained. All melodic engines including INDUSTRIAL and NOISE preserved. Existing legacy helpers remain where required by formats and historical tests. No flash layout, voice slots or project count changes. Canonical library contains 85 melodic and 11 drum records; preserve first 85 byte-for-byte, replace kit slots with named cutoff variations of ANALOG/ATMOS. Matching compressed library and web defaults; original archive unchanged. Older drum records cannot play, library wire rejects them; projects referencing replaced factory slots will resolve to the replacement sound. Backup before flashing. Historical regression fixtures retain drum support; new synth-only host gate and matching emulator verify replacement library. Linked-symbol and memory audit pending CI; no measured savings yet. Stable branches and dedicated drum firmware unaffected. No new LITE/ECO DSP in this commit.
+
+## Curated 96-sound melodic library
+
+User approved restoration of four omitted presets and seven new designs. Slots 033–117 unchanged byte-for-byte; 118 BONAVENTURE (VOICE), 119 APOLLONIUS (FM6, full operator bytes), 120 MIRANDOLA (WHEEL, not LOFI), 121 NEWTON (INDUSTRIAL) recovered from protected master. New starting points, not listening-tested:
+
+- 122 HEGEL (VOICE): Animated vowel lead
+- 123 NIETZSCHE (NOISE): Clocked-register bass/lead
+- 124 SCHOPENHAUER (NOISE): Resonant pitched dust texture
+- 125 KIERKEGAARD (BRASS): Warm reed/brass lead
+- 126 HUSSERL (ATMOS): Glass pluck with shimmer
+- 127 HEIDEGGER (ATMOS): Dark evolving pad
+- 128 ADORNO (ATMOS): Rhythmic animated keys
+
+The canonical synth-only web records and compressed firmware records match. Master and historical archive untouched. Catalog gate checks all original identities, exact restored records, unique new parameters and absence of drum IDs; existing synth-only emulator verifies all 96 records. Clean install required by user: back up presets/projects before flashing. Legacy drum sounds cannot be restored as playable patches. No claim of complete migration removal or hardware audition; this revision does not alter FX DSP or storage geometry.

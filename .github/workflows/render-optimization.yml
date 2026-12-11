@@ -43,6 +43,7 @@ jobs:
           # The previous build retains historical drum regressions only.
           MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1 MASHINA_EMU_BLE=1 EMU_CFLAGS=-DMASHINA_SYNTH_ONLY=1 EMU_VERSION=render-optimization EMU_PREVIEW=1 sh web/emu/build.sh
           MASHINA_SYNTH_ONLY=1 EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
+          node tests/synth_factory_catalog_test.mjs
       - name: Host synthesis, MIDI, persistence and EQ regressions
         run: |
           # Run every independent gate and report all failures in one run.
