@@ -831,6 +831,19 @@ int main(void)
         proj_scratch.rsv=0x88u;
         bad+=check("DIST LITE and OFF not encoded",!mpr_project_settings_encode(&proj_scratch,data,sizeof data));
         fx_quality_unpack(0x85u);bad+=check("DIST LITE mask",fx_quality_pack()==0x85u);
+        for(uint32_t combo=0;combo<81u;combo++){
+            uint32_t x=combo;
+            for(uint32_t k=0;k<4;k++){fx_quality[k]=(int16_t)(x%3u);x/=3u;}
+            uint8_t mask=fx_quality_pack();
+            mpr_capture_settings(&proj_scratch);
+            n=mpr_project_settings_encode(&proj_scratch,data,sizeof data);
+            memset(&proj_scratch,0,sizeof proj_scratch);
+            int ok=n && mpr_project_settings_decode(&proj_scratch,data,n) && proj_scratch.rsv==mask;
+            fx_quality_unpack(proj_scratch.rsv);
+            x=combo;
+            for(uint32_t k=0;k<4;k++){ok=ok && fx_quality[k]==(int16_t)(x%3u);x/=3u;}
+            if(!ok){bad+=check("all FX modes roundtrip",0);break;}
+        }
         fx_quality_unpack(0);
     }
 #endif

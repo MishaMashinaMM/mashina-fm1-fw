@@ -10,6 +10,16 @@
 #include "track_eq_dsp.c"                /* shared three-band EQ, after track summing, before global effects */
 static eq_dsp_t global_eq_state;
 static uint16_t global_eq_tail;         /* allow the low shelf's state to decay after the last note */
+#if MASHINA_RENDER_EXPERIMENT
+/* Bus-owner snapshot: quality changes are admitted only after line clearing. */
+static uint8_t fx_bus_quality[3]={2,2,2}, fx_lite_mask;
+#define FX_BUS_LITE(i) (!!(fx_lite_mask&(1u<<(i))))
+#else
+#define FX_BUS_LITE(i) 0
+#endif
+/* Production wet returns are mono even in FULL. Historical builds retain
+ * their original FULL stereo path for reference tests. */
+#define FX_BUS_MONO(i) (MASHINA_SYNTH_ONLY || FX_BUS_LITE(i))
 
 /* Lightweight built-in DRUM-AC contour. Global EQ remains unchanged. */
 #if !MASHINA_SYNTH_ONLY
@@ -694,6 +704,27 @@ static inline int32_t tone_run(const tone_t *t, int32_t in, int32_t *ic1, int32_
     *ic2 = clamp(2 * v2 - *ic2, -150000, 150000);
     return mulq15(t->hp ? in - v2 - ((t->k * v1) >> 12) : v2, t->g);
 }
+/* One-pole feedback tone at the existing line rate. Coefficients computed
+ * once per block; the existing DC blocker and saturation are retained. */
+static int tone_lite_set(tone_t *t,int32_t v,int32_t shift)
+{
+    if(!v)return 0;
+    int32_t a=v<0?-v:v;
+    int32_t idx=v<0?113-70*a/64:18+75*a/63;
+    uint32_t h=(uint32_t)CUTOFF_HZ[clamp(idx+shift,0,127)];
+    uint32_t w=6u*h;
+    t->hp=v>0;t->k=(int32_t)((w<<15)/(FS+w));
+    return 1;
+}
+static inline int32_t dly_tone_run(const tone_t *t,int32_t in)
+{
+    if(FX_BUS_LITE(FQ_DLY)){
+        in=clamp(in,-32767,32767);
+        fx.dt1+=mulq15(in-fx.dt1,t->k);
+        return t->hp?in-fx.dt1:fx.dt1;
+    }
+    return tone_run(t,in,&fx.dt1,&fx.dt2);
+}
 static void dly_wow_adv(uint32_t n, int32_t *m0, int32_t *dm)   /* the block's drift: from *m0, *dm a sample */
 {
     int32_t m, d = song.g[G_DMOD];                      /* (0.6.86) MOD: 0 none, 20 a tape's (the default), 127 seasick */
@@ -714,6 +745,10 @@ static inline int32_t dly_rd_q(const int16_t *buf, uint32_t w, int32_t q)   /* (
     x0 = buf[i & (DLY_LEN - 1u)];
     if (!f)
         return x0;
+    if (FX_BUS_LITE(FQ_DLY)) {
+        x1=buf[(i-1u)&(DLY_LEN-1u)];
+        return x0+(((x1-x0)*f)>>8);
+    }
     xm1 = buf[(i + 1u) & (DLY_LEN - 1u)];               /* (newer) */
     x1 = buf[(i - 1u) & (DLY_LEN - 1u)];                /* (older: further back by f) */
     x2 = buf[(i - 2u) & (DLY_LEN - 1u)];
@@ -802,6 +837,30 @@ static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *o
     fx.comb_lp[0] = l0; fx.comb_lp[1] = l1; fx.comb_lp[2] = l2; fx.comb_lp[3] = l3;
 }
 
+/* LITE ROOM: two unequal damped combs and one diffuser, using existing
+ * lines. Same size/damping controls, no modulated reads or stereo sides.
+ * Level compensated at the output rather than increasing feedback. */
+static __attribute__((noinline)) void rev_room_lite(const int32_t *in,int32_t *out,uint32_t n)
+{
+    uint32_t i0=fx.comb_i[0],i3=fx.comb_i[3],ap=fx.ap_i[0];
+    int32_t l0=fx.comb_lp[0],l3=fx.comb_lp[3];
+    int32_t size=rev_size(),dk=GFX(GF_RDAMP)*200;
+    int16_t *c0=rev_comb,*c3=rev_comb+1116+1188+1277;
+    for(uint32_t i=0;i<n;i++){
+        int32_t x=mulq15(in[i],2580),a=c0[i0],b=c3[i3];
+        l0=a+mulq15(l0-a,dk);l3=b+mulq15(l3-b,dk);
+        c0[i0]=(int16_t)clamp(x+mulq15(l0,size),-32768,32767);
+        c3[i3]=(int16_t)clamp(x+mulq15(l3,size),-32768,32767);
+        if(++i0>=REV_COMB[0])i0=0;
+        if(++i3>=REV_COMB[3])i3=0;
+        int32_t y=a+b,o=rev_ap[ap];
+        rev_ap[ap]=(int16_t)clamp(y+(o>>1),-32768,32767);
+        if(++ap>=REV_AP[0])ap=0;
+        out[i]+=2*(o-y);
+    }
+    fx.comb_i[0]=(uint16_t)i0;fx.comb_i[3]=(uint16_t)i3;fx.ap_i[0]=(uint16_t)ap;
+    fx.comb_lp[0]=l0;fx.comb_lp[3]=l3;
+}
 /* (JIANT) ROOM with its networks modulated (G_RMOD > 0): each comb read up to ~5.7 ms nearer (between samples, the
  * depth square law, the offset ramped sample by sample: no steps), by a slow sine of G_RRATE a quarter apart per
  * comb: the resonances drift and detune, the ringing smears into a chorused, wide tail. WIDE wd (0.3): combs 1, 3
@@ -880,7 +939,7 @@ static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t 
     int32_t len = (int32_t)(1323u + ((s * 1323u) >> 7)) << 8, L, L2, L3, f, w;
     int16_t *ln = rev_comb;
     int32_t *ap = rev_u.sp;
-    uint32_t ns = sys_load == LOAD_ECO ? SP_N_ECO : SP_N;   /* (0.6.70) LOAD ECO: a shorter chain */
+    uint32_t ns = (sys_load == LOAD_ECO || FX_BUS_LITE(FQ_REV)) ? SP_N_ECO : SP_N;   /* (0.6.70) LOAD ECO: a shorter chain */
     if (!fx.sp_size)
         fx.sp_size = len;
     fx.sp_size += clamp(len - fx.sp_size, -256, 256);   /* SIZE glides (a sample a block at most) */
@@ -968,7 +1027,7 @@ static __attribute__((noinline)) void rev_shimmer(const int32_t *rev_in, int32_t
         in[i] = rev_in[i] + mulq15(shim_fb[i], amt);
         t[i] = 0;
     }
-    rev_room(in, t, n);
+    if(FX_BUS_LITE(FQ_REV))rev_room_lite(in,t,n);else rev_room(in, t, n);
     for (i = 0; i < n; i++) {
         int32_t x = 0, y = t[i];
         if (air) {                                      /* AIR: down a low-pass (dark), up a high shelf (air) */
@@ -1033,7 +1092,8 @@ static __attribute__((noinline)) void rev_reso(const int32_t *rev_in, int32_t *o
         }
     for (; k < 4u; k++) note[k] = note[k - 1] + 12;
     if (song.g[G_RMOD] > 64) { note[2] += 12; note[3] += 12; }   /* MOD: the voicing open */
-    for (k = 0; k < 4u; k++) {
+    uint32_t strings=FX_BUS_LITE(FQ_REV)?3u:4u;
+    for (k = 0; k < strings; k++) {
         uint32_t inc = pitch_inc((uint32_t)clamp(note[k] * 16, 0, 2047));
         per[k] = 0xFFFFFFFFu / ((inc >> 8) | 1u);          /* the period, Q8 */
         if (per[k] > (RS_LEN - 2u) << 8) per[k] = (RS_LEN - 2u) << 8;
@@ -1044,7 +1104,7 @@ static __attribute__((noinline)) void rev_reso(const int32_t *rev_in, int32_t *o
     }
     for (i = 0; i < n; i++) {
         int32_t in = mulq15(rev_in[i], 3600), a = 0;
-        for (k = 0; k < 4u; k++) {
+        for (k = 0; k < strings; k++) {
             int16_t *c = rev_comb + k * RS_LEN;
             uint32_t d = per[k] >> 8, f = per[k] & 255u;
             int32_t x0 = c[(fx.rs_w - d) & (RS_LEN - 1u)], x1 = c[(fx.rs_w - d - 1u) & (RS_LEN - 1u)];
@@ -1054,7 +1114,7 @@ static __attribute__((noinline)) void rev_reso(const int32_t *rev_in, int32_t *o
             a += o;
         }
         fx.rs_w++;
-        out[i] += a;
+        out[i] += strings==3u ? a+(a>>2) : a;
     }
 }
 #define CL_N 12u                                         /* (its line, CL_LEN: rev_x, at the top) */
@@ -1076,6 +1136,9 @@ static __attribute__((noinline)) void rev_cloud(const int32_t *rev_in, int32_t *
                                                          * line held silence: "CLOUD off at SIZE 100 %"; now the line
                                                          * first takes a line's worth of sound, ~0.74 s, then holds) */
     int32_t gap = 1700 - song.g[G_RRATE] * 11, dk = 32767 - GFX(GF_RDAMP) * 220, wd = song.g[G_RWIDE], air = rev_air();
+    const int mono=FX_BUS_MONO(FQ_REV);
+    uint32_t grain_count=FX_BUS_LITE(FQ_REV)?4u:CL_N;
+    if(mono)wd=0;
     uint32_t ar = semi_q16(air);                         /* (0.6.12) AIR: the grains up / down, the tone with them */
     if (air < 0) dk = clamp(dk + air * 1100, 1500, 32767);
     int32_t fb = 0, fg = GFX(GF_RSIZE) * 110, g[CTL], t[CTL];   /* (0.6.14: the tail no more back into the line, was
@@ -1099,6 +1162,7 @@ static __attribute__((noinline)) void rev_cloud(const int32_t *rev_in, int32_t *
         if (--fx.cl_next <= 0) {                         /* a grain is born, in the first one free */
             fx.cl_next = gap / 2 + (int32_t)(cl_rand() % (uint32_t)gap);
             uint32_t cap = load_tight ? CL_N / 2u : CL_N;   /* (0.6.16: the load budget: half the grains) */
+            if(cap>grain_count)cap=grain_count;
             for (k = 0; k < cap && cl_g[k].len; k++) {}
             if (k < cap) {
                 uint32_t pk = cl_rand() % 100u < (uint32_t)song.g[G_RMOD] * 3u / 4u ? 1u + cl_rand() % 3u : 0u;
@@ -1124,7 +1188,7 @@ static __attribute__((noinline)) void rev_cloud(const int32_t *rev_in, int32_t *
                                                          * written (half rate): half the work; in between, the two
                                                          * averaged (a linear step, half a sample late) */
             int32_t gl = 0, gr = 0, ws = 0;
-            for (k = 0; k < CL_N; k++) {
+            for (k = 0; k < grain_count; k++) {
                 if (!cl_g[k].len) continue;
                 {
                     uint32_t p = cl_g[k].pos >> 16, f = (cl_g[k].pos >> 8) & 255u, a = cl_g[k].age, L = cl_g[k].len;
@@ -1132,8 +1196,8 @@ static __attribute__((noinline)) void rev_cloud(const int32_t *rev_in, int32_t *
                     int32_t x = x0 + (((x1 - x0) * (int32_t)f) >> 8), w = (int32_t)((a < L - a ? a : L - a) * 2u * 256u / L);
                     x = (x * w) >> 8;
                     ws += w;
-                    gl += (x * cl_g[k].pl) >> 7;
-                    gr += (x * cl_g[k].pr) >> 7;
+                    if(mono)gl+=x;
+                    else{gl += (x * cl_g[k].pl) >> 7;gr += (x * cl_g[k].pr) >> 7;}
                     cl_g[k].pos += cl_g[k].inc << 1;
                     cl_g[k].age = (uint16_t)(a + 2u);
                     if (cl_g[k].age >= cl_g[k].len) cl_g[k].len = 0;
@@ -1142,8 +1206,9 @@ static __attribute__((noinline)) void rev_cloud(const int32_t *rev_in, int32_t *
             if (ws > CL_WMAX) {                          /* (0.9.14) the overlap at most CL_WMAX / 256 grains' worth: */
                 int32_t q = (CL_WMAX << 11) / ws;        /* the windows' sum grows with RATE (up to 12 grains), and */
                 gl = (gl * q) >> 11;                     /* x SIZE's feedback (0.43) it passed 1 from RATE ~90 (any */
-                gr = (gr * q) >> 11;                     /* SIZE at 127): the line ran away into its clamps, the */
+                if(!mono)gr = (gr * q) >> 11;                     /* SIZE at 127): the line ran away into its clamps, the */
             }                                            /* crackle. Now the loop's gain <= 0.43 x 2: it always dies */
+            if(mono)gr=gl;
             l = (gl + fx.cl_gl) >> 1;
             r = (gr + fx.cl_gr) >> 1;
             fx.cl_gl = gl;
@@ -1165,7 +1230,8 @@ static __attribute__((noinline)) void rev_cloud(const int32_t *rev_in, int32_t *
             fx_sr[i] -= sd;
         }
     }
-    if (song.g[G_RMOD] || wd)
+    if(FX_BUS_LITE(FQ_REV))rev_room_lite(g,t,n);
+    else if (song.g[G_RMOD] || wd)
         rev_room_mod(g, t, n, wd * 2);                   /* (its side x2 as well: the network at half the level) */
     else
         rev_room(g, t, n);
@@ -1178,12 +1244,13 @@ static __attribute__((noinline)) void rev_cloud(const int32_t *rev_in, int32_t *
 static void rev_run(uint32_t ty, const int32_t *rev_in, int32_t *out, uint32_t n)
 {
     switch (ty) {
-    case 1: rev_spring(rev_in, out, n); if (song.g[G_RWIDE]) rev_spring_side(n, song.g[G_RWIDE]); break;
+    case 1: rev_spring(rev_in, out, n); if (!FX_BUS_MONO(FQ_REV) && song.g[G_RWIDE]) rev_spring_side(n, song.g[G_RWIDE]); break;
     case 2: rev_shimmer(rev_in, out, n); break;
     case 3: rev_reso(rev_in, out, n); break;
     case 4: rev_cloud(rev_in, out, n); break;
     default:
-        if (song.g[G_RMOD] || song.g[G_RWIDE]) rev_room_mod(rev_in, out, n, song.g[G_RWIDE]);
+        if(FX_BUS_LITE(FQ_REV))rev_room_lite(rev_in,out,n);
+        else if (song.g[G_RMOD] || (!FX_BUS_MONO(FQ_REV) && song.g[G_RWIDE])) rev_room_mod(rev_in, out, n, FX_BUS_MONO(FQ_REV)?0:song.g[G_RWIDE]);
         else rev_room(rev_in, out, n);
         break;
     }
@@ -1468,7 +1535,7 @@ static __attribute__((noinline)) void dly_lo(const int32_t *dly_in, int32_t *dx,
             lf = k->png ? xr : x;
             fx.dly_hp += (((lf << 8) - fx.dly_hp) * k->hk + 16384) >> 15;
             lf -= (fx.dly_hp + 128) >> 8;
-            if (k->dton) lf = tone_run(&k->tn, lf, &fx.dt1, &fx.dt2);
+            if (k->dton) lf = dly_tone_run(&k->tn, lf);
             w = u + mulq15(clamp(lf, -32767, 32767), k->png ? k->fb2 : k->fb);
             dly_buf[fx.dly_w & (DLY_LEN - 1u)] = (int16_t)(k->dig ? clamp(w, -32767, 32767) : dly_sat(w));
             fx.dly_w++;
@@ -1610,7 +1677,8 @@ static __attribute__((noinline)) uint32_t fx_bypass_tick(void)
     uint32_t mask=0;
     for(uint32_t j=0;j<3u;j++){
         uint32_t p=fx_clear_stage[j];
-        if(!FX_ENABLED(j) && !p)p=1;
+        uint32_t wanted=(uint32_t)fx_quality[j];
+        if(!p && (!wanted || wanted!=fx_bus_quality[j]))p=1;
         if(p && p<=8u){
             if(j==FQ_CHO){memset(cho_buf,0,sizeof cho_buf);p=8;}
             else if(j==FQ_DLY){
@@ -1625,10 +1693,12 @@ static __attribute__((noinline)) uint32_t fx_bypass_tick(void)
             }
             ++p;
         }else if(p && FX_ENABLED(j)){
-            p=0;if(j==FQ_DLY)fx.primed=0;
+            p=0;fx_bus_quality[j]=(uint8_t)wanted;if(j==FQ_DLY)fx.primed=0;
         }
         fx_clear_stage[j]=(uint8_t)p;if(!p)mask|=1u<<j;
     }
+    fx_lite_mask=0;
+    for(uint32_t j=0;j<3u;j++)if((mask&(1u<<j)) && fx_bus_quality[j]==1)fx_lite_mask|=1u<<j;
     return mask;
 }
 #endif
@@ -1665,19 +1735,20 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
     /* (0.6.90) PING-PONG (not with the GRAIN): the line read at TIME (left) and twice TIME (right, the loop's tap), the
      * loop's gain squared, the right x FEEDBK: the repeats left, right, left .., each FEEDBK softer; TIME at most half
      * the line (0.8.4: of its longest, at a quarter rate, dly_rate); WIDE out of it */
-    int32_t png = song.g[G_DPING] == 1 && !gr, fb2 = (int32_t)(((int64_t)fb * fb) >> 15);
+    int32_t png = !FX_BUS_MONO(FQ_DLY) && song.g[G_DPING] == 1 && !gr, fb2 = (int32_t)(((int64_t)fb * fb) >> 15);
     if (dig && fb > 32767) fb = 32767;                  /* (0.6.90) DIGITAL: 100 % at most, a repeat held for ever */
     if (dig && fb2 > 32767) fb2 = 32767;
     int32_t cho = cho_on && sys_load != LOAD_ECO;                /* (0.6.30) LOAD ECO: no chorus */
     int32_t cs = song.g[G_CSTER], cw = 80 + wd / 2;    /* (0.6.9) the chorus's side: 0 as before, - to mono, + ~2x */
     cw = cs >= 0 ? cw + cs * 2 : (cw * (64 + cs)) >> 6;
-    uint32_t dro = wd && !png ? div_samples(3) * (uint32_t)wd / 127u : 0u, dr=dl;   /* the right echo: up to 1/32 later */
+    int32_t dwd=FX_BUS_MONO(FQ_DLY)?0:wd;
+    uint32_t dro = dwd && !png ? div_samples(3) * (uint32_t)dwd / 127u : 0u, dr=dl;   /* the right echo: up to 1/32 later */
     int dly_lo_on = delay_on?dly_rate(&dl, &dr, dro, png, gr):0;   /* (0.8.4) the line's rate; TIME within what it holds */
     fxg_fb = delay_on && fb > 0;
     dton=0;
     if(delay_on){   /* (0.8.4) TONE's filter at the line's rate: the same Hz an octave (14 of the table) up the table each halving */
         int32_t to = 14 * (int32_t)fx.dr_sh;
-        dton = dig ? tone_set(&dtn, tn > 63 ? 63 : tn, 113 + to, 43 + to, 18 + to, 93 + to, 5793, 0)   /* (0.6.90) DIGITAL: TONE
+        dton = FX_BUS_LITE(FQ_DLY)?tone_lite_set(&dtn,tn>63?63:tn,to):dig ? tone_set(&dtn, tn > 63 ? 63 : tn, 113 + to, 43 + to, 18 + to, 93 + to, 5793, 0)   /* (0.6.90) DIGITAL: TONE
                                                          * plain (Q 0.7) */
                    : tone_set(&dtn, tn > 63 ? 63 : tn, 113 + to, 43 + to, 18 + to, 93 + to, 2900, 1);   /* (0.6.89 half the level
                                                          * evened: the band at the cutoff above unity, the extremes
@@ -1696,7 +1767,8 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         fx.dl_now = dl; fx.gr_on = (uint8_t)gr;
         fx.dl_xf = DXF_LEN;
     }
-    if (delay_on && !fx.dr_xf && dr != fx.dr_now) {
+    if(FX_BUS_MONO(FQ_DLY)){fx.dr_now=fx.dl_now;fx.dr_xf=0;}
+    else if (delay_on && !fx.dr_xf && dr != fx.dr_now) {
         fx.dr_old = fx.dr_now;
         fx.dr_now = dr;
         fx.dr_xf = DXF_LEN;
@@ -1743,7 +1815,16 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         if(cho_on){
             cho_buf[fx.cho_w&(CHO_LEN-1u)]=(int16_t)clamp(cho_in[i]>>1,-32768,32767);
             fx.cho_ph+=cinc;
-            if(cho){y=cho_ens(cho_buf,fx.cho_w,fx.cho_ph,fx.cd_cur,&side);side=(side*fx.cw_cur)>>7;}
+            if(cho){
+                if(FX_BUS_LITE(FQ_CHO)){
+                    /* One modulated, linearly interpolated tap; full-rate LFO. */
+                    int32_t r=(420<<8)+((osc_sine(fx.cho_ph)+32768)*fx.cd_cur>>8);
+                    y=2*cho_tap(cho_buf,fx.cho_w,r);
+                }else{
+                    y=cho_ens(cho_buf,fx.cho_w,fx.cho_ph,fx.cd_cur,&side);
+                    side=FX_BUS_MONO(FQ_CHO)?0:(side*fx.cw_cur)>>7;
+                }
+            }
             fx.cho_w++;
         }
         wet[i]=y;fx_tmp[i]=side;
@@ -1755,7 +1836,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
     if (dly_lo_on) {                                    /* (0.8.4) the delay at half / a quarter rate, or changing its
                                                          * rate: its block first (dly_lo), the loop below takes it */
         dlyk_t k;
-        k.fb = fb; k.fb2 = fb2; k.hk = hk << fx.dr_sh; k.dig = dig; k.dton = dton; k.png = png; k.wd = wd;
+        k.fb = fb; k.fb2 = fb2; k.hk = hk << fx.dr_sh; k.dig = dig; k.dton = dton; k.png = png; k.wd = dwd;
         k.tn = dtn;
         dly_lo(dly_in, dlo_x, dlo_xr, n, &k, wm, dwm);
     }
@@ -1781,7 +1862,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         else if (dly_lo_on) {                                /* (0.8.4: dly_lo's, the right echo always there) */
             x = dlo_x[i];
             xr = dlo_xr[i];
-            wr = 1;
+            wr = !FX_BUS_MONO(FQ_DLY);
         } else {
             /* delay with a low-passed (COLR) and low-cut (HPF) feedback */
             if (fx.gr_on || (fx.dl_xf && fx.gr_old))
@@ -1800,7 +1881,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
                     xr += ((xo - xr) * (int32_t)fx.dl_xf) >> DXF_LOG2;
                 }
                 wr = 2;
-            } else if (wd || fx.dr_xf || fx.dr_now != fx.dl_now) {   /* (JIANT) the right echo later (0.6.81: on until it has
+            } else if (!FX_BUS_MONO(FQ_DLY) && (dwd || fx.dr_xf || fx.dr_now != fx.dl_now)) {   /* (JIANT) the right echo later (0.6.81: on until it has
                                                              * faded back onto the left's, WIDE to 0 stepped; read before
                                                              * the line is written, as the left: at WIDE 0, the same sample) */
                 xr = dly_rd(fx.dr_now, wm);
@@ -1822,7 +1903,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
                 fx.dly_hp += (((x << 8) - fx.dly_hp) * hk + 16384) >> 15;
             {
                 int32_t lf = (wr == 2 ? xr : x) - ((fx.dly_hp + 128) >> 8), w;
-                if (dton) lf = tone_run(&dtn, lf, &fx.dt1, &fx.dt2);
+                if (dton) lf = dly_tone_run(&dtn, lf);
                 w = (dly_in[i] >> 1) + mulq15(clamp(lf, -32767, 32767), wr == 2 ? fb2 : fb);
                 dly_buf[fx.dly_w & (DLY_LEN - 1u)] = (int16_t)(dig ? clamp(w, -32767, 32767) : dly_sat(w));   /* (DIGITAL: clean, a clip
                                                              * at full scale only) */

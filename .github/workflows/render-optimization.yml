@@ -80,6 +80,7 @@ jobs:
           run_gate render_experiment compile_run render_experiment_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
           run_gate synth_only compile_run synth_only_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
           run_gate synth_record_policy compile_run synth_record_policy_test
+          run_gate fx_quality_modes compile_run fx_quality_modes_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
           split_equivalence() {
             cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/voice_split_test tests/voice_split_test.c -lm &&
               build/host/voice_split_test serial > build/host/voice_split_serial.txt &&
