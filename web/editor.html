@@ -1045,8 +1045,7 @@ function cleanPatch(pt) {
     created: pt.created || now, modified: pt.modified || pt.created || now,
   };
   if (Number.isInteger(pt.slot)) o.slot = pt.slot;
-  if (Array.isArray(pt.fm6) && pt.fm6.length === FM6.PACKED) o.fm6 = pt.fm6.map((x) => (x | 0) & 127);   /* (a converted */
-  if (Array.isArray(pt.fm4)) o.fm4 = pt.fm4.map((v) => (Number.isFinite(v) ? Math.round(v) : null));    /* DIGITAL sound) */
+  if (Array.isArray(pt.fm6) && pt.fm6.length === FM6.PACKED) o.fm6 = pt.fm6.map((x) => (x | 0) & 127);
   return o;
 }
 
@@ -1061,23 +1060,20 @@ function libraryFile(kind, patches, ctx) {
       const o = { name: c.name, engine: c.engine, engineName: c.engineName || (ctx.engines || [])[c.engine] || "",
         params: c.p, pattern: c.pattern, tags: c.tags, created: c.created, modified: c.modified };
       if (c.grid) o.grid = c.grid;
-      if (c.fm6) { o.fm6 = c.fm6; if (c.fm4) o.fm4 = c.fm4; }   /* an FM6 sound's own patch (a DIGITAL sound converted: and
-                                                         the DIGITAL values) */
+      if (c.fm6) o.fm6 = c.fm6;
       if (Number.isInteger(x.slot)) o.slot = x.slot;
       return o;
     }),
   };
 }
 /* -> {patches, skipped, keys (the file's, for a library that has none yet)}; throws on a file it cannot read.
-   A DIGITAL patch (the engine retired in 1.0) where ctx has no DIGITAL imports as FM6 (fromDigital); a SAMPLE PERC
-   one (the set retired after 1.0.2) as DRUM's kit (fromPerc) */
+   Reserved engine 1 is rejected; SAMPLE PERC maps to DRUM where supported. */
 function readLibraryFile(obj, ctx) {
   if (!obj || typeof obj !== "object") throw new Error("not JSON");
-  const noFm4 = !(ctx.engines || []).includes("DIGITAL");
   const perc = (pt, pe0) => (pt && fromPerc(pt, ctx.engines, pe0)) || pt;
-  const fm4 = (pt, nm, pe0) => (nm === "DIGITAL" && noFm4 ? fromDigital(pt, ctx.engines, pe0) : perc(pt, pe0));
   const engIndex = (name, idx, fileEngines) => {
     const nm = name || (fileEngines || [])[idx];
+    if (idx === 1 || nm === "DIGITAL") return -1;
     if (ctx.engines && ctx.engines.length) {
       if (nm === "SAMPLE" && ctx.engines.indexOf(nm) < 0) return 4;   /* (JIANT: retired; its PERC sounds still become DRUM) */
       if (nm) return ctx.engines.indexOf(nm);
@@ -1087,13 +1083,12 @@ function readLibraryFile(obj, ctx) {
   };
   if (obj.format === "felucca-patch") {               /* "Save to file": the whole current sound */
     if (!Array.isArray(obj.p) || !Number.isInteger(obj.engine)) throw new Error("felucca-patch without engine / p");
-    const digital = obj.engineName === "DIGITAL" && noFm4;
-    const e = digital ? 1 : engIndex(obj.engineName, obj.engine);
+    const e = engIndex(obj.engineName, obj.engine);
     if (e < 0) return { patches: [], skipped: 1, keys: null };
     const p = ctx.keys && ctx.pe0 && obj.p.length !== ctx.keys.length ? tailParams(obj.p, ctx.keys.length, ctx.pe0)
       : obj.p.slice(0, ctx.keys ? ctx.keys.length : obj.p.length);
-    const pt = fm4({ name: obj.presetName || obj.engineName || "PATCH", engine: e, engineName: obj.engineName, p,
-      pattern: Array.isArray(obj.steps) ? patternFromSteps(obj.steps) : null, tags: ["file"] }, obj.engineName,
+    const pt = perc({ name: obj.presetName || obj.engineName || "PATCH", engine: e, engineName: obj.engineName, p,
+      pattern: Array.isArray(obj.steps) ? patternFromSteps(obj.steps) : null, tags: ["file"] },
       ctx.keys && ctx.pe0 ? ctx.pe0 : p.length - 8);
     return pt ? { patches: [cleanPatch(pt)], skipped: 0, keys: null } : { patches: [], skipped: 1, keys: null };
   }
@@ -1106,13 +1101,11 @@ function readLibraryFile(obj, ctx) {
   for (const x of obj.patches) {
     if (!x || !Array.isArray(x.params)) { skipped++; continue; }
     const nm = x.engineName || (obj.engines || [])[x.engine | 0];
-    const digital = nm === "DIGITAL" && noFm4;
-    const e = digital ? 1 : engIndex(x.engineName, x.engine | 0, obj.engines);
+    const e = engIndex(x.engineName, x.engine | 0, obj.engines);
     if (e < 0) { skipped++; continue; }
     const p = remapParams(x.params, fileKeys, ctx.keys, ctx.pe0);
     const pe0 = ctx.keys && ctx.pe0 ? ctx.pe0 : obj.pE0 ?? p.length - 8;
-    const pt = digital ? fromDigital({ ...x, engine: e, p }, ctx.engines, pe0)
-      : perc(cleanPatch({ ...x, engine: e, engineName: (ctx.engines || [])[e] || x.engineName || (obj.engines || [])[x.engine], p }), pe0);
+    const pt = perc(cleanPatch({ ...x, engine: e, engineName: (ctx.engines || [])[e] || x.engineName || (obj.engines || [])[x.engine], p }), pe0);
     if (!pt) { skipped++; continue; }
     out.push(cleanPatch(pt));
   }
@@ -1524,174 +1517,6 @@ const FM6 = (() => {
     TARGET: { TRACK: 0, BANK: 1, FACTORY: 2, USER: 3 } };
 })();
 
-/* ----------------------------------------------------------------- DIGITAL --- */
-/* DIGITAL (engine 1, four-operator FM) was replaced by FM6 (1.0): the firmware keeps engine 1 reserved (its name
-   "-"; a FELUCCA_FM4=1 build has DIGITAL back) and turns every DIGITAL sound into an FM6 one with a patch of its own
-   (src/fm4_convert.c). This is the same conversion (test_web.mjs: == the firmware's, build/host/desc.json "FM4"), for
-   library files and device slots of DIGITAL sounds. convert(p, pe0): p the values as DIGITAL has them (null: its
-   defaults), P_E0 at pe0 (the OP ENV values at 61..80 when pe0 >= 81) -> {p: FM6's (the macros neutral, PTCH the
-   nearest factory patch, the OP ENV values their defaults), voice: the 155-byte patch, preset: FM6's that covers it} */
-const FM4 = (() => {
-  const P = (name, e, env, fenv, mono, fx, pat) => ({ name, e, env, fenv, mono, fx, pat });
-  const PRESETS = [   /* src/fm4_convert.c DIGITAL_PRESETS (fx: the sends) */
-    P("E.PIANO", [4, 1, 1, 14, 70, 55, 0, 0], [0, 80, 40, 60], 0, 0, [0, 50, 25, 35], 6),
-    P("BELL", [4, 8, 1, 4, 90, 70, 0, 0], [0, 95, 0, 85], 0, 0, [0, 0, 30, 70], 7),
-    P("BASS", [0, 1, 1, 1, 48, 40, 8, 0], [0, 60, 70, 25], 0, 1, [0, 0, 10, 10], 2),
-    P("BRASS", [0, 1, 1, 1, 70, 40, 20, 0], [40, 70, 100, 40], 20, 0, [0, 20, 20, 40], 6),
-    P("ORGAN", [7, 2, 3, 4, 0, 0, 0, 0], [2, 60, 127, 20], 0, 0, [10, 40, 0, 30], 6),
-    P("PAD", [5, 2, 1, 3, 40, 90, 10, 0], [80, 90, 110, 95], 0, 0, [0, 60, 30, 70], 5),
-    P("MARIMBA", [4, 4, 1, 1, 60, 30, 0, 0], [0, 80, 0, 60], 0, 0, [0, 0, 25, 40], 3),
-    P("FUNK KEY", [3, 1, 3, 5, 90, 25, 20, 0], [0, 45, 30, 30], 0, 0, [0, 20, 30, 20], 6)];
-  const TO_FM6 = [0, 1, 2, 3, 6, 4, 5, 7];        /* DIGITAL preset k -> the FM6 preset (its PTCH) covering it */
-  const ALG = [[0, [3, 4, 5, 6], [1, 1, 1, 1]], [13, [3, 4, 5, 6], [1, 1, 2, 2]], [7, [3, 5, 6, 4], [1, 2, 1, 2]],
-    [6, [3, 4, 5, 6], [1, 2, 2, 1]], [4, [1, 2, 5, 6], [2, 1, 2, 1]], [21, [3, 4, 5, 6], [3, 3, 3, 1]],
-    [28, [1, 2, 5, 6], [3, 3, 3, 1]], [31, [1, 2, 3, 6], [4, 4, 4, 4]]];
-  const MUTE = -100000, FB_NOISE = 20, FB_LIFT = 768, ATK = 1, DEC = 2, SUS = 3, REL = 4, ED_FLT = 5, OPENV = 61;
-  const EDEF = [0, 1, 1, 1, 60, 60, 0, 0], TDEF = { 1: 10, 2: 70, 3: 90, 4: 60, 5: 0 };
-  const MS10 = Array.from({ length: 128 }, (_, v) => Math.round(10 * 10000 ** (v / 127)));   /* TIME_MS_X10 */
-  const LUT = [0, 5, 9, 13, 17, 20, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 42, 43, 45, 46];
-  const scaleout = (l) => (l >= 20 ? 28 + l : LUT[l < 0 ? 0 : l]);
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const div = (a, b) => Math.trunc(a / b);
-  function lg(x) {                                 /* 256 log2(x) (fm4_lg) */
-    if (!x) return MUTE;
-    let n = 0;
-    while (n < 31 && Math.floor(x / 2 ** (n + 1))) n++;
-    const f = (n >= 8 ? Math.floor(x / 2 ** (n - 8)) : x * 2 ** (8 - n)) & 255;
-    return n * 256 + f + Math.floor(f * (256 - f) * 89 / 65536);
-  }
-  const ms = (q) => (q ? lg(q) - 3840 : MUTE);
-  const samples = (v) => Math.floor(MS10[v & 127] * 441 / 100);
-  function rate(per) {
-    const lt = lg(per < 1 ? 1 : per);
-    let best = 0, bd = Infinity;
-    for (let r = 0; r < 100; r++) {
-      const q = (r * 41) >> 6, d = Math.abs(lg(Math.floor((1 << (22 - (q >> 2))) / (4 + (q & 3)))) - lt);
-      if (d < bd) { bd = d; best = r; }
-    }
-    return best;
-  }
-  const fall = (t, drop) => (drop <= 0 ? (drop === MUTE ? rate(div(t * 100, 664)) : 99) : rate(div(t * 111, drop)));
-  function nearestLevel(m, f) {
-    if (m <= MUTE) return 0;
-    let best = 0, bd = Infinity;
-    for (let l = 0; l < 100; l++) { const d = Math.abs(f(l) - m); if (d < bd) { bd = d; best = l; } }
-    return best;
-  }
-  const level = (m) => nearestLevel(m, (l) => ((scaleout(l) >> 1) << 6) - 4032);
-  const outlevel = (m) => nearestLevel(m, (l) => (scaleout(l) << 5) - 4064);
-  function nearest(e) {
-    let best = 0, bd = Infinity;
-    PRESETS.forEach((pr, k) => {
-      let d = ((e[0] & 7) !== pr.e[0]) * 1000;
-      for (let i = 1; i < 7; i++) d += Math.abs(e[i] - pr.e[i]) * (i < 4 ? 8 : 1);
-      if (d < bd) { bd = d; best = k; }
-    });
-    return best;
-  }
-  function convert(pin, pe0 = pin.length - 8) {
-    const p = pin.slice(), v = new Array(156).fill(0), op = pe0 >= 81;
-    const g = (i, d) => (p[i] == null ? d : p[i]);
-    const ev = Array.from({ length: 8 }, (_, i) => g(pe0 + i, EDEF[i]));
-    const tv = (i) => g(i, TDEF[i]);
-    const alg = ev[0] & 7, near = nearest(ev);
-    const idx = clamp(ev[4], 0, 127), fenv = clamp(tv(ED_FLT), -64, 63), sus = clamp(tv(SUS), 0, 127);
-    const ipk = clamp(idx + fenv, 0, 127), isus = clamp(div(idx, 4) + div(fenv * sus, 127), 0, 127);
-    const tAtt = samples(tv(ATK)), tMod = samples(ev[5]), car = FM6.carriers(ALG[alg][0]);
-    let fb = MUTE;
-    for (let k = 0; k < 6; k++) { const o = k * 21; v[o] = v[o + 1] = v[o + 2] = v[o + 3] = 99; v[o + 8] = 39; v[o + 18] = 1; v[o + 20] = 7; }
-    v[134] = ALG[alg][0];
-    for (let k = 0; k < 4; k++) {
-      const e = op ? [0, 1, 2, 3, 4].map((i) => g(OPENV + k * 5 + i, i === 2 || i === 4 ? 127 : 0)) : [0, 0, 127, 0, 127];
-      const opn = ALG[alg][1][k], share = ALG[alg][2][k], o = (6 - opn) * 21;
-      const flat = !e[0] && !e[1] && e[2] === 127 && !e[3];
-      const lvl = clamp(e[4], 0, 127) * 258, osus = flat ? 32767 : clamp(e[2], 0, 127) * 258;
-      const tOdec = flat || e[2] === 127 ? 0 : e[1] ? samples(e[1]) : 1;
-      const tOrel = flat ? 0x7FFFFFFF : e[3] ? samples(e[3]) : 0;
-      const r = k ? (ev[k] >>> 0) % 15 : 1;
-      let ta, td, tr, msS;
-      v[o + 18] = k ? (r === 0 ? 0 : r <= 12 ? r : r === 13 ? 14 : 16) : 1;
-      if (car.includes(opn)) {                     /* a carrier: the master envelope x the op's */
-        v[o + 16] = outlevel(ms(Math.floor(lvl / share)) + 256 - 96);
-        v[o + 15] = 3;
-        ta = tAtt;
-        if (!flat && e[0] && samples(e[0]) > ta) ta = samples(e[0]);
-        const s = Math.floor(sus * 258 * osus / 32768);
-        td = Math.max(sus < 127 ? samples(tv(DEC)) : 0, tOdec);
-        tr = samples(tv(REL));
-        if (!flat) tr = tOrel ? Math.floor((tr >> 5) * (tOrel >> 5) / ((tr >> 5) + (tOrel >> 5) + 1)) << 5 : 0;
-        msS = ms(s);
-        v[o] = rate(div(ta * 100, 146)); v[o + 4] = 99; v[o + 5] = v[o + 6] = level(msS);
-        v[o + 1] = fall(td, msS === MUTE ? MUTE : -msS); v[o + 2] = 99; v[o + 3] = rate(div(tr * 100, 664)); v[o + 7] = 0;
-        if (k === 3 && ev[6] && v[o + 16]) {
-          const need = ms(Math.floor(ev[6] * 258 * lvl / 32768)) + 256;
-          let out = (scaleout(v[o + 16]) << 5) - 4064 + (msS === MUTE ? -2048 : msS);
-          if (ev[6] >= FB_NOISE && msS !== MUTE && out < need) {
-            out += Math.min(need - out, FB_LIFT);
-            v[o + 16] = outlevel(out - msS);
-            out = (scaleout(v[o + 16]) << 5) - 4064 + msS;
-          }
-          fb = need - 256 - out;
-        }
-      } else {                                     /* a modulator: INDEX through MODDEC x the op's envelope */
-        const a = Math.floor(Math.floor(ipk * lvl / 127) / share);
-        const m = ipk ? Math.floor(Math.floor(isus * 32767 / ipk) * osus / 32768) : 0;
-        let msA = ms(a);
-        msS = ms(m);
-        if (k === 3 && ev[6] && a) {
-          const need = ms(Math.floor(ev[6] * 258 * lvl / 32768)) + 256;
-          if (ev[6] >= FB_NOISE && msS !== MUTE && msA + msS < need) {
-            const t = msA + msS + Math.min(need - (msA + msS), FB_LIFT);
-            if (t <= msA) msS = t - msA;
-            else { msS = 0; msA = t > 0 ? 0 : t; }
-          }
-          fb = need - 256 - (msA + (msS === MUTE ? -2048 : msS));
-        }
-        v[o + 16] = outlevel(msA); v[o + 15] = a ? 1 : 0;
-        ta = fenv > 0 ? div(tAtt * fenv, idx + fenv) : 0;
-        if (!flat && e[0] && samples(e[0]) > ta) ta = samples(e[0]);
-        td = Math.max(msS < 0 ? (isus < ipk ? tMod : 0) : 0, tOdec);
-        v[o] = rate(div(ta * 100, 146)); v[o + 4] = 99; v[o + 5] = v[o + 6] = level(msS);
-        v[o + 1] = fall(td, msS === MUTE ? MUTE : -msS); v[o + 2] = 99;
-        if (flat) { v[o + 3] = v[o + 1]; v[o + 7] = v[o + 6]; }
-        else { v[o + 3] = tOrel ? rate(div(tOrel * 100, 664)) : 99; v[o + 7] = 0; }
-      }
-    }
-    fb += 8 * 256 + 128;                           /* FM6 feedback: deviation = output x 2^(FB - 8) */
-    if (ev[6] && fb > 0) v[135] = Math.min(div(fb, 256), 7);
-    for (let k = 0; k < 4; k++) { v[126 + k] = 99; v[130 + k] = 50; }
-    v[136] = 1; v[137] = 35; v[144] = 24;
-    const same = PRESETS.find((pr) => pr.env.every((x, i) => x === tv(ATK + i)) && pr.e.slice(0, 7).every((x, i) => x === ev[i]));
-    FM6.setName(v, same ? same.name : `4OP ALG ${alg + 1}`);
-    for (let k = 0; k < 7; k++) p[pe0 + k] = 0;
-    p[pe0 + 7] = TO_FM6[near];
-    if (op) for (let i = 0; i < 20; i++) p[OPENV + i] = i % 5 === 2 || i % 5 === 4 ? 127 : 0;
-    p[ATK] = p[ATK + 1] = p[ATK + 3] = 0; p[ATK + 2] = 127;   /* (0.6.81) the ADSR in the operators': FM6's neutral */
-    return { p, voice: FM6.sanitize(v), preset: TO_FM6[near] };
-  }
-  /* preset k's values into p (src/fm4_convert.c fm4_preset_values: EDIT, ENV, ENV -> FLT, VOICE, sends, OP ENV) */
-  function presetValues(p, k, pe0 = p.length - 8) {
-    const pr = PRESETS[k % PRESETS.length];
-    pr.e.forEach((x, i) => { p[pe0 + i] = x; });
-    pr.env.forEach((x, i) => { p[ATK + i] = x; });
-    p[ED_FLT] = pr.fenv; p[37] = pr.mono ? 2 : 0;
-    pr.fx.forEach((x, i) => { p[33 + i] = x; });
-    if (pe0 >= 81) for (let i = 0; i < 20; i++) p[OPENV + i] = i % 5 === 2 || i % 5 === 4 ? 127 : 0;
-    return p;
-  }
-  return { PRESETS, TO_FM6, ALG, convert, presetValues };
-})();
-/* a DIGITAL sound for a device / library without DIGITAL (engines: its names; "-" at 1 = reserved) -> the FM6 patch
-   that replaces it: {..., engine: FM6's index, engineName "FM6", p, fm6: packed, fm4: the DIGITAL values}; null when
-   the engines have no FM6. A device's slot of engine 1 holds such a sound (its record kept: the device converts it) */
-function fromDigital(pt, engines, pe0) {
-  const fm6 = engines && engines.length ? engines.indexOf("FM6") : 12;
-  if (fm6 < 0) return null;
-  const src = Array.from(pt.p || pt.params || []);
-  const r = FM4.convert(src, pe0 ?? src.length - 8);
-  return { ...pt, engine: fm6, engineName: "FM6", p: r.p, params: undefined, fm6: FM6.pack(r.voice), fm4: src };
-}
-const reservedFm4 = (engines, e) => e === 1 && (engines || [])[1] === "-";   /* a device's slot of a DIGITAL sound */
 /* SAMPLE SET 4 was PERC, the GM drum kit (retired after 1.0.2; src/core.h drum_from_perc): a sound of it is the DRUM
    engine with its default kit (eng_drum.c DRUM_PRESETS[0], the same GM key map); the rest of its values stay. engines:
    the names ("SAMPLE", "DRUM"; none: the firmware's indices 4, 10), pe0: P_E0 in its p. -> the DRUM patch, or null when
@@ -1807,10 +1632,8 @@ function makeMockDevice(opt = {}) {
         P("ARP PLUCK", [1, 10, 50, 0, 44, 50, 0, 12], [0, 62, 0, 40], 0, 3), P("MOOG LEAD", [2, 6, 40, 0, 72, 40, 40, -12], [6, 75, 100, 45], 1, 4),
         P("DARK PAD", [0, 18, 64, 6, 38, 30, 10, -12], [70, 95, 120, 100], 0, 5), P("GLASS KEYS", [3, 8, 60, 0, 120, 0, 0, 19], [0, 82, 20, 65], 0, 6),
         P("ORGAN SQR", [1, 4, 64, 0, 100, 0, 5, 12], [0, 64, 127, 30], 0, 6)] },
-    /* 1: reserved (DIGITAL, retired: src/fm4_convert.c ENG_FM4_GONE; its sounds load as FM6, FM4 above) */
-    { name: "-", titles: ["-", "-"], edit: [D("-", F.INT, 0, 7, 0), D("-", F.INT, 0, 14, 1), D("-", F.INT, 0, 14, 1),
-        D("-", F.INT, 0, 14, 1), D("-", F.PCT, 0, 127, 60), D("-", F.INT, 0, 127, 60), D("-", F.PCT, 0, 127, 0), NONE],
-      presets: [] },
+    /* 1: reserved */
+    { name: "-", titles: ["-", "-"], edit: Array(8).fill(D("-", F.INT, 0, 127, 0)), presets: [] },
     { name: "PHASE", titles: ["PHS", "LINE"], edit: [E("WAVE", ["SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"], 0),
         E("WAVE2", ["-", "SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"], 0), D("DCW", F.PCT, 0, 127, 60), D("ENV", F.PCT, 0, 127, 64),
         D("DETUNE", F.INT, 0, 127, 0, null, "ct"), E("LINE", ["MIX", "RING"], 0), D("SUB", F.PCT, 0, 127, 0), D("FB", F.PCT, 0, 127, 0)],
@@ -2118,22 +1941,10 @@ function makeMockDevice(opt = {}) {
     t.p[P_E0 + 7] = t.slot = k < 0 ? FM6_OWN : k;
   }
   function setEngine(ei) {
-    if (ei % ENG.length === 1) { fm4Load(0); return; }   /* DIGITAL (retired): its first preset, as FM6 (ui.c set_engine_of) */
-    if (ENG[ei % ENG.length].name === "-") ei = 0;    /* retired slots: ANALOG; DIGITAL conversion handled above */
+    if (ENG[ei % ENG.length].name === "-") ei = 0;    /* retired slots: ANALOG */
     st.engine = ei % ENG.length;
     for (let i = 0; i < 8; i++) st.p[P_E0 + i] = ENG[st.engine].edit[i].def;
     applyPreset(0);
-  }
-  /* the selected track's sound = p, DIGITAL's values, converted (ui.c fm4_apply) */
-  function fm4Apply(p) {
-    const r = FM4.convert(p, P_E0);
-    st.engine = FM6_E; st.preset = r.preset; st.p = r.p;
-    st.tracks[st.sel].fm6 = FM6.pack(r.voice);
-    fm6Adopt(st.tracks[st.sel]);                  /* (the converted patch is the track's own: SLOT OWN) */
-  }
-  function fm4Load(k) {                           /* a DIGITAL preset number (ui.c fm4_load_preset) */
-    const p = st.p.map((x, i) => (i < P_E0 && !trackOwn(i, P_E0) ? TP[i].def : x));
-    fm4Apply(FM4.presetValues(p, k, P_E0));
   }
   const snapshot = (name) => {                   /* (upreset.c up_store: a DRUM track that strikes a lane: its grid; an FM6
                                                      track: its patch, up_fm6.c) */
@@ -2267,18 +2078,17 @@ function makeMockDevice(opt = {}) {
       case CMD.UP_LOAD: {
         if (a.length < 1) return null;
         const u = st.bank[a[0]];
-        if (u) {                                    /* the sound only (upreset.c up_load): the steps and the track's own */
+        if (u && u.engine !== 1) {                  /* the sound only (upreset.c up_load): the steps and the track's own */
           const own = st.p.slice();                 /* parameters (TRACK_OWN: mix, ARP, SCL, LEN.., SLICER) stay */
           const p = u.p.map((x, i) => (trackOwn(i, P_E0) ? own[i] : x));
-          if (u.engine === 1) fm4Apply(p);          /* a DIGITAL record (kept as it is): FM6 */
-          else { st.engine = u.engine; st.preset = 0; st.p = p; }
+          st.engine = u.engine; st.preset = 0; st.p = p;
           if (u.engine === FM6_E) {                 /* its own patch (up_fm6.c upf_track_load); none: SLOT's factory / init */
             const t = st.tracks[st.sel], s = p[P_E0 + 7];
             t.fm6 = (u.fm6 || (s < FM6_OWN ? FM6.FACTORY_PK[s] : FM6.INIT_PK)).slice();
             fm6Adopt(t);
           }
         }
-        b(a[0]); b(u ? 0 : 1);
+        b(a[0]); b(u && u.engine !== 1 ? 0 : 1);
         break;
       }
       case CMD.UP_ERASE:
@@ -2511,8 +2321,8 @@ function makeMockDevice(opt = {}) {
       }
       case CMD.PRESET:
         if (a.length < 2 || a[0] >= ENG.length) return null;
-        if (a[0] === 1) fm4Load(a[1]);              /* a DIGITAL preset: its sound, as FM6 */
-        else if (a[0] === 4 && a[1] === PERC_SET) setEngine(DRUM_E);   /* SAMPLE preset 4, once PERC: DRUM's kit */
+        if (a[0] === 1) return null;
+        if (a[0] === 4 && a[1] === PERC_SET) setEngine(DRUM_E);   /* SAMPLE preset 4, once PERC: DRUM's kit */
         else {
           if (a[0] !== st.engine) setEngine(a[0]);
           applyPreset(a[1]);
@@ -2731,9 +2541,7 @@ function enumShown(d) {
 /* the order the device shows its engines in (src/engines.c ENGINE_ORDER): the lists here follow it, the protocol keeps
    the engine numbers. engineOrder(names): the indices of names in that order, "-" (a reserved number) left out; a name
    the list does not know (another firmware) follows in index order */
-const ENGINE_ORDER = ["DRUM", "VOICE", "ANIMAL", "LOFI", "ANALOG", "FM6", "PHASE", "WHEEL", "NOISE", "DRUM-LAB", "INDUSTRIAL", "BRASS", "STRING", "SAMPLE", "DIGITAL"];   /* (0.9.9: DRUM-X, VOICE,
-   ANIMAL first, as the parts at power-on; DIGITAL, FELUCCA_FM4 builds only, last; was ANALOG FM6 DIGITAL PHASE LOFI VOICE WHEEL NOISE
-   DRUM ANIMAL, the order PROGRAM CHANGE still numbers the sounds in: engines.c ENGINE_PC_ORDER) */
+const ENGINE_ORDER = ["DRUM", "VOICE", "ANIMAL", "LOFI", "ANALOG", "FM6", "PHASE", "WHEEL", "NOISE", "DRUM-LAB", "INDUSTRIAL", "BRASS", "STRING", "SAMPLE"];
 function engineOrder(names) {
   const rank = (n) => { const k = ENGINE_ORDER.indexOf(n); return k < 0 ? ENGINE_ORDER.length : k; };
   return (names || []).map((n, i) => i).filter((i) => names[i] !== "-")
@@ -3222,10 +3030,6 @@ const LAYOUT = (pe0) => [
   ...(pe0 >= 61 ? [{ t: "MOD", mod: 49 }] : []),   /* the matrix: P_M1SRC 49 .. P_M4AMT 60, one row per slot */
   { t: "EDIT", engine: true, pages: [["EDIT 1", 0, [pe0, pe0 + 1, pe0 + 2, pe0 + 3]], ["EDIT 2", 0, [pe0 + 4, pe0 + 5, pe0 + 6, pe0 + 7]],
     ...(pe0 >= 91 && engName() === "DRUM" ? [["LANES", 0, P_LANES.slice(0, 4)], ["LANES 2", 0, P_LANES.slice(4)]] : [])] },   /* lane levels 83..90 */
-  ...(pe0 >= 81 && engName() === "DIGITAL" ? [{ t: "OP ENV", pages: [   /* P_FM1_ATK 61: ATK DEC SUS REL LVL per operator (a
-                                                    FELUCCA_FM4=1 firmware only: DIGITAL retired, its engine is "-") */
-    ...[0, 1, 2, 3].map((k) => [`OP${k + 1}`, 0, [61 + 5 * k, 62 + 5 * k, 63 + 5 * k, 64 + 5 * k]]),
-    ["OP LVL", 0, [65, 70, 75, 80]]] }] : []),
   { t: "VOICE", pages: [["LEVEL", 0, [0]], ["VOICE", 0, [37, 38, 41, 42]]] },   /* (JIANT 0.4: no VOICE 2: PAN on MIXER, MUTE there and GLO) */
   { t: "FX", pages: [["FX", 0, [33, 34, 35, 36]], ["MASTER", 1, [21, 25, 26, 13]], ...(dev && dev.gdesc && dev.gdesc[17] && dev.gdesc[17].label === "DJ FILT" ? [["DJ FILTER", 1, [17]]] : []),   /* (0.9.1, as the device names it) */ ...(pe0 >= 112 ? [["DIST", 0, [33, 91, 92]]] : []), ...(dev && dev.info && dev.info.gcount >= 66 ? [["AUTO PAN", 0, [45, 46, 48, 47]], ["SLICER", 1, [37, 38, 39, 40]], ["SL BUS", 1, [41, 42, 43, 44]],
       ["SL BUS 2", 1, [45, 46, 47]], ["SL PITCH", 1, [48, 49]], ...[0, 1, 2, 3].map((k) => [`PITCH ${4 * k + 1}-${4 * k + 4}`, 1,
@@ -4655,21 +4459,17 @@ async function libUpdate(p) {
   renderLib();
 }
 /* the device's parameter layout becomes the library's; patches stored with another layout are mapped by key.
-   A device without DIGITAL (engine 1 "-", retired in 1.0): the library's DIGITAL sounds become FM6 (fromDigital,
-   as readLibraryFile does), also when the layout itself is unchanged; so do its SAMPLE PERC sounds (the set retired
-   after 1.0.2): DRUM's kit (fromPerc) */
+   SAMPLE PERC maps to DRUM where supported; engine ID 1 cannot be transferred. */
 async function libAdopt(d) {
   const keys = d.keys, engines = d.info.engines, changed = [];
   const relayout = (libMeta.keys && !sameKeys(libMeta.keys, keys)) || (libMeta.engines && !sameKeys(libMeta.engines, engines));
-  const noFm4 = (engines || [])[1] === "-";
   for (const p of lib) {
     const name = p.engineName || (libMeta.engines || [])[p.engine];
-    const digital = noFm4 && !p.fm6 && (name === "DIGITAL" || ((!name || name === "-") && p.engine === 1));
     const pe0 = () => (keys && p.p.length === keys.length ? d.info.pe0 : p.p.length - 8);   /* (E1..E8: the last 8) */
-    const perc = !digital && !!fromPerc({ ...p, engineName: name }, engines, pe0());
-    if (!relayout && !digital && !perc) continue;
+    const perc = !!fromPerc({ ...p, engineName: name }, engines, pe0());
+    if (!relayout && !perc) continue;
     if (relayout) p.p = remapParams(p.p, libMeta.keys, keys);
-    const pt = digital ? fromDigital(p, engines, d.info.pe0) : perc ? fromPerc({ ...p, engineName: name }, engines, d.info.pe0) : null;
+    const pt = perc ? fromPerc({ ...p, engineName: name }, engines, d.info.pe0) : null;
     if (pt) Object.assign(p, cleanPatch(pt));
     else {
       const e = name ? engines.indexOf(name) : p.engine;
@@ -4682,7 +4482,7 @@ async function libAdopt(d) {
   try { await store.setMeta("layout", libMeta); } catch (e) { console.warn(e); }
   renderLib();
 }
-const engineOk = (p) => !!dev && p.engine < dev.info.nengines && (!p.engineName || dev.info.engines[p.engine] === p.engineName);
+const engineOk = (p) => !!dev && p.engine !== 1 && p.engine < dev.info.nengines && (!p.engineName || dev.info.engines[p.engine] === p.engineName);
 /* a full parameter set for UP_PUT: unknown values get the DESC default where it is known, else 0 */
 function fullParams(p) {
   const out = [];
@@ -4862,10 +4662,7 @@ function libPut(id, slot) {
   if (!engineOk(p)) { sayK("badEngine", p.engineName || p.engine); return; }
   if (s.used && !confirm(t("confirmOverwrite").replace("{n}", slotName(slot)).replace("{name}", s.name))) return;
   libOp(async (d, rqf) => {
-    const keep4 = p.fm4 && dev.info.engines[1] === "-" && p.fm4.length === dev.info.pcount;   /* a converted DIGITAL sound:
-                                                     its DIGITAL values as engine 1 (the device converts them on load) */
-    checkRc(await bank.put(rqf, slot, keep4 ? { ...p, engine: 1, name: upName(p.name), p: fullParams({ ...p, p: p.fm4 }) }
-      : { ...p, name: upName(p.name), p: fullParams(p) }, dev.info));
+    checkRc(await bank.put(rqf, slot, { ...p, name: upName(p.name), p: fullParams(p) }, dev.info));
     await refreshSlot(slot, d);
     sayK("putDone", `${slotName(slot)} ${upName(p.name)}`);
   });
@@ -4970,7 +4767,8 @@ function bankGet(slot) {
     if (!u.used) { sayK("emptySlot", slotName(slot)); return; }
     const pt = { name: u.name, engine: u.engine, engineName: dev.info.engines[u.engine], p: u.p, pattern: u.pattern, grid: u.grid, tags: ["device"],
       fm6: u.fm6 };
-    await libAdd([reservedFm4(dev.info.engines, u.engine) ? fromDigital(pt, dev.info.engines, dev.info.pe0) : pt]);
+    if (u.engine === 1) { sayK("badEngine", u.engine); return; }
+    await libAdd([pt]);
     sayK("copiedLib", u.name);
   });
 }
@@ -4997,8 +4795,8 @@ $("bkexport").addEventListener("click", () => libOp(async (d, rqf) => {
     if (!x.used) continue;
     sayK("readingBank", ` ${slotName(x.slot)}`);
     const u = await bank.get(rqf, dev.info, x.slot);
-    if (u.used) out.push({ name: u.name, engine: u.engine, p: u.p, pattern: u.pattern, grid: u.grid, slot: x.slot, fm6: u.fm6,
-      engineName: reservedFm4(dev.info.engines, u.engine) ? "DIGITAL" : dev.info.engines[u.engine] });   /* (DIGITAL's values) */
+    if (u.used && u.engine !== 1) out.push({ name: u.name, engine: u.engine, p: u.p, pattern: u.pattern, grid: u.grid, slot: x.slot, fm6: u.fm6,
+      engineName: dev.info.engines[u.engine] });
   }
   download(`felucca-bank-${today()}.json`, libraryFile("bank", out, libCtx()));
   sayK("ready");

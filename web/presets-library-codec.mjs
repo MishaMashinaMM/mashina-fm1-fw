@@ -19,7 +19,7 @@ function nameBytes(name){
 }
 function validateRecord(r){
   required(r.length===ENTRY_BYTES,"record: invalid length");
-  required(r[0]===0xA5&&r[1]>=1&&r[1]<=5&&r[2]<21&&r[3]>=8&&r[3]<=144,"record: invalid header");
+  required(r[0]===0xA5&&r[1]>=1&&r[1]<=5&&r[2]<21&&r[2]!==1&&r[3]>=8&&r[3]<=144,"record: invalid header");
   required(r[4]>=32&&r[4]<=126,"record: missing name");
   for(let i=4;i<16;i++)required(!r[i]||(r[i]>=32&&r[i]<=126),"record: invalid name");
   if(r[1]>=4)for(let i=0;i<r[3];i++)required(r[16+i]<=191,"record: invalid packed parameter");
@@ -48,7 +48,7 @@ export function encodeRecord(p){
   required(p&&typeof p==="object","patch required");
   if(p.recordBytes)return validateRecord(bytes(p.recordBytes,ENTRY_BYTES,"record"));
   const e=p.engine, params=p.params??p.p;
-  required(Number.isInteger(e)&&e>=0&&e<21,"invalid engine");
+  required(Number.isInteger(e)&&e>=0&&e<21&&e!==1,"invalid engine");
   required(Array.isArray(params)&&params.length===127,"127 full parameters required");
   if(KIT.has(e))throw new Error("Full drum-kit binary sidecar missing: use an exported 304-byte record; parameter JSON alone is not sufficient.");
   if(e===12)required(Array.isArray(p.fm6),"FM6 patch is missing from JSON");

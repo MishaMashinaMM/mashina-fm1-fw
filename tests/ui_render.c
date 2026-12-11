@@ -595,9 +595,8 @@ static void drum(uint32_t kit)
 }
 static void eng(uint32_t e) { set_engine_of(TSEL, e); }
 #define ENGI_VOICE_UI 5u                         /* (0.8.5) VOICE (engines.c ENGINES[5]) */
-/* the FM engine of the FM screens: DIGITAL with FELUCCA_FM4, else FM6 (DIGITAL retired: its own screens, the OP ENV /
- * OP LEVEL pages and the algorithm charts, exist only there: fm4_screen) */
-#define E_FM (FELUCCA_FM4 ? ENGI_DIGITAL : ENGI_FM6)
+/* FM6 is the only FM engine. */
+#define E_FM ENGI_FM6
 
 enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESETS, S_PRESETS_NOFAV, S_USER, S_PHRASES, S_PROJECT, S_TOOLS,
        S_SONG_EMPTY, S_SONG, S_STEP, S_PATTERN, S_CHANCE, S_COMP, S_COMP_TRIG, S_COMP_ECHO, S_MUTATE, S_MORPH, S_DXIMG, S_DXSEND, S_PFLASH, S_PFLASH_HOME, S_FUGUE, S_MOTION, S_DRUM, S_DRUM_HAND, S_DRUM_CYM, S_MIXER, S_MIXER_PAN,
@@ -640,7 +639,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "phrases", "project", "tools", "song_empty", "song", "step", "pattern", "chance", "comp", "comp_trig", "comp_echo", "mutate", "morph", "dx_image", "dx_send", "page_flash", "page_flash_home", "fugue", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "env_dest", "lfo", "mod", "fx", "slicer", "slbus", "slpitch", "dly", "scl", "shift", "arp",
-    "voice", "global", "system", "edit_analog", FELUCCA_FM4 ? "edit_digital" : "edit_fm6", "op_env", "edit_wheel", "edit_voice",
+    "voice", "global", "system", "edit_analog", "edit_fm6", "op_env", "edit_wheel", "edit_voice",
     "edit_noise", "alg_1", "alg_2", "alg_3", "alg_4", "alg_5", "alg_6", "alg_7", "alg_8", "op_level", "fm6_alg_01", "fm6_alg_05", "fm6_alg_22", "fm6_alg_32", "drumx", "drumx_hit", "dx_sound", "dx_sound2", "confirm_seq", "confirm_project", "confirm_user", "confirm_pattern",
     "confirm_motion", "confirm_erase", "gen", "gen_parts", "menu", "menu_speaker", "about", "about_rec", "about_credits", "about_end", "about_profile", "about_profile2", "uboot", "calibration", "splash",
     "batt_0", "batt_1", "batt_2", "batt_3", "batt_usb", "motion_rec", "motion_off", "motion_card", "song_home",
@@ -2428,8 +2427,8 @@ int main(int argc, char **argv)
         for (s = 0; s < S_COUNT; s++) {
             char name[64];
             uint32_t k;
-            if (!FELUCCA_FM4 && (s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
-                continue;                           /* (DIGITAL's own screens: FELUCCA_FM4=1 only) */
+            if ((s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
+                continue;                           /* retired screens */
             snprintf(name, sizeof name, "%s/%s", UI_PALETTES[p].name, S_NAME[s]);
             cur_name = name;
             setup((int)s);
@@ -2451,7 +2450,7 @@ int main(int argc, char **argv)
                 for (k = 0; k < sizeof ST_PAL / sizeof ST_PAL[0] && strcmp(UI_PALETTES[p].name, ST_PAL[k]); k++) ;
                 for (s = 0; s < S_COUNT; s++) {
                     char name[64], tag[24];
-                    if (!FELUCCA_FM4 && (s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
+                    if ((s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
                         continue;
                     snprintf(tag, sizeof tag, "%s_%s", ST_N[st], UI_PALETTES[p].name);
                     snprintf(name, sizeof name, "%s/%s", tag, S_NAME[s]);
@@ -2468,7 +2467,7 @@ int main(int argc, char **argv)
                 }
             }
         ui_style = ST_FLAT; style_apply();
-        if (nruled != (S_COUNT - (FELUCCA_FM4 ? 0u : 1u + S_OP_LEVEL - S_ALG1 + 1u)) * 1u) { fprintf(stderr, "ui_render: incomplete rejected-LINE scene coverage (%u)\n", nruled); return 1; }
+        if (nruled != (S_COUNT - (1u + S_OP_LEVEL - S_ALG1 + 1u)) * 1u) { fprintf(stderr, "ui_render: incomplete rejected-LINE scene coverage (%u)\n", nruled); return 1; }
         fprintf(rep, "STYLE LINE attempts normalize to FLAT (every scene, JIANT): %u lint findings\n", nfind - n0);
     }
     {   /* MENU > LARGE (ui.c large_kind): every screen in JIANT in FLAT and LINE, linted (GREY: gray, MONO:
@@ -2481,7 +2480,7 @@ int main(int argc, char **argv)
             for (p = UI_JIANT_INDEX; p <= UI_JIANT_INDEX; p++)
                 for (s = 0; s < S_COUNT; s++) {
                     char name[64], tag[24];
-                    if (!FELUCCA_FM4 && (s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
+                    if ((s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
                         continue;
                     snprintf(tag, sizeof tag, "%s_%s", ST_N[st], UI_PALETTES[p].name);
                     snprintf(name, sizeof name, "%s/%s", tag, S_NAME[s]);
@@ -2522,7 +2521,7 @@ int main(int argc, char **argv)
                 for (p = UI_JIANT_INDEX; p <= UI_JIANT_INDEX; p++)
                     for (s = 0; s < S_COUNT; s++) {
                         char name[64], tag[24];
-                        if (!FELUCCA_FM4 && (s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
+                        if ((s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
                             continue;
                         snprintf(tag, sizeof tag, "%s%s_%s", SK_N[sk], ST_N[st], UI_PALETTES[p].name);
                         snprintf(name, sizeof name, "%s/%s", tag, S_NAME[s]);
@@ -2551,7 +2550,7 @@ int main(int argc, char **argv)
                     }
         ui_skin = SKIN_COLORS; ui_style = ST_FLAT; style_apply();
         for (s = 0; s < S_COUNT; s++) {
-            uint32_t applicable = FELUCCA_FM4 || !(s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL));
+            uint32_t applicable = !(s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL));
             uint32_t expected = applicable ? 2u * 3u * 1u : 0u;
             eligible += applicable;
             if (seen[s] != expected) { fprintf(stderr, "ui_render: SKIN scene %s drawn %u/%u times\n", S_NAME[s], seen[s], expected); return 1; }
@@ -2753,7 +2752,7 @@ int main(int argc, char **argv)
     fclose(rep);
     printf("ui_render: %u screens x %u palettes + the page/value sweep; %u lint findings, %u ellipsised free texts (%u distinct), "
            "%u inks on their own colour, %u JIANT profile mismatches; report %s\n",
-           (unsigned)(S_COUNT - (FELUCCA_FM4 ? 0 : 1 + S_OP_LEVEL - S_ALG1 + 1)), 1u, nfind, nfree, nfree_seen, nink,
+           (unsigned)(S_COUNT - (1 + S_OP_LEVEL - S_ALG1 + 1)), 1u, nfind, nfree, nfree_seen, nink,
            profile_bad, path);
     printf("ui_render: alignment: %u measurements of %u places, %u off by 1 px or more%s\n", al_count, al_nst - 1u, al_fail,
            al_fail ? " (see align.txt)" : "");

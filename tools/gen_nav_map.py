@@ -10,7 +10,7 @@ CE_* / CG_* / CHAINS / NAV_DEF), so the map cannot drift from the firmware.
   python3 tools/gen_nav_map.py --check    exit 1 if the committed SVGs differ from what the firmware's chains give
 
 Every page of every chain the firmware builds is checked onto the map (the DIGITAL engine's chain, CE_DIG, only when
-core.h builds FELUCCA_FM4). The SVG carries its own dark card and fonts (Inter Tight from assets/fonts, instanced and
+the retired engine is not built). The SVG carries its own dark card and fonts (Inter Tight from assets/fonts, instanced and
 subset into the file; the 5 x 7 pixel face of tools/gen_px_font.py drawn as paths), so it reads the same on GitHub's
 light and dark themes. The PNGs (2x) come from the SVG through Playwright's Chromium (as tools/render_cheatsheets.mjs).
 Needs Pillow and fontTools.
