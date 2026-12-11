@@ -1261,13 +1261,13 @@ static void fx_gate(int32_t *wet, uint32_t n)
     fxg_dpk = 0;
     if (((q > FXG_QUIET && pk < FXG_FLOOR) || (!dly && q > FXG_QUIET2 && pk < FXG_FLOOR2) ||
          (!dly && q > FXG_QUIET3 && pk < FXG_FLOOR3)) &&
-        !(song.g[G_RTYPE] == 4 && GFX(GF_RSIZE) >= 127))
+        !(FX_ENABLED(FQ_REV) && song.g[G_RTYPE] == 4 && GFX(GF_RSIZE) >= 127))
         fxg_g = g0 > 1024 ? g0 - 1024 : 0;
     else if (g0 < 32767 && (g0 > 0 || fxg_quiet == 0u || dly))   /* (0.6.89: or the delay growing by itself) */   /* (0.6.19) closing and the residue swells again (a pitched
                                                          * delay's feedback): back up as it went down, ~25 ms (it
                                                          * snapped open: a click); */
         fxg_g = g0 < 32767 - (fxg_quiet ? 1024 : 4096) ? g0 + (fxg_quiet ? 1024 : 4096) : 32767;
-    else if (g0 == 0 && !(song.g[G_RTYPE] == 4 && GFX(GF_RSIZE) >= 127))   /* .. closed: it stays closed until
+    else if (g0 == 0 && !(FX_ENABLED(FQ_REV) && song.g[G_RTYPE] == 4 && GFX(GF_RSIZE) >= 127))   /* .. closed: it stays closed until
                                                          * something is sent (CLOUD's FREEZE: open) */
         fxg_g = 0;                                      /* (something sent: the branch above opens it) */
     else
@@ -1542,8 +1542,9 @@ static int32_t fx_glide(int32_t cur, int32_t to, uint32_t n)
 static __attribute__((noinline)) int fx_rest(int32_t any, int32_t *wet, uint32_t n)
 {
     uint32_t rt = (uint32_t)song.g[G_RTYPE] <= 4u ? (uint32_t)song.g[G_RTYPE] : 0u, ph = prf.rest_ph;
-    if (any || fxg_g || fxg_dly || GFX(GF_DFDBK) >= 100 || fx.dsw || (rt == 4u && GFX(GF_RSIZE) >= 127) ||
-        REV_LITE[LOAD_EFF() % 3u][rt] != fx.rtype) {
+    if (any || fxg_g || (FX_ENABLED(FQ_DLY) && (fxg_dly || GFX(GF_DFDBK) >= 100 || fx.dsw)) ||
+        (FX_ENABLED(FQ_REV) && ((rt == 4u && GFX(GF_RSIZE) >= 127) ||
+        REV_LITE[LOAD_EFF() % 3u][rt] != fx.rtype))) {
         prf.rest_ph = 0;
         return 0;
     }
@@ -1564,15 +1565,53 @@ static __attribute__((noinline)) int fx_rest(int32_t any, int32_t *wet, uint32_t
     prf_cur.fxrest++;                                   /* (PROFILE: FX REST) */
     return 1;
 }
+#if MASHINA_RENDER_EXPERIMENT
+/* OFF discards tails; clear long lines in bounded pieces, and delay
+ * reactivation until completed. Only the bus owner touches its state. */
+static uint8_t fx_clear_stage[3];
+static __attribute__((noinline)) uint32_t fx_bypass_tick(void)
+{
+    uint32_t mask=0;
+    for(uint32_t j=0;j<3u;j++){
+        uint32_t p=fx_clear_stage[j];
+        if(!FX_ENABLED(j) && !p)p=1;
+        if(p && p<=8u){
+            if(j==FQ_CHO){memset(cho_buf,0,sizeof cho_buf);p=8;}
+            else if(j==FQ_DLY){
+                if(p==1u){
+                    dly_lo_reset();fx.dsw=fx.din_g=0;
+                    fx.gr_on=fx.gr_old=0;fxg_dpk=fxg_fb=fxg_hold=fxg_dly=0;
+                }
+                dly_line_clear((p-1u)*(DLY_LEN/8u),DLY_LEN/8u);
+            }else{
+                if(p==1u){rev_state_clear();fx.rt1=fx.rt2=fx.rf_lp=fx.rpre_s=0;}
+                memset(rev_x.cl+(p-1u)*(CL_LEN/8u),0,CL_LEN/4u);
+            }
+            ++p;
+        }else if(p && FX_ENABLED(j)){
+            p=0;if(j==FQ_DLY)fx.primed=0;
+        }
+        fx_clear_stage[j]=(uint8_t)p;if(!p)mask|=1u<<j;
+    }
+    return mask;
+}
+#endif
 static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
                      uint32_t n)
 {
     uint32_t i, dl = delay_samples();
     int32_t dcd, dcw, ddm;
+#if MASHINA_RENDER_EXPERIMENT
+    uint32_t enabled=fx_bypass_tick(),pt=prf_on?PRF_T():0;
+    int cho_on=!!(enabled&1u),delay_on=!!(enabled&2u),rev_on=!!(enabled&4u);
+    if(!enabled){memset(wet,0,n*sizeof *wet);fxg_g=fxg_dly=0;return;}
+#else
+    const int cho_on=1,delay_on=1,rev_on=1;
+#endif
     {   /* (0.6.14) anything sent to the buses this block: their gate open (fx_gate) */
         int32_t any = 0;
         for (i = 0; i < n; i++)
-            any |= cho_in[i] | dly_in[i] | rev_in[i];
+            any |= (cho_on?cho_in[i]:0) | (delay_on?dly_in[i]:0) | (rev_on?rev_in[i]:0);
         fxg_quiet = any ? 0u : fxg_quiet < 0xFFFFFFu ? fxg_quiet + 1u : fxg_quiet;
         if (fx_rest(any, wet, n))                       /* (0.9.14) at rest: not run */
             return;
@@ -1593,13 +1632,14 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
     int32_t png = song.g[G_DPING] == 1 && !gr, fb2 = (int32_t)(((int64_t)fb * fb) >> 15);
     if (dig && fb > 32767) fb = 32767;                  /* (0.6.90) DIGITAL: 100 % at most, a repeat held for ever */
     if (dig && fb2 > 32767) fb2 = 32767;
-    int32_t cho = sys_load != LOAD_ECO;                /* (0.6.30) LOAD ECO: no chorus */
+    int32_t cho = cho_on && sys_load != LOAD_ECO;                /* (0.6.30) LOAD ECO: no chorus */
     int32_t cs = song.g[G_CSTER], cw = 80 + wd / 2;    /* (0.6.9) the chorus's side: 0 as before, - to mono, + ~2x */
     cw = cs >= 0 ? cw + cs * 2 : (cw * (64 + cs)) >> 6;
-    uint32_t dro = wd && !png ? div_samples(3) * (uint32_t)wd / 127u : 0u, dr;   /* the right echo: up to 1/32 later */
-    int dly_lo_on = dly_rate(&dl, &dr, dro, png, gr);   /* (0.8.4) the line's rate; TIME within what it holds */
-    fxg_fb = fb > 0;
-    {   /* (0.8.4) TONE's filter at the line's rate: the same Hz an octave (14 of the table) up the table each halving */
+    uint32_t dro = wd && !png ? div_samples(3) * (uint32_t)wd / 127u : 0u, dr=dl;   /* the right echo: up to 1/32 later */
+    int dly_lo_on = delay_on?dly_rate(&dl, &dr, dro, png, gr):0;   /* (0.8.4) the line's rate; TIME within what it holds */
+    fxg_fb = delay_on && fb > 0;
+    dton=0;
+    if(delay_on){   /* (0.8.4) TONE's filter at the line's rate: the same Hz an octave (14 of the table) up the table each halving */
         int32_t to = 14 * (int32_t)fx.dr_sh;
         dton = dig ? tone_set(&dtn, tn > 63 ? 63 : tn, 113 + to, 43 + to, 18 + to, 93 + to, 5793, 0)   /* (0.6.90) DIGITAL: TONE
                                                          * plain (Q 0.7) */
@@ -1615,12 +1655,12 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         fx.dl_now = dl; fx.dr_now = dr; fx.gr_on = (uint8_t)gr;
         fx.cd_cur = cdepth; fx.cw_cur = cw; fx.dm_cur = dmix;
     }
-    if (!fx.dl_xf && (dl != fx.dl_now || (uint32_t)gr != fx.gr_on)) {
+    if (delay_on && !fx.dl_xf && (dl != fx.dl_now || (uint32_t)gr != fx.gr_on)) {
         fx.dl_old = fx.dl_now; fx.gr_old = fx.gr_on;
         fx.dl_now = dl; fx.gr_on = (uint8_t)gr;
         fx.dl_xf = DXF_LEN;
     }
-    if (!fx.dr_xf && dr != fx.dr_now) {
+    if (delay_on && !fx.dr_xf && dr != fx.dr_now) {
         fx.dr_old = fx.dr_now;
         fx.dr_now = dr;
         fx.dr_xf = DXF_LEN;
@@ -1629,7 +1669,9 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
     dcd = fx_glide(fx.cd_cur, cdepth, n);
     dcw = fx_glide(fx.cw_cur, cw, n);
     ddm = fx_glide(fx.dm_cur, dmix, n);
-    dly_wow_adv(n, &wm, &dwm);
+    wm=dwm=0;
+    if(delay_on)dly_wow_adv(n, &wm, &dwm);
+#if !MASHINA_RENDER_EXPERIMENT
     if (tone_set(&rtn, song.g[G_RFILT], 121, 50, 14, 79, 1600, 1)) {   /* (JIANT) the reverb's tone: FILT < 0 a low-pass (~12 kHz ..
                                                          * ~350 Hz), > 0 a low cut (~60 Hz .. ~1.5 kHz); 0.6.86 resonant (Q 2.5) */
         for (i = 0; i < n; i++)
@@ -1654,6 +1696,26 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         }
         rev_in = rpre_out;
     }
+#endif
+#if MASHINA_RENDER_EXPERIMENT
+    /* Keep the original sum-before-gate rounding using existing scratch.
+     * Profile entire stages, not individual samples. */
+    uint32_t ct=prf_on?PRF_T():0;
+    for(i=0;i<n;i++){
+        int32_t y=0,side=0;
+        fx.cd_cur+=dcd;fx.cw_cur+=dcw;
+        if(cho_on){
+            cho_buf[fx.cho_w&(CHO_LEN-1u)]=(int16_t)clamp(cho_in[i]>>1,-32768,32767);
+            fx.cho_ph+=cinc;
+            if(cho){y=cho_ens(cho_buf,fx.cho_w,fx.cho_ph,fx.cd_cur,&side);side=(side*fx.cw_cur)>>7;}
+            fx.cho_w++;
+        }
+        wet[i]=y;fx_tmp[i]=side;
+    }
+    if(prf_on)prf_fx_block[0]=cho_on?PRF_T()-ct:0;
+    uint32_t dt=prf_on?PRF_T():0;
+    if(prf_on && delay_on)prf_fx_block[1]=ct-pt;
+#endif
     if (dly_lo_on) {                                    /* (0.8.4) the delay at half / a quarter rate, or changing its
                                                          * rate: its block first (dly_lo), the loop below takes it */
         dlyk_t k;
@@ -1663,6 +1725,9 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
     }
     for (i = 0; i < n; i++) {
         int32_t y = 0, x, side = 0, xr = 0, wr = 0;
+#if MASHINA_RENDER_EXPERIMENT
+        y=wet[i];side=fx_tmp[i];fx.dm_cur+=ddm;
+#else
         /* chorus (0.5.1: an ensemble): three taps of the line, ~7, 9.5 and 12 ms, each swept by the LFO a third of a
          * turn apart; the first left, the second right, the third in the middle: always stereo (WIDTH wider) */
         cho_buf[fx.cho_w & (CHO_LEN - 1u)] = (int16_t)clamp(cho_in[i] >> 1, -32768, 32767);
@@ -1675,7 +1740,9 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
             side += sd;
         }
         fx.cho_w++;
-        if (dly_lo_on) {                                /* (0.8.4: dly_lo's, the right echo always there) */
+#endif
+        if(!delay_on)x=0;
+        else if (dly_lo_on) {                                /* (0.8.4: dly_lo's, the right echo always there) */
             x = dlo_x[i];
             xr = dlo_xr[i];
             wr = 1;
@@ -1741,6 +1808,35 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
             fx_sr[i] -= side;
         }
     }
+#if MASHINA_RENDER_EXPERIMENT
+    if(prf_on && delay_on)prf_fx_block[1]+=PRF_T()-dt;
+    if(!rev_on){fx_gate(wet,n);return;}
+    uint32_t rtime=prf_on?PRF_T():0;
+    if (tone_set(&rtn, song.g[G_RFILT], 121, 50, 14, 79, 1600, 1)) {   /* (JIANT) the reverb's tone: FILT < 0 a low-pass (~12 kHz ..
+                                                         * ~350 Hz), > 0 a low cut (~60 Hz .. ~1.5 kHz); 0.6.86 resonant (Q 2.5) */
+        for (i = 0; i < n; i++)
+            rpre_out[i] = tone_run(&rtn, rev_in[i], &fx.rt1, &fx.rt2);
+        rev_in = rpre_out;
+    } else
+        fx.rt1 = fx.rt2 = 0;
+    if (song.g[G_RPRE] > 0 && song.g[G_RTYPE] <= 1 && fx.rtype <= 1u) {   /* (JIANT) the reverb's pre-delay (in place;
+                                                         * RESO: PITCH; 0.6.12: SHIMMER, CLOUD: AIR). (0.8.4) Its line in
+                                                         * rev_x: not in a change's block from SHIMMER or CLOUD (their
+                                                         * line is there until the change clears it); else the same */
+        uint32_t pd = (uint32_t)song.g[G_RPRE] * 20u;   /* (ms -> half-rate samples: 2000 at 100) */
+        for (i = 0; i < n; i++) {                       /* half rate: two samples averaged in, read back between */
+            uint32_t h = fx.rpre_w >> 1;
+            int32_t a = rpre_buf[(h - pd) & (RPRE_LEN - 1u)], b = rpre_buf[(h - pd + 1u) & (RPRE_LEN - 1u)];
+            if (fx.rpre_w & 1u)
+                rpre_buf[h & (RPRE_LEN - 1u)] = (int16_t)clamp((fx.rpre_s + (rev_in[i] >> 3)) >> 1, -32768, 32767);
+            else
+                fx.rpre_s = rev_in[i] >> 3;
+            rpre_out[i] = ((fx.rpre_w & 1u) ? (a + b) >> 1 : a) * 8;
+            fx.rpre_w++;
+        }
+        rev_in = rpre_out;
+    }
+#endif
     rt = (uint32_t)song.g[G_RTYPE] <= 4u ? song.g[G_RTYPE] : 0;
     rt = REV_LITE[LOAD_EFF() % 3u][rt];                   /* (0.6.29) LOAD LITE: SHIMMER, CLOUD as ROOM, RESO as SPRING; ECO:
                                                          * all SPRING */
@@ -1754,11 +1850,19 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         rev_state_clear();
         rev_line_clear(rev_line_dirty(fx.rtype, rt));
         fx.rtype = (uint8_t)rt;
+#if MASHINA_RENDER_EXPERIMENT
+        if(prf_on)prf_blk[PRF_REV]=PRF_T()-rtime;
+#endif
         fx_gate(wet, n);
         return;
     }
     {
-        uint32_t t0 = PRF_T();
+        uint32_t t0 =
+#if MASHINA_RENDER_EXPERIMENT
+            prf_on?rtime:PRF_T();
+#else
+            PRF_T();
+#endif
         rev_run(rt, rev_in, wet, n);
         prf_blk[PRF_REV] = PRF_T() - t0;                /* (0.9.14) PROFILE: the reverb's share of the buses */
     }
@@ -1981,7 +2085,8 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         /* Keep processing silence through the filter until the low-pole
          * tail dies, rather than discarding its state at every note-off. */
         ac_tone[ti_tone].tail_blocks--;
-    } else if (!uin && (!t->tail || !t->p[P_DIST] || !--t->tail)) {
+    } else if (!uin && (!t->tail || !FX_ENABLED(FQ_DIST) || !t->p[P_DIST] || !--t->tail)) {
+        if(!FX_ENABLED(FQ_DIST))t->tail=0;
         mp_seen[ti_tone] = 0;                            /* silent: reset mixer ramp */
         ac_tone_forget(ti_tone);
         if (MOD.on)
@@ -2015,7 +2120,9 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         gr = 4096 + (p0 < 0 ? p0 >> 2 : 0);
         dgl = ((4096 - (mp_pan[ti] > 0 ? mp_pan[ti] >> 2 : 0)) - gl) >> CTL_LOG2;
         dgr = ((4096 + (mp_pan[ti] < 0 ? mp_pan[ti] >> 2 : 0)) - gr) >> CTL_LOG2;
-        int32_t c = t->p[P_CHOR] * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
+        int32_t c=FX_ENABLED(FQ_CHO)?t->p[P_CHOR]*258:0;
+        int32_t d=FX_ENABLED(FQ_DLY)?t->p[P_DLY]*258:0;
+        int32_t r=FX_ENABLED(FQ_REV)?t->p[P_REV]*258:0,pk=t->peak;
         int32_t xmax = c > d ? c : d, *ol = c1 ? c1_mix.l : mix_l, *or_ = c1 ? c1_mix.r : mix_r;
         int32_t *sc = c1 ? c1_mix.c : send_c, *sd = c1 ? c1_mix.d : send_d, *sr = c1 ? c1_mix.rv : send_r;
         if (slicer_routes((uint32_t)(t - trk))) {       /* (JIANT 0.6.3) into the SLICER's bus, not the dry mix */
@@ -2028,7 +2135,15 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             stem_pre(pre, ol, or_, n);
         if ((duck_g0 < 32767 || duck_g1 < 32767) && ENGINES[t->engine] != &ENG_DRUM)   /* DUCK: the kick's */
             lq = duck_ramp(l0 >> 8, mp_lvl[ti] >> 8, &dl);
-        track_dist(t, b, n);
+#if MASHINA_RENDER_EXPERIMENT
+        if(FX_ENABLED(FQ_DIST)){
+            uint32_t ds=prf_on?PRF_T():0;
+            track_dist(t,b,n);
+            if(prf_on)prf_fx_block[2u+c1]+=PRF_T()-ds;
+        }else dist_w[ti]=0;
+#else
+        track_dist(t,b,n);
+#endif
         int32_t pm0 = 32768, pm1 = 32768;               /* (0.6.48: drum_mix's; pf.mg counts only while muting) */
         if ((pf.mute >> (t - trk)) & 1u) {
             pm0 = pf.mg[ti];
@@ -2596,7 +2711,7 @@ static __attribute__((noinline)) int mix_hush(void)
         return 0;
     for (k = 0; k < NPART; k++) {
         const track_t *t = &trk[k];
-        if ((t->tail && t->p[P_DIST]) || t->xf_on || t->xin)   /* (tail: counted down only with DIST, mix_part) */
+        if ((t->tail && FX_ENABLED(FQ_DIST) && t->p[P_DIST]) || t->xf_on || t->xin)   /* (tail: counted down only with DIST, mix_part) */
             return 0;
         for (i = 0; i < NVOICE; i++)
             if (t->v[i].active)

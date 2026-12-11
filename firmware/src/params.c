@@ -687,6 +687,9 @@ static const page_t PAGES[] = {
                                                          * VALUE, the MOD slot aimed at it: SRC AMT (ui_input.c focus_knob) */
     {"STAGE", FAM_ENV, SC_TRACK, GR_STAGE, {0xFF, 0xFF, P_ELOOP, 0xFF}},   /* ENV's detail: STAGE (ATK DEC SUS REL), its
                                                          * value, LOOP (ui_input.c stage_knob) */
+#if MASHINA_RENDER_EXPERIMENT
+    {"FX QUALITY", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF,0xFF,0xFF,0xFF}},
+#endif
     {"EQ", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}}, /* global 3-band, applied to shared buses before the FX returns */
     {"SENDS", FAM_TRK, SC_TRACK, GR_TRK, {P_DIST, P_CHOR, P_DLY, P_REV}},   /* GLO > MIX: the track's sends (as FX > SENDS),
                                                          * the six tracks' as bars (ui_graph.c track_col6) */
@@ -722,11 +725,37 @@ static const param_desc_t G_EQ_DESC[4] = {
  * flat so old projects sound identical. Persistence is a later milestone. */
 static int16_t global_eq_gain[3];
 static int16_t global_eq_on = 1;
+#if MASHINA_RENDER_EXPERIMENT
+enum { FQ_CHO,FQ_DLY,FQ_REV,FQ_DIST,FQ_N };
+static int16_t fx_quality[FQ_N]={1,1,1,1};
+static const char *const N_FQ[]={"OFF","FULL"};
+static const param_desc_t FQ_DESC[FQ_N]={
+    PE("CHORUS",N_FQ,1),PE("DELAY",N_FQ,1),PE("REVERB",N_FQ,1),PE("DIST",N_FQ,1)
+};
+static uint8_t fx_quality_pack(void)
+{
+    uint8_t m=0;
+    for(uint32_t i=0;i<FQ_N;i++)if(!fx_quality[i])m|=1u<<i;
+    return m;
+}
+static void fx_quality_unpack(uint8_t m)
+{
+    for(uint32_t i=0;i<FQ_N;i++)fx_quality[i]=!(m&(1u<<i));
+}
+#define FX_ENABLED(i) (fx_quality[i]!=0)
+#else
+#define FX_ENABLED(i) 1
+#endif
 #include "audio_output.h"
 
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
     uint32_t id = pg->id[slot];
+#if MASHINA_RENDER_EXPERIMENT
+    if(str_eq(pg->title,"FX QUALITY") && slot<FQ_N){
+        *valp=&fx_quality[slot];return &FQ_DESC[slot];
+    }
+#endif
     if (str_eq(pg->title, "EQ") && slot < 4u) {
         *valp = slot < 3u ? &global_eq_gain[slot] : &global_eq_on;
         return &G_EQ_DESC[slot];

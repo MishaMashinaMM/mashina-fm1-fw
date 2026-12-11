@@ -2876,6 +2876,9 @@ static void system_init(void)
     /* A new/initialized project must not inherit the previous project's EQ. */
     for (i = 0; i < 3u; i++) global_eq_gain[i] = 0;
     global_eq_on = 1;
+#if MASHINA_RENDER_EXPERIMENT
+    fx_quality_unpack(0);
+#endif
     midi_zone_reset();
     memset(midi_transpose, 0, sizeof midi_transpose);
     memset(midi_fine, 0, sizeof midi_fine);
@@ -3527,6 +3530,9 @@ static uint32_t autosave_sig(void)
      * Keep the existing serialized format and preset references unchanged. */
     h = as_mix(h, global_eq_gain, sizeof global_eq_gain);
     h = as_mix(h, &global_eq_on, sizeof global_eq_on);
+#if MASHINA_RENDER_EXPERIMENT
+    h=as_mix(h,fx_quality,sizeof fx_quality);
+#endif
     h = as_mix(h, drum_midi_custom, sizeof drum_midi_custom);
     h = as_mix(h, drum_midi_note, sizeof drum_midi_note);
     h = as_mix(h, drumlab_midi_custom, sizeof drumlab_midi_custom);

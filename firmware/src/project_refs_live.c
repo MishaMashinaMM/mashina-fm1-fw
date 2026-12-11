@@ -146,6 +146,9 @@ static void mpr_capture_settings(project_t *p)
     for(i=0;i<3u;i++)p->eq_gain[i]=(int8_t)clamp(global_eq_gain[i],-15,15);
     p->eq_on=(uint8_t)!!global_eq_on;
     p->eq_present=1u;
+#if MASHINA_RENDER_EXPERIMENT
+    p->rsv=fx_quality_pack();
+#endif
     p->rx_on=p->zone_on=1u;
     for(k=0;k<NTRK;k++){
         const track_t *t=&trk[k];
@@ -313,6 +316,9 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
 #endif
     for(i=0;i<3u;i++)global_eq_gain[i]=p->eq_gain[i];
     global_eq_on=p->eq_on;
+#if MASHINA_RENDER_EXPERIMENT
+    fx_quality_unpack(p->rsv);
+#endif
     memcpy(midi_rx,p->rx,sizeof p->rx);
     memcpy(midi_transpose,p->transpose,sizeof midi_transpose);
     memcpy(midi_fine,p->fine,sizeof midi_fine);

@@ -670,6 +670,9 @@ static int glo_parameter_grid(void)
     if (PAGES[ui.page].fam != FAM_GLO)
         return 0;
     return str_eq(t, "EQ") ||
+#if MASHINA_RENDER_EXPERIMENT
+           str_eq(t,"FX QUALITY") ||
+#endif
            str_eq(t, "GLOBAL") || str_eq(t, "SYSTEM");
 }
 static int engine_edit_grid(void)
@@ -1348,9 +1351,16 @@ static void draw_foot(void)
         const char *name = PAGES[ui.page].title;
         const char *group = str_eq(name, "GLOBAL") ? "GLOBAL" :
                             str_eq(name, "SYSTEM") ? "SYSTEM" : "MIX";
+#if MASHINA_RENDER_EXPERIMENT
+        const char *page = str_eq(name,"SENDS") ? GLO_PAGE("4/8","4/9") :
+                           str_eq(name,"EQ") ? GLO_PAGE("5/8","5/9") :
+                           str_eq(name,"FX QUALITY") ? GLO_PAGE("6/8","6/9") :
+                           str_eq(name,"GLOBAL") ? GLO_PAGE("7/8","7/9") : GLO_PAGE("8/8","8/9");
+#else
         const char *page = str_eq(name, "SENDS") ? GLO_PAGE("4/7","4/8") :
                            str_eq(name, "EQ") ? GLO_PAGE("5/7","5/8") :
                            str_eq(name, "GLOBAL") ? GLO_PAGE("6/7","6/8") : GLO_PAGE("7/7","7/8");
+#endif
         cv_begin(240, 18, T_BG);
         cv_rect(3, 1, 43, 16, T_VALUE);
         cv_text_in(5, 1, 39, &AF_S, "GLO", T_INK, T_VALUE);
@@ -1363,8 +1373,13 @@ static void draw_foot(void)
     }
     if (glo_mix_table_ui()) {
         const char *name = cur_page()->title;
+#if MASHINA_RENDER_EXPERIMENT
+        const char *page = str_eq(name,"ZONES") ? GLO_PAGE("2/8","2/9") :
+                           str_eq(name,"TUNING") ? GLO_PAGE("3/8","3/9") : GLO_PAGE("1/8","1/9");
+#else
         const char *page = str_eq(name, "ZONES") ? GLO_PAGE("2/7","2/8") :
                            str_eq(name, "TUNING") ? GLO_PAGE("3/7","3/8") : GLO_PAGE("1/7","1/8");
+#endif
         cv_begin(240, 18, T_BG);
         cv_rect(3, 1, 43, 16, T_VALUE);
         cv_text_in(5, 1, 39, &AF_S, "GLO", T_INK, T_VALUE);
@@ -3048,7 +3063,11 @@ static void monitor_profile_enter(void)
 #if MASHINA_RENDER_EXPERIMENT
     monitor_mode_notice=0;
 #endif
-    if(!prf_on){memset(&prf_cur,0,sizeof prf_cur);prf.halves=0;}
+    if(!prf_on){memset(&prf_cur,0,sizeof prf_cur);prf.halves=0;
+#if MASHINA_RENDER_EXPERIMENT
+        memset(prf_fx_sum,0,sizeof prf_fx_sum);
+#endif
+    }
     prf_on=1;
     fm1_irq_on();
 }
@@ -3093,6 +3112,9 @@ static void draw_perf_monitor(int full)
     uint32_t cpu,peak,killed,late,budget,cap,hidden=0,allheld=0;
     uint32_t tight,dual,configured,mode,automatic,shed,fx;
     uint32_t blocks=0,half=0,wait=0,c1=0,fxsum=0,winpeak=0;
+#if MASHINA_RENDER_EXPERIMENT
+    uint32_t ef[4]={0};
+#endif
     voice_work_t work;
     /* Snapshot the existing counters under the audio IRQ guard.
      * Format and transfer pixels only after releasing it. */
@@ -3118,6 +3140,9 @@ static void draw_perf_monitor(int full)
         const prf_win_t *w=&prf_win[0]; /* live firmware: transport stopped */
         blocks=w->blocks;half=w->sum[PRF_HALF];wait=w->sum[PRF_WAIT];
         c1=w->sum[PRF_C1];fxsum=w->sum[PRF_FX];winpeak=w->max[PRF_HALF];
+#if MASHINA_RENDER_EXPERIMENT
+        ef[0]=prf_fx_win[0][0];ef[1]=prf_fx_win[0][1];ef[2]=w->sum[PRF_REV];ef[3]=prf_fx_win[0][2];
+#endif
     }
     fm1_irq_on();
     if(full){
@@ -3202,40 +3227,47 @@ static void draw_perf_monitor(int full)
     cv_text_r(169,2,&AF_S,"--",T_DIM,T_BG);
 #endif
     cv_text_r(235,2,&AF_S,"1S %",T_DIM,T_BG);
-    cv_text(5,17,&AF_S,"C0",T_DIM);cv_text(76,17,&AF_S,"C1",T_DIM);cv_text(147,17,&AF_S,"WAIT",T_DIM);
+    cv_text(5,14,&AF_S,"C0",T_DIM);cv_text(76,14,&AF_S,"C1",T_DIM);cv_text(147,14,&AF_S,"WAIT",T_DIM);
     if(blocks){
-        monitor_num(63,17,monitor_window_pct(half>wait?half-wait:0,blocks),T_VALUE,T_BG);
-        monitor_num(134,17,monitor_window_pct(c1,blocks),T_VALUE,T_BG);
-        monitor_num(235,17,monitor_window_pct(wait,blocks),T_TEXT,T_BG);
+        monitor_num(63,14,monitor_window_pct(half>wait?half-wait:0,blocks),T_VALUE,T_BG);
+        monitor_num(134,14,monitor_window_pct(c1,blocks),T_VALUE,T_BG);
+        monitor_num(235,14,monitor_window_pct(wait,blocks),T_TEXT,T_BG);
     }else{
-        cv_text_r(63,17,&AF_S,"--",T_DIM,T_BG);
-        cv_text_r(134,17,&AF_S,"--",T_DIM,T_BG);
-        cv_text_r(235,17,&AF_S,"--",T_DIM,T_BG);
+        cv_text_r(63,14,&AF_S,"--",T_DIM,T_BG);
+        cv_text_r(134,14,&AF_S,"--",T_DIM,T_BG);
+        cv_text_r(235,14,&AF_S,"--",T_DIM,T_BG);
     }
-    cv_text(5,32,&AF_S,"VOX",T_DIM);monitor_pair(b,work.count,cap);
-    cv_text_in(34,32,65,&AF_S,b,T_VALUE,T_BG);
-    cv_text(108,32,&AF_S,"WORK",T_DIM);monitor_pair(b,work.live,budget);
-    cv_text_r(235,32,&AF_S,b,work.live>=budget?T_ACCENT:T_VALUE,T_BG);
-    cv_text(5,47,&AF_S,"HELD",T_DIM);monitor_num(64,47,allheld,T_TEXT,T_BG);
-    cv_text(76,47,&AF_S,"FADE W",T_DIM);monitor_num(151,47,work.work-work.live,T_TEXT,T_BG);
-    cv_text(161,47,&AF_S,"HID",T_DIM);monitor_num(235,47,hidden,T_TEXT,T_BG);
-    cv_text(5,62,&AF_S,"K",T_DIM);monitor_num(73,62,killed>99999?99999:killed,T_TEXT,T_BG);
-    cv_text(81,62,&AF_S,"S",T_DIM);monitor_num(151,62,shed>99999?99999:shed,T_TEXT,T_BG);
-    cv_text(160,62,&AF_S,"L",T_DIM);monitor_num(235,62,late>99999?99999:late,T_TEXT,T_BG);
+    cv_text(5,27,&AF_S,"VOX",T_DIM);monitor_pair(b,work.count,cap);
+    cv_text_in(34,27,65,&AF_S,b,T_VALUE,T_BG);
+    cv_text(108,27,&AF_S,"WORK",T_DIM);monitor_pair(b,work.live,budget);
+    cv_text_r(235,27,&AF_S,b,work.live>=budget?T_ACCENT:T_VALUE,T_BG);
+    cv_text(5,40,&AF_S,"HELD",T_DIM);monitor_num(64,40,allheld,T_TEXT,T_BG);
+    cv_text(76,40,&AF_S,"FADE W",T_DIM);monitor_num(151,40,work.work-work.live,T_TEXT,T_BG);
+    cv_text(161,40,&AF_S,"HID",T_DIM);monitor_num(235,40,hidden,T_TEXT,T_BG);
+    cv_text(5,53,&AF_S,"K",T_DIM);monitor_num(73,53,killed>99999?99999:killed,T_TEXT,T_BG);
+    cv_text(81,53,&AF_S,"S",T_DIM);monitor_num(151,53,shed>99999?99999:shed,T_TEXT,T_BG);
+    cv_text(160,53,&AF_S,"L",T_DIM);monitor_num(235,53,late>99999?99999:late,T_TEXT,T_BG);
 #if MASHINA_RENDER_EXPERIMENT
+    cv_text(4,66,&AF_S,"CH",T_DIM);cv_text(58,66,&AF_S,"DL",T_DIM);
+    cv_text(117,66,&AF_S,"RV",T_DIM);cv_text(178,66,&AF_S,"DS",T_DIM);
+    for(uint32_t j=0;j<4u;j++){
+        int32_t x=53+60*(int32_t)j;
+        if(blocks)monitor_num(x,66,monitor_window_pct(ef[j],blocks),T_TEXT,T_BG);
+        else cv_text_r(x,66,&AF_S,"--",T_DIM,T_BG);
+    }
     if(monitor_mode_notice && now-monitor_mode_ms<2200u){
         str_cpy(b,"T",sizeof b);fmt_int(b+1,monitor_mode_track+1);
         str_cpy(b+str_len(b),monitor_mode_notice==MON_MODE_BUSY?": RELEASE ALL NOTES":
             monitor_mode_notice==MON_MODE_UNSUPPORTED?": ENGINE FULL ONLY":
             monitor_mode_notice==MON_MODE_HALF?": HALF RATE":": FULL",sizeof b-str_len(b));
-        cv_text(5,77,&AF_S,b,monitor_mode_notice>=MON_MODE_BUSY?T_ACCENT:T_VALUE);
+        cv_text(5,79,&AF_S,b,monitor_mode_notice>=MON_MODE_BUSY?T_ACCENT:T_VALUE);
     }else{
-        cv_text(5,77,&AF_S,"K1-4: FULL / 22K",T_DIM);
-        cv_text_r(235,77,&AF_S,dual?"22K=HALF":mc_status(),T_DIM,T_BG);
+        cv_text(5,79,&AF_S,"K1-4: FULL / 22K",T_DIM);
+        cv_text_r(235,79,&AF_S,dual?"22K=HALF":mc_status(),T_DIM,T_BG);
     }
 #else
-    cv_text(5,77,&AF_S,"PLAY: EXIT",T_DIM);
-    cv_text_r(235,77,&AF_S,dual?"H/V: HELD/VOX":mc_status(),T_DIM,T_BG);
+    cv_text(5,79,&AF_S,"PLAY: EXIT",T_DIM);
+    cv_text_r(235,79,&AF_S,dual?"H/V: HELD/VOX":mc_status(),T_DIM,T_BG);
 #endif
     cv_blit(0,148);
     ui.force=0;

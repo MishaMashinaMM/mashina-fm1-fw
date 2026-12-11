@@ -14,6 +14,7 @@
 /* Embedded AC79 build uses firmware/src/libc.c; host tests provide libc. */
 #define MPR_SETTINGS_VERSION 1u
 #define MPR_SETTINGS_FIXED_VEL 2u
+#define MPR_SETTINGS_FX_QUALITY 3u
 
 static int mpr_is_project_param(uint32_t i)
 {
@@ -90,7 +91,12 @@ static uint32_t mpr_project_settings_encode(const project_t *p,uint8_t *data,uin
         has_fixed |= p->fixed_vel[k];
     }
     /* OFF-only records keep exactly the original v1 bytes. */
+#if MASHINA_RENDER_EXPERIMENT
+    if(p->rsv>15u)return 0;
+    mpr_byte(&o,p->rsv?MPR_SETTINGS_FX_QUALITY:has_fixed?MPR_SETTINGS_FIXED_VEL:MPR_SETTINGS_VERSION);
+#else
     mpr_byte(&o,has_fixed?MPR_SETTINGS_FIXED_VEL:MPR_SETTINGS_VERSION);
+#endif
     mpr_byte(&o,G_COUNT);
     mpr_byte(&o,mpr_project_param_count());
     mpr_byte(&o,p->sel);
@@ -132,7 +138,12 @@ static uint32_t mpr_project_settings_encode(const project_t *p,uint8_t *data,uin
         mpr_byte(&o,n);
         mpr_write(&o,p->lyr[k],n);
     }
+#if MASHINA_RENDER_EXPERIMENT
+    if(has_fixed || p->rsv)mpr_write(&o,p->fixed_vel,NTRK);
+    if(p->rsv)mpr_byte(&o,p->rsv);
+#else
     if(has_fixed)mpr_write(&o,p->fixed_vel,NTRK);
+#endif
     return o.failed?0:o.pos;
 }
 /* Caller must supply a zeroed project_t for all omitted sound fields.
@@ -143,7 +154,11 @@ static int mpr_project_settings_decode(project_t *p,const uint8_t *data,uint32_t
     if(!p || !data || len>MPR_MAX_SETTINGS || len<4u)return 0;
     mpr_input_t o={data,len,0,0};
     uint32_t version=mpr_take(&o);
-    if((version!=MPR_SETTINGS_VERSION && version!=MPR_SETTINGS_FIXED_VEL) ||
+    if((version!=MPR_SETTINGS_VERSION && version!=MPR_SETTINGS_FIXED_VEL
+#if MASHINA_RENDER_EXPERIMENT
+        && version!=MPR_SETTINGS_FX_QUALITY
+#endif
+        ) ||
        mpr_take(&o)!=G_COUNT ||
        mpr_take(&o)!=mpr_project_param_count())return 0;
     p->sel=(uint8_t)mpr_take(&o);
@@ -183,7 +198,13 @@ static int mpr_project_settings_decode(project_t *p,const uint8_t *data,uint32_t
         p->lyr[k][n]=0;
     }
     memset(p->fixed_vel,0,sizeof p->fixed_vel);
+    p->rsv=0;
+#if MASHINA_RENDER_EXPERIMENT
+    if(version>=MPR_SETTINGS_FIXED_VEL)mpr_read(&o,p->fixed_vel,NTRK);
+    if(version==MPR_SETTINGS_FX_QUALITY){p->rsv=(uint8_t)mpr_take(&o);if(!p->rsv || p->rsv>15u)return 0;}
+#else
     if(version==MPR_SETTINGS_FIXED_VEL)mpr_read(&o,p->fixed_vel,NTRK);
+#endif
     if(o.failed || o.pos!=o.size)return 0;
     for(uint32_t k=0;k<NTRK;k++){
         if(!p->rx[k] || p->rx[k]>16u || p->transpose[k]<-36 ||

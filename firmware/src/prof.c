@@ -41,6 +41,10 @@ static struct {
     volatile uint8_t on, seq;
     uint8_t have, cpt_arm, fxg_dly, rest_ph, msil;         /* (.. fx.c's: fx_rest's clearing, a part a block) */
 } prf __attribute__((section(".pool")));             /* (zeroed at boot; an explicit section: never merged) */
+#if MASHINA_RENDER_EXPERIMENT
+/* Chorus, delay, distortion (two disjoint core writers). Main BSS. */
+static uint32_t prf_fx_block[4],prf_fx_sum[3],prf_fx_win[2][3];
+#endif
 #define prf_blk (prf.blk)
 #define prf_cur (prf.cur)
 #define prf_win (prf.win)

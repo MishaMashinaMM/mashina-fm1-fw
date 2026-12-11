@@ -41,9 +41,17 @@ static __attribute__((noinline)) void prf_block(void)   /* core 0, a block's end
         for (k = 0; k < NPART; k++)
             prf_cur.c1[k] += (m >> k) & 1u;
         prf_cur.blocks++;
+#if MASHINA_RENDER_EXPERIMENT
+        prf_fx_sum[0]+=prf_fx_block[0];
+        prf_fx_sum[1]+=prf_fx_block[1];
+        prf_fx_sum[2]+=prf_fx_block[2]+prf_fx_block[3];
+#endif
     }
     for (k = 0; k < PRF_NB; k++)
         prf_blk[k] = 0;
+#if MASHINA_RENDER_EXPERIMENT
+    memset(prf_fx_block,0,sizeof prf_fx_block);
+#endif
 }
 
 /* core 0, a half's end (fm1_alnk0_irq): all its ticks, TIMER5's in it, when it began; once a second the window kept */
@@ -64,6 +72,10 @@ static __attribute__((noinline)) void prf_half(uint32_t all, uint32_t nested, ui
     prf.halves = 0;
     w = song.playing ? 1u : 0u;
     prf_win[w] = prf_cur;
+#if MASHINA_RENDER_EXPERIMENT
+    memcpy(prf_fx_win[w],prf_fx_sum,sizeof prf_fx_sum);
+    memset(prf_fx_sum,0,sizeof prf_fx_sum);
+#endif
     prf_have |= (uint8_t)(1u << w);
     memset(&prf_cur, 0, sizeof prf_cur);
     prf_seq++;

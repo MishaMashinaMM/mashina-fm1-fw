@@ -138,6 +138,34 @@ static void half_weight_test(void)
     voice_kill(v);CHECK(voice_work(0).live==49u && voice_work(0).work==53u);
     memset(render_half_request,0,sizeof render_half_request);
 }
+static void fx_quality_test(void)
+{
+    int32_t in[CTL],out[CTL];
+    memset(&fx,0,sizeof fx);memset(fx_clear_stage,0,sizeof fx_clear_stage);
+    fx_quality_unpack(0);
+    CHECK(fx_quality_pack()==0);
+    for(uint32_t i=0;i<CTL;i++)in[i]=1000;
+    for(uint32_t j=0;j<3u;j++){
+        fx_quality_unpack((uint8_t)(1u<<j));
+        CHECK(fx_quality_pack()==(1u<<j));
+        for(uint32_t k=0;k<10u;k++){
+            uint32_t cw=fx.cho_w,dw=fx.dly_w,rt=fx.rtype;
+            fx_buses(in,in,in,out,CTL);
+            if(j==FQ_CHO)CHECK(fx.cho_w==cw);
+            if(j==FQ_DLY)CHECK(fx.dly_w==dw);
+            if(j==FQ_REV)CHECK(fx.rtype==rt);
+        }
+        CHECK(fx_clear_stage[j]==9u);
+        fx_quality_unpack(0);
+        fx_buses(in,in,in,out,CTL);
+        CHECK(!fx_clear_stage[j]);
+    }
+    fx_quality_unpack(7);
+    for(uint32_t k=0;k<10;k++)fx_buses(in,in,in,out,CTL);
+    for(uint32_t i=0;i<CTL;i++)CHECK(!out[i]);
+    CHECK(!fxg_g);
+    fx_quality_unpack(0);
+}
 int main(void)
 {
     half_weight_test();
@@ -145,6 +173,7 @@ int main(void)
     for(uint32_t p=0;p<ENG_ANALOG.npresets;p++)half_test(ENGI_ANALOG,p);
     for(uint32_t p=0;p<ENG_ATMOS.npresets;p++)half_test(ENGI_ATMOS,p);
     host_preset(&trk[0],ENGI_FM6,0);CHECK(!render_half_set(0,1));
+    fx_quality_test();
     printf("render experiment: %d failures\n",failures);
     return failures?1:0;
 }

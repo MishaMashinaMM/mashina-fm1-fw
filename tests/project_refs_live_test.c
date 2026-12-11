@@ -812,5 +812,18 @@ int main(void)
     }
     bad+=check("brownout simulations touched no out-of-bound flash",outside==0u);
     printf("MPR LIVE: %s (NOR erases=%u writes=%u)\n",bad?"FAIL":"ALL TESTS PASSED",erases,writes);
+#if MASHINA_RENDER_EXPERIMENT
+    {
+        static uint8_t data[MPR_MAX_SETTINGS];
+        mpr_capture_settings(&proj_scratch);
+        proj_scratch.rsv=5;
+        uint32_t n=mpr_project_settings_encode(&proj_scratch,data,sizeof data);
+        memset(&proj_scratch,0,sizeof proj_scratch);
+        bad+=check("FX quality v3 roundtrip",n && data[0]==3 &&
+            mpr_project_settings_decode(&proj_scratch,data,n) && proj_scratch.rsv==5);
+        fx_quality_unpack(5);bad+=check("FX bypass mask",fx_quality_pack()==5);
+        fx_quality_unpack(0);
+    }
+#endif
     return !!bad;
 }
