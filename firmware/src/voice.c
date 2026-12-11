@@ -1440,42 +1440,19 @@ static void voice_split_render(track_t *t, int32_t *out, uint32_t n, uint32_t ma
 static __attribute__((noinline)) void voice_split_dispatch(track_t *t, int32_t *out, uint32_t n, uint32_t mask, uint32_t count);
 #endif
 #if MASHINA_RENDER_EXPERIMENT
-/* One state pair per track, NOT per voice. Only the track's owning core
- * writes it, after any split voice job has finished. Scale the input
- * before the existing fixed-point SVF to leave room for summed voices. */
-static int32_t render_shared_ic[NPART][2];
-static void render_shared_reset(uint32_t k)
-{
-    render_shared_ic[k][0]=render_shared_ic[k][1]=0;
-}
-/* Called by the diagnostic UI with audio IRQs masked. Mode changes are
- * permitted only on a silent track, avoiding stale voice filter state. */
-static int render_shared_set(uint32_t k,int enabled)
+/* No live state conversion: mode changes only on silent tracks. */
+static int render_half_set(uint32_t k,int enabled)
 {
     if(k>=NPART)return 0;
     track_t *t=&trk[k];
     if(enabled && t->engine!=ENGI_ANALOG && t->engine!=ENGI_ATMOS)return 0;
-    if(render_shared_request[k]==!!enabled)return 1;
+    if(render_half_request[k]==!!enabled)return 1;
     if(t->xf_on || t->eng_req!=t->engine)return 0;
     for(uint32_t i=0;i<NVOICE;i++)if(t->v[i].active)return 0;
-    render_shared_request[k]=(uint8_t)!!enabled;
-    render_shared_reset(k);
+    if(t->engine==ENGI_ANALOG || t->engine==ENGI_ATMOS)
+        for(uint32_t i=0;i<NVOICE;i++)t->v[i].s[7]=0;
+    render_half_request[k]=(uint8_t)!!enabled;
     return 1;
-}
-static __attribute__((noinline)) void render_shared_filter(track_t *t,int32_t *out,uint32_t n,int32_t modcut)
-{
-    uint32_t k=(uint32_t)(t-trk);
-    uint32_t ft=t->engine==ENGI_ANALOG?(uint32_t)t->p[P_FTYPE]&3u:FT_LP;
-    if(ft==FT_COMB){render_shared_reset(k);return;} /* existing post-mix comb */
-    int32_t res=t->p[P_E5],cut=(t->p[P_E4]<<8)+modcut;
-    int32_t ic1=render_shared_ic[k][0],ic2=render_shared_ic[k][1];
-    int32_t damp=8192-res*7600/127;
-    tsvf_t c;tsvf_coef_cached(&c,cut,res);
-    for(uint32_t i=0;i<n;i++){
-        int32_t y=svf_mode(&c,clamp(out[i]>>4,-36000,36000),&ic1,&ic2,ft,damp);
-        out[i]=clamp(y,-36000,36000)*16;
-    }
-    render_shared_ic[k][0]=ic1;render_shared_ic[k][1]=ic2;
 }
 #endif
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
@@ -1534,10 +1511,6 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     damt = e == &ENG_DRUM ? 0 : 127 - clamp(p[P_DRIFT], 0, 127);   /* (0.7.8) DRIFT, 127 stored = 0 % */
     if (damt)
         drift_clk[ti]++;
-#if MASHINA_RENDER_EXPERIMENT
-    const int shared=render_shared(t);
-    int32_t shared_cut=0;
-#endif
     /* Shared LFO contributions: preserve original fixed-point rounding. */
     int32_t lfo_pitch = (lfo * p[P_LD_PIT] * 3) >> 15;
     int32_t lfo_cut = (lfo * p[P_LD_FLT]) >> 7;
@@ -1618,9 +1591,6 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.shape = (64 << 8) + lfo_shape + ((m.envq15 * p[P_ED_SHP]) >> 7);
         if (MOD.on)                                     /* the modulation matrix (mod.c) */
             mod_voice(t, v, &m, fsum);
-#if MASHINA_RENDER_EXPERIMENT
-        if(shared)shared_cut+=m.cutoff;
-#endif
 #if MASHINA_WEIGHTED_POLY
         if (split) {
             voice_split_mod[i] = m;
@@ -1640,10 +1610,6 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #if MASHINA_WEIGHTED_POLY
     if (split && nr)
         voice_split_dispatch(t, out, n, render_mask, nr);
-#endif
-#if MASHINA_RENDER_EXPERIMENT
-    if(shared && nr)render_shared_filter(t,out,n,shared_cut/(int32_t)nr);
-    else if(render_shared_request[ti])render_shared_reset(ti);
 #endif
     if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);

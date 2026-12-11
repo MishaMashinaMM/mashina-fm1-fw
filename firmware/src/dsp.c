@@ -118,18 +118,50 @@ static __attribute__((noinline)) void tsvf_coef_cached(tsvf_t *c,int32_t cut,int
     }
     *c=entry->coef;
 }
-/* RAM-only test setting. Engine dispatch reads this while the audio
- * job runs; foreground changes it only with audio interrupts masked. */
-static uint8_t render_shared_request[NPART];
-static inline int render_shared(const track_t *t)
+/* Half-rate cutoff prewarp: preserve frequency in Hz until the new
+ * Nyquist region, then cap at 0.45*22050 Hz. Reuse the full-rate table.
+ * tan(2*x) = 2*tan(x)/(1-tan(x)^2); fixed point Q12.
+ * Separate cache key namespace, no additional coefficient buffer. */
+static __attribute__((noinline)) void tsvf_coef_half(tsvf_t *c,int32_t cut,int32_t res)
+{
+    cut=clamp(cut,0,127<<8);res=clamp(res,0,127);
+    uint32_t key=0x80000000u| (1u+((uint32_t)cut<<7)+(uint32_t)res);
+    render_svf_cache_t *entry=&render_svf_cache[MC_CPU()&1u][((uint32_t)(cut>>8)^(uint32_t)res)&3u];
+    if(entry->key!=key){
+        int32_t i=cut>>8,g=SVF_G[i];
+        if(i<127)g+=((SVF_G[i+1]-g)*(cut&255))>>8;
+        /* Avoid division near the pole, keep g*(g+k) within int32. */
+        if(g>=3498)g=25861;
+        else g=clamp((g*8192)/(4096-((g*g)>>12)),0,25861);
+         int32_t k=8192-res*7600/127,den=4096+((g*(g+k))>>12);
+        entry->coef.a1=(int32_t)((4096u<<13)/(uint32_t)den);
+        entry->coef.a2=(entry->coef.a1*g)>>12;
+        entry->coef.a3=(entry->coef.a2*g)>>12;
+        entry->key=key;
+    }
+    *c=entry->coef;
+}
+/* RAM-only per-track test setting; changed only while idle. */
+static uint8_t render_half_request[NPART];
+static inline int render_half(const track_t *t)
 {
     uint32_t k=(uint32_t)(t-trk);
-    return k<NPART && render_shared_request[k] &&
+    return k<NPART && render_half_request[k] &&
         (t->engine==ENGI_ANALOG || t->engine==ENGI_ATMOS);
+}
+#define HALF_INC_MAX 0x39999999u /* 0.225*full Fs, 0.45*half Fs */
+/* Evaluate at even full-rate indices and emit the interpolated preceding
+ * midpoint plus current sample, a one-output-sample causal delay.
+ * Per-voice last output uses an unused engine state slot; no new buffers. */
+static inline void half_emit(int32_t *out,uint32_t i,int32_t sample,int32_t *prev)
+{
+    out[i]+=(*prev+sample)>>1;
+    out[i+1u]+=sample;
+    *prev=sample;
 }
 #else
 #define tsvf_coef_cached tsvf_coef
-#define render_shared(t) 0
+#define render_half(t) 0
 #endif
 
 static inline int32_t tsvf_lp(const tsvf_t *c, int32_t in, int32_t *ic1, int32_t *ic2)

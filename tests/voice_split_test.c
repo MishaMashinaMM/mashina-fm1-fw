@@ -12,6 +12,9 @@ int main(int argc,char **argv)
 {
     const uint32_t engines[]={ENGI_ANALOG,ENGI_PHASE,ENGI_INDUSTRIAL,ENGI_BRASS,ENGI_ATMOS};
     int split=argc>1 && !strcmp(argv[1],"split");
+#if MASHINA_RENDER_EXPERIMENT
+    int half=argc>2 && !strcmp(argv[2],"half");
+#endif
     mc_off=0;mc_host_v12=1;mc_host=split;
     for (uint32_t e=0;e<sizeof engines/sizeof engines[0];e++) {
         const uint32_t engine=engines[e];
@@ -19,6 +22,11 @@ int main(int argc,char **argv)
             memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
             host_tracks_init();host_preset(&trk[0],engine,p);
             track_t *t=&trk[0];
+#if MASHINA_RENDER_EXPERIMENT
+            memset(render_half_request,0,sizeof render_half_request);
+            if(half && (engine==ENGI_ANALOG || engine==ENGI_ATMOS))
+                assert(render_half_set(0,1));
+#endif
             t->p[P_VOICE]=V_POLY;t->p[P_SUS]=127;t->p[P_ATK]=0;
             t->p[P_AMODE]=0;t->p[P_HVEL]=0;t->p[P_MUTE]=0;
             t->p[P_DIST]=t->p[P_CHOR]=t->p[P_DLY]=t->p[P_REV]=0;
@@ -67,9 +75,15 @@ int main(int argc,char **argv)
      * and parallel PCM, voice state and previous-block buses must match. */
     memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
     host_tracks_init();
+#if MASHINA_RENDER_EXPERIMENT
+    memset(render_half_request,0,sizeof render_half_request);
+#endif
     for (uint32_t p=0;p<2;p++) {
         track_t *t=&trk[p];
         host_preset(t,p ? ENGI_LOFI : ENGI_ANALOG,0);
+#if MASHINA_RENDER_EXPERIMENT
+        if(half && !p)assert(render_half_set(0,1));
+#endif
         t->p[P_VOICE]=V_POLY;t->p[P_SUS]=127;t->p[P_ATK]=0;
         t->p[P_AMODE]=0;t->p[P_HVEL]=0;t->p[P_MUTE]=0;
         t->p[P_CHOR]=64;t->p[P_DLY]=70;t->p[P_REV]=81;

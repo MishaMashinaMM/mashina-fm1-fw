@@ -3035,7 +3035,7 @@ static uint8_t monitor_prof_saved, monitor_prof_seq, monitor_prof_ready;
 #if MASHINA_RENDER_EXPERIMENT
 /* A knob action updates only the changed row and footer, never clears
  * the whole display. Keep feedback visible even if a change is refused. */
-enum { MON_MODE_FULL=1, MON_MODE_SHARED, MON_MODE_BUSY, MON_MODE_UNSUPPORTED };
+enum { MON_MODE_FULL=1, MON_MODE_HALF, MON_MODE_BUSY, MON_MODE_UNSUPPORTED };
 static uint8_t monitor_mode_notice, monitor_mode_track;
 static uint32_t monitor_mode_ms;
 #endif
@@ -3163,7 +3163,7 @@ static void draw_perf_monitor(int full)
         sig=(sig^pct)*16777619u;sig=(sig^count[t])*16777619u;
         sig=(sig^held[t])*16777619u;
 #if MASHINA_RENDER_EXPERIMENT
-        sig=(sig^render_shared(tr))*16777619u;
+        sig=(sig^render_half(tr))*16777619u;
 #endif
         if(!full && old_row[t]==sig)continue;
         old_row[t]=sig;
@@ -3174,7 +3174,7 @@ static void draw_perf_monitor(int full)
 #if MASHINA_RENDER_EXPERIMENT
         cv_text_in(20,CAP_IN(S,23),65,&AF_S,name,T_TEXT,bg);
         cv_text_in(88,CAP_IN(S,23),59,&AF_S,engine,T_DIM,bg);
-        cv_text_in(150,CAP_IN(S,23),36,&AF_S,render_shared(tr)?"SHR":"FULL",render_shared(tr)?T_ACCENT:T_TEXT,bg);
+        cv_text_in(150,CAP_IN(S,23),36,&AF_S,render_half(tr)?"22K":"FULL",render_half(tr)?T_ACCENT:T_TEXT,bg);
         monitor_pair(b,held[t],count[t]);
         cv_text_in(189,CAP_IN(S,23),29,&AF_S,b,T_TEXT,bg);
 #else
@@ -3227,11 +3227,11 @@ static void draw_perf_monitor(int full)
         str_cpy(b,"T",sizeof b);fmt_int(b+1,monitor_mode_track+1);
         str_cpy(b+str_len(b),monitor_mode_notice==MON_MODE_BUSY?": RELEASE ALL NOTES":
             monitor_mode_notice==MON_MODE_UNSUPPORTED?": ENGINE FULL ONLY":
-            monitor_mode_notice==MON_MODE_SHARED?": SHARED":": FULL",sizeof b-str_len(b));
+            monitor_mode_notice==MON_MODE_HALF?": HALF RATE":": FULL",sizeof b-str_len(b));
         cv_text(5,77,&AF_S,b,monitor_mode_notice>=MON_MODE_BUSY?T_ACCENT:T_VALUE);
     }else{
-        cv_text(5,77,&AF_S,"K1-4: FULL / SHR",T_DIM);
-        cv_text_r(235,77,&AF_S,dual?"SHR=SHARED":mc_status(),T_DIM,T_BG);
+        cv_text(5,77,&AF_S,"K1-4: FULL / 22K",T_DIM);
+        cv_text_r(235,77,&AF_S,dual?"22K=HALF":mc_status(),T_DIM,T_BG);
     }
 #else
     cv_text(5,77,&AF_S,"PLAY: EXIT",T_DIM);

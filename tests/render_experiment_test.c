@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Experimental exact cache and shared filter smoke/guard tests.
+ * Experimental exact cache and half-rate render smoke/guard tests.
  * Host tests validate behavior, not target cycle savings. */
 #define main hostsim_main
 #include "hostsim.c"
@@ -31,39 +31,79 @@ static void caches(void)
     }
     mc_host_cpu=0;
 }
-static void shared(uint32_t eng,uint32_t patch)
+static void half_test(uint32_t eng,uint32_t patch)
 {
     memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
-    memset(render_shared_request,0,sizeof render_shared_request);
-    memset(render_shared_ic,0,sizeof render_shared_ic);
+    memset(render_half_request,0,sizeof render_half_request);
     host_tracks_init();host_preset(&trk[0],eng,patch);
     track_t *t=&trk[0];
     t->p[P_VOICE]=V_POLY;t->p[P_ATK]=0;t->p[P_SUS]=127;
     t->p[P_AMODE]=0;t->p[P_HVEL]=0;t->p[P_MUTE]=0;
     t->p[P_E4]=90;t->p[P_E5]=32;t->p[P_FTYPE]=FT_LP;
     sys_load=LOAD_FULL;gov_cap=24;gov_lite=load_tight=0;mc_off=0;mc_host_v12=1;
-    CHECK(render_shared_set(0,1));CHECK(render_shared(t));
+    CHECK(render_half_set(0,1));CHECK(render_half(t));
     for(uint32_t i=0;i<4;i++)trk_note_on(t,48+5*i,100);
-    CHECK(!render_shared_set(0,0));
+    CHECK(!render_half_set(0,0));
     int64_t energy=0;
     for(uint32_t block=0;block<100;block++){
         int32_t out[CTL];track_render(t,out,CTL);
         if(block==40){t->p[P_E4]=62;t->p[P_E5]=80;}
-        for(uint32_t i=0;i<CTL;i++){CHECK(out[i]>=-576000&&out[i]<=576000);energy+=(int64_t)out[i]*out[i];}
+        for(uint32_t i=0;i<CTL;i++){CHECK(out[i]>=-1000000&&out[i]<=1000000);energy+=(int64_t)out[i]*out[i];}
     }
     CHECK(energy>0);CHECK(voices_busy()==4);
-    /* Explicitly release/reset fixture slots to avoid assuming preset
-     * release times. Mode cannot change while any tail remains active. */
     for(uint32_t i=0;i<4;i++)trk_note_off(t,48+5*i);
     for(uint32_t i=0;i<NVOICE;i++)t->v[i].active=0;
-    CHECK(render_shared_set(0,0));CHECK(!render_shared(t));
-    CHECK(!render_shared_ic[0][0]&&!render_shared_ic[0][1]);
+    CHECK(render_half_set(0,0));CHECK(!render_half(t));
+    for(uint32_t i=0;i<NVOICE;i++)CHECK(!t->v[i].s[7]);
+}
+static void phase_test(uint32_t eng)
+{
+    track_t *t=&trk[0];
+    memset(trk,0,sizeof trk);host_tracks_init();host_preset(t,eng,0);
+    for(uint32_t wave=0;wave<(eng==ENGI_ANALOG?8u:4u);wave++){
+        t->p[P_E0]=wave;t->p[P_E1]=0;t->p[P_E2]=64;t->p[P_E7]=0;
+        t->p[P_E4]=70;t->p[P_E5]=20;t->p[P_FTYPE]=0;t->mo_cur=t->mo_prev=0;
+        vmod_t m={0};m.inc=pitch_inc(60*16);m.pitch16=60*16;
+        m.amp0=1000;m.amp1=20000;m.shape=64<<8;
+        voice_t a={0},b={0};a.note=60;a.pitch16=60*16;
+        render_half_request[0]=0;ENGINES[eng]->note_on(t,&a);b=a;
+        int32_t x[CTL]={0},y[CTL]={0};
+        ENGINES[eng]->render(t,&a,x,CTL,&m);
+        render_half_request[0]=1;ENGINES[eng]->render(t,&b,y,CTL,&m);
+        CHECK(a.ph[0]==b.ph[0]);CHECK(b.ph[0]==m.inc*CTL);
+        if(eng==ENGI_ATMOS)CHECK(a.ph[2]==b.ph[2]);
+        CHECK(b.s[7]==y[CTL-1u]);
+        for(uint32_t i=2;i<CTL;i+=2)CHECK(y[i]==((y[i-1]+y[i+1])>>1));
+        /* Very high effective fundamental takes the original full path,
+         * retaining pitch rather than wrapping a doubled increment. */
+        a=(voice_t){0};a.pitch16=127*16;a.note=127;
+        m.pitch16=127*16;m.inc=pitch_inc(m.pitch16);
+        render_half_request[0]=0;ENGINES[eng]->note_on(t,&a);b=a;
+        memset(x,0,sizeof x);memset(y,0,sizeof y);
+        ENGINES[eng]->render(t,&a,x,CTL,&m);
+        render_half_request[0]=1;ENGINES[eng]->render(t,&b,y,CTL,&m);
+        CHECK(!memcmp(x,y,sizeof x));CHECK(a.ph[0]==b.ph[0]);
+    }
+    render_half_request[0]=0;
+}
+static void half_coeff(void)
+{
+    tsvf_t a,b,c;
+    tsvf_coef_cached(&a,60<<8,32);
+    tsvf_coef_half(&b,60<<8,32);
+    CHECK(b.a2>a.a2 && b.a3>a.a3);
+    tsvf_coef_cached(&c,60<<8,32);
+    CHECK(a.a1==c.a1 && a.a2==c.a2 && a.a3==c.a3);
+    tsvf_coef_half(&b,127<<8,127);
+    CHECK(b.a1>0 && b.a2>0 && b.a3>0 && b.a3<8192);
+    tsvf_coef_half(&c,127<<8,127);CHECK(!memcmp(&b,&c,sizeof b));
 }
 int main(void)
 {
-    caches();
-    shared(ENGI_ANALOG,0);shared(ENGI_ANALOG,1);shared(ENGI_ATMOS,0);
-    host_preset(&trk[0],ENGI_FM6,0);CHECK(!render_shared_set(0,1));
+    caches();half_coeff();phase_test(ENGI_ANALOG);phase_test(ENGI_ATMOS);
+    for(uint32_t p=0;p<ENG_ANALOG.npresets;p++)half_test(ENGI_ANALOG,p);
+    for(uint32_t p=0;p<ENG_ATMOS.npresets;p++)half_test(ENGI_ATMOS,p);
+    host_preset(&trk[0],ENGI_FM6,0);CHECK(!render_half_set(0,1));
     printf("render experiment: %d failures\n",failures);
     return failures?1:0;
 }
