@@ -6,9 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#define FELUCCA_FM4 0
 enum {
-    ENGI_ANALOG = 0, ENGI_DIGITAL = 1, ENGI_PHASE = 2, ENGI_LOFI = 3,
+    ENGI_ANALOG = 0, ENGI_RESERVED_1 = 1, ENGI_PHASE = 2, ENGI_LOFI = 3,
     ENGI_SAMPLE = 4, ENGI_VOICE = 5, ENGI_TRIO = 6, ENGI_WHEEL = 7,
     ENGI_GRAIN = 8, ENGI_PHYS = 9, ENGI_DRUM = 10, ENGI_NOISE = 11,
     ENGI_FM6 = 12, ENGI_SLICE = 13, ENGI_ANIMAL = 14, ENGI_DRUMLAB = 15,
@@ -30,7 +29,7 @@ static volatile uint8_t fm6_pgen[6];
 static uint32_t eng_idx(uint32_t e) { return e; }
 static int eng_gone(uint32_t e)
 {
-    return e == ENGI_SAMPLE || e == ENGI_TRIO || e == ENGI_GRAIN ||
+    return e == ENGI_RESERVED_1 || e == ENGI_SAMPLE || e == ENGI_TRIO || e == ENGI_GRAIN ||
            e == ENGI_PHYS || e == ENGI_SLICE;
 }
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)

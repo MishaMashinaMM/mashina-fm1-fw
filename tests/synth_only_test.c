@@ -6,8 +6,8 @@
 int main(void)
 {
     uint8_t record[304];
-    const uint32_t retired[]={10,15,19,20};
-    for(uint32_t i=0;i<4;i++){
+    const uint32_t retired[]={1,10,15,19,20};
+    for(uint32_t i=0;i<5;i++){
         uint32_t e=retired[i];
         if(eng_ok(e)||eng_live(e)!=ENGI_ANALOG||ENGINES[e]!=&ENG_GONE)return 1;
     }

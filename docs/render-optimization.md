@@ -95,3 +95,7 @@ User approved restoration of four omitted presets and seven new designs. Slots 0
 - 128 ADORNO (ATMOS): Rhythmic animated keys
 
 The canonical synth-only web records and compressed firmware records match. Master and historical archive untouched. Catalog gate checks all original identities, exact restored records, unique new parameters and absence of drum IDs; existing synth-only emulator verifies all 96 records. Clean install required by user: back up presets/projects before flashing. Legacy drum sounds cannot be restored as playable patches. No claim of complete migration removal or hardware audition; this revision does not alter FX DSP or storage geometry.
+
+## Retired four-operator engine removal
+
+The optional four-operator DIGITAL build and device conversion implementation are removed. Engine ID 1 remains reserved. Current preset parameter positions are unchanged (many old operator slots are reused by active controls). USER/LIBRARY writes and project imports reject engine ID 1; current FM6 data unchanged. Dedicated historical engine tests are replaced by reserved-ID rejection tests. Clean install required. Web-side and other historical tooling cleanup tracked separately; CI/device validation pending.

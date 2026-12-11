@@ -50,11 +50,8 @@ def parse():
         groups[name] = [dict(nm=nm, tab=lit(tab)) for nm, tab in re.findall(r'\{"([^"]+)",\s*(0|"[^"]*")\}', body)]
     chains = re.findall(r'CH\((CE_\w+),\s*(CG_\w+)\)', re.search(r'CHAINS\[NAV_KEYS\] = \{(.*?)\};', s, re.S).group(1))
     navdef = [int(x) for x in re.findall(r'\d+', re.search(r'NAV_DEF\[NAV_KEYS\] = \{(.*?)\};', s, re.S).group(1))]
-    fm4 = re.search(r'#define FELUCCA_FM4 (\d)', (R / 'firmware/src/core.h').read_text()).group(1) != '0'
-    keys = []                                          # key k: the section's chain (EDIT's synths), then FM6 DRUM DIGITAL
+    keys = []                                          # key k: the section's chain (EDIT's synths), then FM6 DRUM
     for k, (ce, cg) in enumerate(chains):
-        if not fm4 and ce == 'CE_DIG':
-            continue
         pages = [dict(e, name=e['nm'] or e['t'], i=i) for i, e in enumerate(tabs[ce])]
         keys.append(dict(key=k, ce=ce, sec=sec[k] if k < len(sec) else 'EDIT', groups=groups[cg], pages=pages,
                          default=navdef[k]))
