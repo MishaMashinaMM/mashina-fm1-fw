@@ -7,7 +7,16 @@
 #define MASHINA_SYNTH_ONLY 1
 #include "../firmware/src/core.h"
 #include "../firmware/src/upreset.c"
-#define LIB_ENTRY 304u
+/* Use production storage geometry rather than duplicating wire constants.
+ * No flash accesses are needed for this validation-only test. */
+#define FELUCCA_LIB96 1
+#include "../firmware/src/preset_library_store.c"
+static int lib_flash_read(uint32_t off, void *dst, uint32_t n)
+{ (void)off; (void)dst; (void)n; return -1; }
+static int lib_flash_erase(uint32_t off)
+{ (void)off; return -1; }
+static int lib_flash_prog(uint32_t off, const void *src, uint32_t n)
+{ (void)off; (void)src; (void)n; return -1; }
 #include "../firmware/src/preset_library_wire.c"
 #include "../firmware/src/mashina_synth_factory_records.h"
 int main(void)
