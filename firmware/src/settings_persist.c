@@ -55,9 +55,9 @@ static int settings_import(persist_t *p, int n)
     }
     memset(p->rx_reserved, 0, sizeof p->rx_reserved);
 #ifdef FELUCCA_MIDI_LEARN
-    /* Old settings kept ten entries in DIGITAL's retired favorites row.
+    /* Old settings kept ten entries in reserved favorites row.
      * PER6 adds the other 22; a PER5 import must not read beyond its length. */
-    memcpy(ml_table, &p->favorites.factory[ENGI_DIGITAL][2], 3u * ML_OLD_N);
+    memcpy(ml_table, &p->favorites.factory[ENGI_RESERVED_1][2], 3u * ML_OLD_N);
     if (current)
         memcpy(ml_table + 3u * ML_OLD_N, p->ml_extra, sizeof p->ml_extra);
     else
@@ -105,15 +105,6 @@ static int settings_import(persist_t *p, int n)
 #ifdef FELUCCA_FAVORITES
     memcpy(&favorites, &p->favorites, sizeof favorites);
     favorites.filter = favorites.filter == 1u;
-#if defined(FM4_NPRESETS) && !FELUCCA_FM4
-    {   /* DIGITAL's starred presets (engine 1, retired) -> the FM6 presets that cover them (fm4_convert.c) */
-        uint32_t k;
-        for (k = 0; k < FM4_NPRESETS; k++)
-            if ((favorites.factory[ENGI_DIGITAL][0] >> k) & 1u)
-                favorites.factory[ENGI_FM6][FM4_TO_FM6[k] / 8u] |= (uint8_t)(1u << (FM4_TO_FM6[k] % 8u));
-        favorites.factory[ENGI_DIGITAL][0] = 0;   /* (0.9.12: the row's bytes 2..31 MIDI LEARN's, midi_learn.c) */
-    }
-#endif
 #ifdef SMP_SET_PERC
     if ((favorites.factory[ENGI_SAMPLE][0] >> SMP_SET_PERC) & 1u) {   /* SAMPLE's PERC (preset 4, retired): DRUM's */
         favorites.factory[ENGI_DRUM][0] |= 1u;                         /* kit (core.h drum_from_perc) */
@@ -172,7 +163,7 @@ static void settings_export(persist_t *p)
 #endif
 #ifdef FELUCCA_MIDI_LEARN
     /* Write the legacy ten *after* copying favorites so they are not overwritten. */
-    memcpy(&p->favorites.factory[ENGI_DIGITAL][2], ml_table, 3u * ML_OLD_N);
+    memcpy(&p->favorites.factory[ENGI_RESERVED_1][2], ml_table, 3u * ML_OLD_N);
 #endif
     p->favorites.factory[15][30] |= 34u; /* Live display policy, including builds without favorites. */
     p->favorites.factory[15][29] = 0;

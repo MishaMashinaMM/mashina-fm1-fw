@@ -74,13 +74,11 @@
  * and no format or size changed. Firmware before RATCH refuses a project that holds a ratchet (those bytes out
  * of their range), as it would a newer format. FUN6..FUN1 have none (x1).
  *
- * DIGITAL (engine 1) was retired in 1.0 (fm4_convert.c): a track of it, in any format, loads as FM6 with the
- * patch converted from its values as the track's own (proj_fm4, on every import; the stored record keeps what it
- * holds until saved again). Its motion events on the EDIT or OP ENV values are dropped.
+ * Engine ID 1 is retired; projects containing it are not accepted.
  *
  * SAMPLE's SET 4, PERC (the GM drum kit), was retired after 1.0.2: a SAMPLE track that selects it, in any
  * format, loads as the DRUM engine with its default kit (core.h drum_from_perc: the same GM key map, its steps
- * as they are, the rest of its sound kept; proj_perc, on every import as proj_fm4). Its motion events on the
+ * as they are, the rest of its sound kept; proj_perc, on every import). Its motion events on the
  * EDIT values are dropped (SAMPLE's meanings, not DRUM's).
  *
  * (JIANT 0.8.5) VOICE's lyrics (sing.c lyr_txt): each track's that is not empty, in FUNC's block 'L' 'Y' after the
@@ -388,46 +386,6 @@ static void proj_phys(project_t *q)
     q->sum = proj_sum(q);
 }
 
-/* DIGITAL tracks (engine 1; without FELUCCA_FM4) -> FM6 with the converted patch as the track's own (fm4_convert.c,
- * whatever format the project is: the conversion runs on every load, the stored record keeps what it holds until it
- * is saved again). Their motion events on the EDIT values or the OP ENV values go: DIGITAL's meanings do not carry
- * over to FM6's macros. Idempotent */
-static void proj_fm4(project_t *q)
-{
-#if !FELUCCA_FM4
-    uint32_t k, i, n, hit = 0;
-    for (k = 0; k < NTRK; k++) {
-        proj_trk_t *d = &q->t[k];
-        uint8_t v[FP_SIZE + 1u];
-        uint32_t pr;
-        if (d->engine != ENGI_DIGITAL)
-            continue;
-        for (i = 0; i < P_COUNT; i++)
-            d->p[i] = (int16_t)clamp(d->p[i], param_desc_of(ENGI_DIGITAL, i)->min, param_desc_of(ENGI_DIGITAL, i)->max);
-        pr = fm4_convert(d->p, v);
-        fm6_pack(v, q->fm6[k]);
-        d->engine = ENGI_FM6;
-        if (d->preset < PROJ_DEF_KEEP)
-            d->preset = (uint8_t)pr;
-        hit |= 1u << k;
-    }
-    if (!hit)
-        return;
-    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
-        const motion_event_t *e = &q->motion.event[i];
-        if (((hit >> MOTION_TRK(e)) & 1u) && (MOTION_ID(e) >= P_E0 || (MOTION_ID(e) >= P_FM1_ATK && MOTION_ID(e) <= P_FM4_LEVEL)))
-            continue;
-        q->motion.event[n++] = *e;
-    }
-    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
-        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
-    q->motion.count = (uint8_t)n;
-    q->sum = proj_sum(q);
-#else
-    (void)q;
-#endif
-}
-
 /* tracks of a retired engine (PHYS 9 in TONIC; SAMPLE 4, GRAIN 8, SLICE 13 in JIANT: core.h eng_gone) -> ANALOG with its first preset's EDIT values
  * and envelope; the mix, the sends, the matrix and the steps stay. Their motion events on the EDIT values go (PHYS's
  * meanings do not carry over). After proj_phys and proj_perc (a PHYS DRUM of before 1.0, a SAMPLE PERC are DRUM by
@@ -626,17 +584,17 @@ static void proj_fm6_init(project_t *q)
 static int proj_import_old(project_t *q, const void *b, int n);
 static int proj_import_any(project_t *q, const void *b, int n);
 static int proj_unpack_c(project_t *q, const uint8_t *b);
-/* every track's engine one this firmware has (DIGITAL, 1, is one: it converts): a project of another number
+/* every track's engine one this firmware has (reserved ID 1 is rejected): a project of another number
  * is not one (it never was: no engine number past the last was ever stored) */
 static int proj_engines_ok(const project_t *q)
 {
     uint32_t t;
     for (t = 0; t < NTRK; t++)
-        if (q->t[t].engine >= NENGINES)
+        if (q->t[t].engine >= NENGINES || q->t[t].engine == ENGI_RESERVED_1)
             return 0;
     return 1;
 }
-/* n bytes of a stored project (any format) -> q as today's, DIGITAL and SAMPLE PERC tracks converted; 0 = not a
+/* n bytes of a stored project (any format) -> q as today's, SAMPLE PERC tracks converted; 0 = not a
  * project */
 /* (JIANT 0.6.3) a project of before the SLICER's bus (no block of it): the first track's SLICER that was on is the bus's
  * (its mode, pattern, rate, depth), the tracks whose SLICER was on go in, the effects' returns not (the old one cut the
@@ -691,7 +649,7 @@ static int proj_import(project_t *q, const void *b, int n)
         proj_sl_migrate(q);
         q->sum = proj_sum(q);
     }
-    proj_fm4(q);
+
     proj_perc(q);                                       /* (SAMPLE PERC: DRUM, before the retired engines) */
     proj_phys_gone(q);
     /* Normalize new optional TYPE defaults after *every* legacy importer,
@@ -2483,7 +2441,7 @@ static void sound_put(project_t *p, uint32_t k)
     const proj_trk_t *s;
     uint32_t i, e;
     proj_phys(p);                                       /* (as project_restore_runtime: the old formats' tracks) */
-    proj_fm4(p);
+
     proj_perc(p);
     proj_phys_gone(p);
     s = &p->t[k % NTRK];
@@ -2695,7 +2653,7 @@ static int project_restore_runtime(const project_t *input)
     if (p != input) memcpy(p, input, sizeof *p);
     proj_drums_to_part(p);                              /* a RAM slot of firmware before 1.0 */
     proj_phys(p);                                       /* .. before PHYS lost DUST and DRUM */
-    proj_fm4(p);                                        /* .. that had DIGITAL tracks */
+
     proj_perc(p);                                       /* .. or SAMPLE PERC tracks (DRUM) */
     proj_phys_gone(p);                                  /* .. or tracks of a retired engine (core.h eng_gone: ANALOG) */
     transport_req = 2;
@@ -2755,8 +2713,7 @@ static int project_restore_runtime(const project_t *input)
             const param_desc_t *d = param_desc_of(e, i);
             t->p[i] = (int16_t)param_fit(d, s->p[i]);
         }
-        if (!FELUCCA_FM4) {   /* (0.6.92) HUMAN is one amount (P_HVEL): a project of 0.6.87 .. 0.6.91 with VEL, TIME and
-                               * GATE apart keeps the largest of them (not DIGITAL's operator slots, FELUCCA_FM4) */
+        {   /* Legacy HUMAN amounts normalize to one shared value. */
             int16_t m = t->p[P_HVEL];
             if (t->p[P_HTIM] < m) m = t->p[P_HTIM];
             if (t->p[P_HGAT] < m) m = t->p[P_HGAT];

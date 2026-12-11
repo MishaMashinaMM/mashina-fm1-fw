@@ -24,10 +24,10 @@ static uint32_t pd_of_fam(uint32_t f)
     return f == FAM_EDIT ? PD_EDIT : f == FAM_ENV ? PD_ENV : f == FAM_LFO ? PD_MOD : f == FAM_SCL || f == FAM_ARP ? PD_KEY :
            f == FAM_GLO || f == FAM_TRK ? PD_GLO : PD_N;
 }
-static uint32_t edit_kind(void)                          /* 0 a synth, 1 FM6, 2 DRUM, 3 DIGITAL (FELUCCA_FM4) */
+static uint32_t edit_kind(void)                          /* 0 a synth, 1 FM6, 2 DRUM */
 {
     uint32_t e = trk_eng(TSEL);
-    return e == ENGI_FM6 ? 1u : (e == ENGI_DRUM || e == ENGI_DRUMLAB || e == ENGI_DRUMAC || e == ENGI_DRUMIND) ? 2u : FELUCCA_FM4 && e == ENGI_DIGITAL ? 3u : 0u;
+    return e == ENGI_FM6 ? 1u : (e == ENGI_DRUM || e == ENGI_DRUMLAB || e == ENGI_DRUMAC || e == ENGI_DRUMIND) ? 2u : 0u;
 }
 static int pd_on(void) { return !ui.home && !page_over && pd_of_fam(PAGES[ui.page].fam) < PD_N; }
 static uint32_t pd_cur(void) { return pd_of_fam(PAGES[ui.page].fam); }
@@ -56,10 +56,6 @@ static const nv_t CE_DRM[] = {NV("EDIT 1", "KIT", 0, 0), NV("EDIT 2", "KIT 2", 0
                               NV("LEVELS", 0, 2, 1), NV("LEVELS 2", 0, 2, 1), NV("LEVELS 3", 0, 2, 1), NV("X-MOD", 0, 3, 1), NV("FILTER", 0, 3, 1),
                               NV("STEREO", 0, 3, 1), NV("VOICE", 0, 3, 1)};
 static const ng_t CG_DRM[] = {{"KIT", 0}, {"SOUND", 0}, {"LEVELS", "LEVEL"}, {"TONE", 0}};
-static const nv_t CE_DIG[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("FILTER", 0, 1, 1), NV("VOICE", 0, 1, 1),
-                              NV("VOICE 2", 0, 1, 1), NV("OP1 ENV", 0, 2, 2), NV("OP2 ENV", 0, 2, 2), NV("OP3 ENV", 0, 2, 2),
-                              NV("OP4 ENV", 0, 2, 2), NV("OP LEVEL", 0, 2, 2)};
-static const ng_t CG_DIG[] = {{"SOUND", 0}, {"TONE", 0}, {"OPERATOR", "OPS"}};
 enum { LV_PAT, LV_BAR, LV_STEP, LV_N };                 /* SEQ's pictures: the bars, the roll, the step large */
 static const nv_t CE_SEQ[] = {NV("PATTERN", 0, 0, LV_PAT), NV("STRETCH", 0, 0, LV_PAT), NV("PLAYHEADS", 0, 0, LV_PAT),
                               NV("TRACK", 0, 1, LV_PAT), NV("MUTATE", 0, 1, LV_PAT),   /* (0.9.18: no BAR page) */
@@ -103,14 +99,13 @@ static const nv_t CE_SAVE[] = {NV("USER", 0, 0, SV_SOUND), NV("PRESETS", 0, 0, S
                                NV("ARRANGE", 0, 1, SV_PROJ), NV("PROJECT", "PROJECTS", 2, SV_LIB), NV("TOOLS", 0, 2, SV_LIB)};
 static const ng_t CG_SAVE[] = {{"SOUND", 0}, {"PROJECT", 0}, {"LIBRARY", 0}};
 #define CH(e, g) {e, g, (uint8_t)NELEM(e), (uint8_t)NELEM(g)}
-#define NAV_KEYS (SEC_N + 3u)                           /* the sections' memories: EDIT's synth one, then FM6 DRUM DIGITAL */
+#define NAV_KEYS (SEC_N + 2u)                           /* the sections' memories: EDIT's synth one, then FM6 DRUM */
 static const ch_t CHAINS[NAV_KEYS] = {CH(CE_HOME, CG_HOME), CH(CE_SYN, CG_SYN), CH(CE_SEQ, CG_SEQ), CH(CE_FX, CG_FX),
                                       CH(CE_GLO, CG_GLO), CH(CE_ENV, CG_ENV), CH(CE_LFO, CG_LFO), CH(CE_SCL, CG_SCL),
-                                      CH(CE_ARP, CG_ARP), CH(CE_SAVE, CG_SAVE), CH(CE_FM6, CG_FM6), CH(CE_DRM, CG_DRM),
-                                      CH(CE_DIG, CG_DIG)};
+                                      CH(CE_ARP, CG_ARP), CH(CE_SAVE, CG_SAVE), CH(CE_FM6, CG_FM6), CH(CE_DRM, CG_DRM)};
 /* Default chain entries at power-on. GLO starts at MIXER and LFO at MOD.
  * ui.nmem holds current entry XOR its default; page memory is session-only. */
-static const uint8_t NAV_DEF[NAV_KEYS] = {0, 0, 5, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0};
+static const uint8_t NAV_DEF[NAV_KEYS] = {0, 0, 5, 0, 0, 2, 0, 0, 0, 0, 0, 0};
 static uint32_t nav_key(uint32_t sec) { uint32_t k = sec == SEC_EDIT ? edit_kind() : 0u; return k ? SEC_N - 1u + k : sec; }
 static const ch_t *nav_ch(uint32_t sec) { return &CHAINS[nav_key(sec)]; }
 static uint32_t nav_mem(uint32_t key) { return (uint32_t)(ui.nmem[key] ^ NAV_DEF[key]); }

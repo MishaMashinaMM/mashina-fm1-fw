@@ -29,13 +29,9 @@ _Static_assert(NVOICE >= VOICE_LEGACY_SLOTS && NVOICE <= 16u, "voice slot capaci
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
-#ifndef FELUCCA_FM4
-#define FELUCCA_FM4 0            /* the DIGITAL engine (eng_digital.c, four-operator FM): kept in the tree, not built
-                                  * by default; replaced by FM6, its sounds convert (fm4_convert.c) */
-#endif
 #define NENGINES 21              /* append-only: engine 20 DRUM-IND */
-#define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 6 - 4*MASHINA_SYNTH_ONLY)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+#define ENGI_RESERVED_1 1u       /* retired ID; never renumber active engines */
+#define NENG_SHOWN (NENGINES - 7 - 4*MASHINA_SYNTH_ONLY)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER (PHYS 9, and in
                                                 * JIANT SAMPLE 4, GRAIN 8, SLICE 13 and ANIMAL 14: retired) */
 /* (JIANT 0.6.71) the second core (hal/fm1_multicore.h; fx.c mix_block hands it some synth tracks). MC_CPU(): the core
@@ -258,7 +254,7 @@ static inline int eng_retired_drum(uint32_t e)
 }
 static inline int eng_gone(uint32_t e)
 {
-    return eng_retired_drum(e) || e == ENGI_PHYS || e == ENGI_SAMPLE || e == ENGI_GRAIN || e == ENGI_SLICE || e == ENGI_TRIO || e == ENGI_ANIMAL;
+    return e == ENGI_RESERVED_1 || eng_retired_drum(e) || e == ENGI_PHYS || e == ENGI_SAMPLE || e == ENGI_GRAIN || e == ENGI_SLICE || e == ENGI_TRIO || e == ENGI_ANIMAL;
 }
 /* (JIANT 0.4) a sound stored before 0.4 -> today's E values, in place: LOFI (3) {.., SWP, VIB, ARP, TONE} -> {.., CUT
  * (its TONE), VIB, BEND 0, MASK 0}; ANALOG (0) KTR -> INT 0 (the key tracking fixed at its old default). Projects

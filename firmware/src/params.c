@@ -73,7 +73,7 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
                                      "D.TIM", "D.FB", "D.TON", "D.MIX", "R.SIZ", "R.DMP", "C.RAT", "C.DEP"};   /* (0.7.0) the FX buses'
                                                          * globals (DELAY TIME FDBK TONE MIX, REVERB SIZE DAMP, CHORUS RATE
                                                          * DEPTH): mod.c macro_master, fx.c GFX() */
-static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE", "LOFI", "-", "VOICE", "-", "WHEEL", "-", "-",
+static const char *const N_ENGNAME[] = {"ANALOG", "-", "PHASE", "LOFI", "-", "VOICE", "-", "WHEEL", "-", "-",
                                              "DRUM", "NOISE", "FM6", "-", "ANIMAL", "DRUM-LAB", "INDUSTRIAL", "BRASS"};   /* Stage 20B: keep G_ENGSEL's enum aligned with ENGINES[15]. */
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}
@@ -134,9 +134,7 @@ static const param_desc_t TP[P_COUNT] = {
                  [P_M##k##AMT] = PD("AMT" #k, F_BIPCT, -64, 63, 0)
     MSLOT(1), MSLOT(2), MSLOT(3), MSLOT(4),
 #undef MSLOT
-/* the OP ENV / OP LEVEL values of DIGITAL (ids 61..80): with FELUCCA_FM4 its operator envelopes; without it
- * inert, on no page and in no editor layout, read only when a DIGITAL sound converts (fm4_convert.c). Their labels
- * stay: the editor's library files key parameters by label ("ATK#2" ..), so an old file's values still find them */
+/* Stable parameter slots 61..80; reused by current controls. Keep layout and defaults. */
 #define FMOP(k) [P_FM##k##_ATK] = PD("ATK", F_TIME, 0, 127, 0), \
                 [P_FM##k##_DEC] = PD("DEC", F_TIME, 0, 127, 0), \
                 [P_FM##k##_SUS] = PD("SUS", F_PCT, 0, 127, 127), \
@@ -279,9 +277,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     }
     if (id == P_LRTRG && ENGINES[eng_idx(t->eng_req)] == &ENG_LOFI)   /* (0.6.12) LOFI's RTRG in DIGITAL's slot */
         return &LOFI_RTRG;
-    if (id == P_TCHAN && !(FELUCCA_FM4 && t->eng_req % NENGINES == ENGI_DIGITAL))   /* (0.6.37) SHIFT's CHANCE */
+    if (id == P_TCHAN)   /* (0.6.37) SHIFT's CHANCE */
         return &TRK_CHANCE;
-    if (!(FELUCCA_FM4 && t->eng_req % NENGINES == ENGI_DIGITAL))   /* (0.6.43) MUTATE's four */
         switch (id) {
         case P_MSND: return &MUT_DESC[0];
         case P_MPAT: return &MUT_DESC[1];

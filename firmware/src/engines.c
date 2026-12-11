@@ -19,10 +19,6 @@
 #include "eng_drumind.c"        /* DRUM-IND: non-tonal noise-driven factory kit */
 #include "eng_noise.c"
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0) */
-#include "fm4_convert.c"        /* DIGITAL's tables, and its sounds -> FM6 */
-#if FELUCCA_FM4
-#include "eng_digital.c"        /* DIGITAL: four-operator FM (retired; FELUCCA_FM4=1 builds it) */
-#endif
 
 /* PHYS (engine 9): retired in TONIC (its 50 KB of voice state went to the song and the drums); SAMPLE (4), GRAIN (8) and
  * SLICE (13): retired in JIANT; ANIMAL (14): retired in MASHINA (core.h eng_gone). The numbers stay reserved, as DIGITAL's: the stores name engines by
@@ -52,11 +48,7 @@ static const engine_t ENG_GONE = {
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
     &ENG_ANALOG,                 /* 0 */
-#if FELUCCA_FM4
-    &ENG_DIGITAL,                /* 1 (ENGI_DIGITAL) */
-#else
-    &ENG_FM4_GONE,               /* 1: reserved (DIGITAL, retired: its sounds convert to FM6, fm4_convert.c) */
-#endif
+    &ENG_GONE,                   /* 1: reserved */
     &ENG_PHASE,                  /* 2 */
     &ENG_LOFI,                   /* 3 */
     &ENG_GONE,                   /* 4: reserved (SAMPLE, retired in JIANT) */
@@ -125,24 +117,21 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if !MASHINA_SYNTH_ONLY
     ENGI_DRUMIND,                /* append: keep all previous Program Changes */
 #endif
-#if FELUCCA_FM4
-    ENGI_DIGITAL,                /* DIGITAL (retired, FELUCCA_FM4 builds only): after the rest */
-#endif
 };
 
-/* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them
+/* the engines one can pick (retired IDs excluded), in ENGINE_ORDER: eng_ok(e), the n-th of them
  * eng_vis(n), e's place among them eng_rank(e), the next / previous one eng_step(e, dir) (wraps) */
-static int eng_ok(uint32_t e) { return e < NENGINES && (FELUCCA_FM4 || e != ENGI_DIGITAL) && !eng_gone(e); }
-/* the engine a stored engine number plays on: DIGITAL (without FELUCCA_FM4) FM6, a retired one ANALOG, a bad number ANALOG */
+static int eng_ok(uint32_t e) { return e < NENGINES && !eng_gone(e); }
+/* the engine a stored engine number plays on: retired or invalid IDs map to ANALOG */
 static uint32_t eng_live(uint32_t e)
 {
-    return e >= NENGINES ? 0u : eng_gone(e) ? ENGI_PHYS_TO : !eng_ok(e) ? ENGI_FM6 : e;
+    return e >= NENGINES || eng_gone(e) ? ENGI_PHYS_TO : e;
 }
 static uint32_t eng_vis(uint32_t n) { return ENGINE_ORDER[n % NENG_SHOWN]; }
 static uint32_t eng_rank(uint32_t e)
 {
     uint32_t n;
-    e = eng_live(e);                             /* (DIGITAL: FM6, PHYS: ANALOG) */
+    e = eng_live(e);                             /* (retired engines: ANALOG) */
     for (n = 0; n < NENG_SHOWN && ENGINE_ORDER[n] != e; n++)
         ;
     return n < NENG_SHOWN ? n : 0u;

@@ -3454,8 +3454,7 @@ static void ui_draw_body(uint32_t counting)
         lz_frame_end();
         return;
     }
-    if (!ui.home && !page_visible(ui.page)) {          /* an OP page of a track that is not DIGITAL (without
-                                                         * FELUCCA_FM4: any track): EDIT 1 */
+    if (!ui.home && !page_visible(ui.page)) {          /* return from a hidden page to EDIT 1 */
         ui.page = (uint8_t)page_first(FAM_EDIT);
         page_entered();
     }

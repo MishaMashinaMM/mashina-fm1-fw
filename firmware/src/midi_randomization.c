@@ -8,8 +8,7 @@
 static int random_melodic_engine(uint32_t e)
 {
     return e != ENGI_DRUM && e != ENGI_DRUMLAB &&
-           e != ENGI_DRUMAC && e != ENGI_DRUMIND && !eng_gone(e) &&
-           (FELUCCA_FM4 || e != ENGI_DIGITAL);
+           e != ENGI_DRUMAC && e != ENGI_DRUMIND && !eng_gone(e);
 }
 static int random_sound_param(const track_t *t, uint32_t id)
 {
