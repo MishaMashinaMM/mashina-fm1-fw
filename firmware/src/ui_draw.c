@@ -3032,12 +3032,22 @@ static void draw_drum_perf(void)
  * This is audio render work, not whole-chip/foreground utilization. */
 #define MON_TRACKS 4u
 static uint8_t monitor_prof_saved, monitor_prof_seq, monitor_prof_ready;
+#if MASHINA_RENDER_EXPERIMENT
+/* A knob action updates only the changed row and footer, never clears
+ * the whole display. Keep feedback visible even if a change is refused. */
+enum { MON_MODE_FULL=1, MON_MODE_SHARED, MON_MODE_BUSY, MON_MODE_UNSUPPORTED };
+static uint8_t monitor_mode_notice, monitor_mode_track;
+static uint32_t monitor_mode_ms;
+#endif
 static void monitor_profile_enter(void)
 {
     fm1_irq_off();
     monitor_prof_saved=prf_on;
     monitor_prof_seq=prf_seq;
     monitor_prof_ready=0;
+#if MASHINA_RENDER_EXPERIMENT
+    monitor_mode_notice=0;
+#endif
     if(!prf_on){memset(&prf_cur,0,sizeof prf_cur);prf.halves=0;}
     prf_on=1;
     fm1_irq_on();
@@ -3118,10 +3128,18 @@ static void draw_perf_monitor(int full)
         cv_blit(0,0);
         cv_begin(240,17,T_BG);
         cv_text(4,2,&AF_S,"TR",T_DIM);
+#if MASHINA_RENDER_EXPERIMENT
+        cv_text(20,2,&AF_S,"PRESET",T_DIM);
+        cv_text(88,2,&AF_S,"ENGINE",T_DIM);
+        cv_text(150,2,&AF_S,"MODE",T_DIM);
+        cv_text(189,2,&AF_S,"H/V",T_DIM);
+        cv_text_r(238,2,&AF_S,"CPU",T_DIM,T_BG);
+#else
         cv_text(23,2,&AF_S,"PRESET",T_DIM);
         cv_text(103,2,&AF_S,"ENGINE",T_DIM);
         cv_text(168,2,&AF_S,"H/V",T_DIM);
         cv_text_r(235,2,&AF_S,"CPU%",T_DIM,T_BG);
+#endif
         cv_blit(0,39);
     }
     cv_begin(240,19,T_BG);
@@ -3152,14 +3170,19 @@ static void draw_perf_monitor(int full)
         uint16_t bg=t&1u?RGB(23,23,23):RGB(36,36,36);
         cv_begin(240,23,bg);
         fmt_int(b,(int32_t)t+1);
-#if MASHINA_RENDER_EXPERIMENT
-        str_cpy(b+1,render_shared(tr)?"S":"F",2);
-#endif
         cv_text(4,CAP_IN(S,23),&AF_S,b,T_VALUE);
+#if MASHINA_RENDER_EXPERIMENT
+        cv_text_in(20,CAP_IN(S,23),65,&AF_S,name,T_TEXT,bg);
+        cv_text_in(88,CAP_IN(S,23),59,&AF_S,engine,T_DIM,bg);
+        cv_text_in(150,CAP_IN(S,23),36,&AF_S,render_shared(tr)?"SHR":"FULL",render_shared(tr)?T_ACCENT:T_TEXT,bg);
+        monitor_pair(b,held[t],count[t]);
+        cv_text_in(189,CAP_IN(S,23),29,&AF_S,b,T_TEXT,bg);
+#else
         cv_text_in(23,CAP_IN(S,23),77,&AF_S,name,T_TEXT,bg);
         cv_text_in(103,CAP_IN(S,23),62,&AF_S,engine,T_DIM,bg);
         monitor_pair(b,held[t],count[t]);
         cv_text_in(168,CAP_IN(S,23),39,&AF_S,b,T_TEXT,bg);
+#endif
 #if FELUCCA_DUAL_CORE
         monitor_num(235,CAP_IN(S,23),pct,pct>=30?T_ACCENT:T_TEXT,bg);
 #else
@@ -3200,8 +3223,16 @@ static void draw_perf_monitor(int full)
     cv_text(81,62,&AF_S,"S",T_DIM);monitor_num(151,62,shed>99999?99999:shed,T_TEXT,T_BG);
     cv_text(160,62,&AF_S,"L",T_DIM);monitor_num(235,62,late>99999?99999:late,T_TEXT,T_BG);
 #if MASHINA_RENDER_EXPERIMENT
-    cv_text(5,77,&AF_S,"K1-4: F/S (IDLE)",T_DIM);
-    cv_text_r(235,77,&AF_S,dual?"H/V: HELD/VOX":mc_status(),T_DIM,T_BG);
+    if(monitor_mode_notice && now-monitor_mode_ms<2200u){
+        str_cpy(b,"T",sizeof b);fmt_int(b+1,monitor_mode_track+1);
+        str_cpy(b+str_len(b),monitor_mode_notice==MON_MODE_BUSY?": RELEASE ALL NOTES":
+            monitor_mode_notice==MON_MODE_UNSUPPORTED?": ENGINE FULL ONLY":
+            monitor_mode_notice==MON_MODE_SHARED?": SHARED":": FULL",sizeof b-str_len(b));
+        cv_text(5,77,&AF_S,b,monitor_mode_notice>=MON_MODE_BUSY?T_ACCENT:T_VALUE);
+    }else{
+        cv_text(5,77,&AF_S,"K1-4: FULL / SHR",T_DIM);
+        cv_text_r(235,77,&AF_S,dual?"SHR=SHARED":mc_status(),T_DIM,T_BG);
+    }
 #else
     cv_text(5,77,&AF_S,"PLAY: EXIT",T_DIM);
     cv_text_r(235,77,&AF_S,dual?"H/V: HELD/VOX":mc_status(),T_DIM,T_BG);

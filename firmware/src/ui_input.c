@@ -2321,9 +2321,15 @@ static void ui_input_frame(void)
                     int32_t delta=panel_enc(EN_K1+k);
                     if(delta){
                         fm1_irq_off();
+                        uint32_t supported=trk[k].engine==ENGI_ANALOG || trk[k].engine==ENGI_ATMOS;
                         int ok=render_shared_set(k,delta>0);
                         fm1_irq_on();
-                        if(ok)ui.force=1;
+                        monitor_mode_track=(uint8_t)k;
+                        monitor_mode_notice=ok?(delta>0?MON_MODE_SHARED:MON_MODE_FULL):
+                            (!supported && delta>0?MON_MODE_UNSUPPORTED:MON_MODE_BUSY);
+                        monitor_mode_ms=fm1_ms;
+                        /* Row signature sees the actual mode on next 4 Hz
+                         * refresh. Never set ui.force from the knobs. */
                     }
 #else
                     panel_enc(EN_K1+k);
