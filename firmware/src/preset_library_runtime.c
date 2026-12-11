@@ -16,7 +16,11 @@ static uint32_t ed_diag_project_bank(uint32_t bank);
 #include "preset_library_store.c"
 #include "preset_library_wire.c"
 #if MASHINA_LIBRARY_SLOTS == 96u
+#if MASHINA_SYNTH_ONLY
+#include "mashina_synth_factory_records.h"
+#else
 #include "mashina_factory_records.h"
+#endif
 #endif
 
 _Static_assert(sizeof(up_rec_t) + UPF_PK == LIB_ENTRY,

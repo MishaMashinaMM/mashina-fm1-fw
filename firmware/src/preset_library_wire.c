@@ -39,6 +39,9 @@ static int lib_record_valid(const uint8_t *r)
     uint32_t i;
     if (used != 0xA5u || ver < 1u || ver > 5u || engine >= 21u ||
         np < 8u || np > (ver >= 4u ? 144u : 72u) || !r[4]) return 0;
+#if MASHINA_SYNTH_ONLY
+    if(engine==10u || engine==15u || engine==19u || engine==20u)return 0;
+#endif
     if (ver >= 4u) for (i=0;i<np;i++) if (r[16u+i] > 191u) return 0;
     for (i=0;i<12u;i++) if (r[4u+i] && (r[4u+i] < 32u || r[4u+i] > 126u)) return 0;
     /* A drum sound without its independent full 12-pad companion is NOT

@@ -319,6 +319,10 @@ static const engine_t ENG_DRUMIND = {
         {"CRUNCH",F_PCT,0,127,80,0,0},{"TAIL",F_PCT,0,127,64,0,0}
     },
     .presets=IND_PRESETS,.npresets=NELEM(IND_PRESETS),
+    #if !MASHINA_SYNTH_ONLY
     .note_on=ind_note_on,.render=ind_render,.amp=ind_amp,
+#else
+    .amp=ind_amp,
+#endif
     .knob={P_E0,P_E2,P_E3,P_E5},.poly=NVOICE,.oneshot=1
 };

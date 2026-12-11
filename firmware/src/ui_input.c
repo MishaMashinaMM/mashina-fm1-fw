@@ -2409,7 +2409,7 @@ static void ui_input_frame(void)
         }
         uint32_t disabled = (1u << panel.btn[B_SEQ]) | (1u << panel.btn[B_REC]) |
                             (1u << panel.btn[B_PLAY]);
-        if ((pressed & (1u << panel.btn[B_SEQ])) && !ui.menu && !dlg_on() && !name_on()) {
+        if (!MASHINA_SYNTH_ONLY && (pressed & (1u << panel.btn[B_SEQ])) && !ui.menu && !dlg_on() && !name_on()) {
             ui.drum_map_open ^= 1u;
             ui.drum_map_reset_confirm = 0u;
             if (ui.drum_map_open) ui.drum_perf_open = 0;
@@ -2417,7 +2417,7 @@ static void ui_input_frame(void)
             if (cm_wait == 1u) cm_wait = 0u;
             ui.force = 1u;
         }
-        if ((pressed & (1u << panel.btn[B_PLAY])) && !ui.menu && !dlg_on() && !name_on()) {
+        if (!MASHINA_SYNTH_ONLY && (pressed & (1u << panel.btn[B_PLAY])) && !ui.menu && !dlg_on() && !name_on()) {
             ui.drum_perf_open ^= 1u;
             if (ui.drum_perf_open) ui.drum_map_open = 0;
             cm_ui_open = 0;

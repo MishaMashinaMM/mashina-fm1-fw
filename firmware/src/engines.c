@@ -65,21 +65,37 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_WHEEL,                  /* 7 */
     &ENG_GONE,                   /* 8: reserved (GRAIN, retired in JIANT) */
     &ENG_GONE,                   /* 9: reserved (PHYS, retired in TONIC: its sounds play as ANALOG) */
+#if MASHINA_SYNTH_ONLY
+    &ENG_GONE, /* retired percussion ID */
+#else
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
+#endif
     &ENG_NOISE,                  /* 11 */
     &ENG_FM6,                    /* 12 (ENGI_FM6) */
     &ENG_GONE,                   /* 13: reserved (SLICE, retired in JIANT) */
     &ENG_GONE,                   /* 14: reserved (ANIMAL retired; old patches become ANALOG) */
+#if MASHINA_SYNTH_ONLY
+    &ENG_GONE, /* retired percussion ID */
+#else
     &ENG_DRUMLAB,                /* 15: append-only; does not renumber saved engines */
+#endif
     &ENG_INDUSTRIAL,             /* 16: playable industrial bass/lead synth */
     &ENG_BRASS,                  /* 17: reed/brass lead synth, append-only */
     &ENG_ATMOS,                  /* 18: polyphonic evolving pad synth */
+#if MASHINA_SYNTH_ONLY
+    &ENG_GONE, /* retired percussion ID */
+#else
     &ENG_DRUMAC,                 /* 19: append-only acoustic drum engine */
+#endif
+#if MASHINA_SYNTH_ONLY
+    &ENG_GONE, /* retired percussion ID */
+#else
     &ENG_DRUMIND,                /* 20: append-only industrial percussion */
+#endif
 };
 
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
-static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
+static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES && !eng_retired_drum(e) ? e : 0u; }
 
 /* Factory preset global browsing order and PROGRAM CHANGE numbering.
  * ANALOG is first: its 20 imported user-bank sounds occupy global positions
@@ -89,18 +105,26 @@ static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
  * list's global positions. */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_ANALOG,                 /* global factory positions 1..20: imported ANALOG sounds */
+#if !MASHINA_SYNTH_ONLY
     ENGI_DRUM,                   /* DRUM (DRUM-X) */
+#endif
     ENGI_VOICE,                  /* VOICE */
     ENGI_LOFI,                   /* LOFI */
     ENGI_FM6,                    /* FM6 */
     ENGI_PHASE, ENGI_WHEEL,      /* PHASE WHEEL */
     ENGI_NOISE,                  /* NOISE */
+#if !MASHINA_SYNTH_ONLY
     ENGI_DRUMLAB,                /* append: keeps established startup/order stable */
+#endif
     ENGI_INDUSTRIAL,             /* append without disturbing existing Program Changes */
     ENGI_BRASS,                  /* append after INDUSTRIAL */
     ENGI_ATMOS,                  /* append: preserve earlier Program Changes */
+#if !MASHINA_SYNTH_ONLY
     ENGI_DRUMAC,                 /* append: preserve earlier Program Changes */
+#endif
+#if !MASHINA_SYNTH_ONLY
     ENGI_DRUMIND,                /* append: keep all previous Program Changes */
+#endif
 #if FELUCCA_FM4
     ENGI_DIGITAL,                /* DIGITAL (retired, FELUCCA_FM4 builds only): after the rest */
 #endif
@@ -177,7 +201,12 @@ static const struct {
  * power_sound_of: no DIST CHOR DLY REV send, the effects are the player's to add) */
 #define TRK_PR_VOICE 9u          /* SINGER EN (eng_formant.c FORMANT_PRESETS) */
 #define TRK_PR_ANALOG 14u        /* FAT BASS (eng_analog.c) */
-static const uint8_t TRK_DEF[NPART][3] = {{ENGI_DRUM, 0, 0}, {ENGI_VOICE, TRK_PR_VOICE, 0}, {ENGI_NOISE, 0, 0},
+static const uint8_t TRK_DEF[NPART][3] = {
+#if MASHINA_SYNTH_ONLY
+    {ENGI_ANALOG,0,0},
+#else
+    {ENGI_DRUM,0,0},
+#endif {ENGI_VOICE, TRK_PR_VOICE, 0}, {ENGI_NOISE, 0, 0},
                                           {ENGI_LOFI, 0, 0}, {ENGI_ANALOG, TRK_PR_ANALOG, 0}, {ENGI_FM6, 0, 0}};
 /* DRUM-X (first kit), SINGER EN, NOISE first sound, BYTEBEAT, FAT BASS, TINE EP */
 /* the parts at power-on through 0.9.8 (the same columns): what an old project's tracks it had no room for load as

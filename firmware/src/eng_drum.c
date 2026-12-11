@@ -778,8 +778,12 @@ static const engine_t ENG_DRUM = {
     },
     .presets = DRUM_PRESETS,
     .npresets = NELEM(DRUM_PRESETS),
+    #if !MASHINA_SYNTH_ONLY
     .note_on = drum_note_on,
     .render = drum_render,
+#else
+    
+#endif
     .amp = drum_amp,
     .knob = {P_E0, P_E1, P_E2, P_E3},
     .poly = DV_NLANE12,

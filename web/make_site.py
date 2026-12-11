@@ -227,7 +227,7 @@ def main(pkg, version, out, prev=None):
             shutil.copy(HERE / "emu" / f, library / "emu" / f)
         shutil.copy(HERE.parent / "build/host/factory-drum-records.json", library / "factory-drum-records.json")
         if (HERE / "factory-final-library.json").exists():
-            shutil.copy(HERE / "factory-final-library.json", library / "factory-final-library.json")
+            shutil.copy(HERE / "factory-synth-library.json", library / "factory-final-library.json")
         # The engineering lab is not part of the public manager. Keep the
         # DOM element for its harmless event binding, but do not expose a link.
         public_manager = library / "index.html"

@@ -1726,10 +1726,14 @@ static uint32_t library_factory_at(uint32_t n, uint32_t *k)
         }
         n -= count;
     }
+#if MASHINA_SYNTH_ONLY
+    if(n<NELEM(drum_engine)){*k=preset_nth(&ENG_ANALOG,n);return ENGI_ANALOG;}
+#else
     if (n < NELEM(drum_engine)) {
         *k = preset_nth(ENGINES[drum_engine[n]], drum_index[n]);
         return drum_engine[n];
     }
+#endif
 #else
     uint32_t round, r;
     for (round = 0; round < LIB_FACTORY_SLOTS; round++)

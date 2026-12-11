@@ -114,6 +114,9 @@
 #ifndef FELUCCA_NO_SEQUENCER
 #define FELUCCA_NO_SEQUENCER 1  /* JIANT LIVE DRUMS: live-only by default; 0 for legacy compatibility tests */
 #endif
+#ifndef MASHINA_SYNTH_ONLY
+#define MASHINA_SYNTH_ONLY FELUCCA_NO_SEQUENCER
+#endif
 #if FELUCCA_NO_SEQUENCER && FELUCCA_SEQ_PROBE
 #error "Select either FELUCCA_NO_SEQUENCER or FELUCCA_SEQ_PROBE, not both"
 #endif

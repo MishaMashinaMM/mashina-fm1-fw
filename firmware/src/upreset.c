@@ -75,7 +75,7 @@ static int up_valid(const up_rec_t *r)
     return 1;
 }
 
-static int up_used(uint32_t k) { return k < UP_SLOTS && up_valid(up_rec(k)); }
+static int up_used(uint32_t k) { return k < UP_SLOTS && up_valid(up_rec(k)) && !eng_retired_drum(up_rec(k)->engine); }
 
 static int up_grid(const up_rec_t *r) { return r->ver == 3u || r->ver == UP_VER_GRID; }
 static int16_t up_value(const up_rec_t *r, uint32_t k) { return r->ver >= 4u ? (int16_t)r->packed[k] - 64 : r->p[k]; }

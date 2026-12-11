@@ -22,6 +22,9 @@ _Static_assert(NVOICE >= VOICE_LEGACY_SLOTS && NVOICE <= 16u, "voice slot capaci
 #ifndef MASHINA_RENDER_EXPERIMENT
 #define MASHINA_RENDER_EXPERIMENT FELUCCA_NO_SEQUENCER
 #endif
+#ifndef MASHINA_SYNTH_ONLY
+#define MASHINA_SYNTH_ONLY 0
+#endif
 #define NPART 6                  /* synth parts: tracks 1..6 (JIANT 0.6: was 4) */
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 #define NSTEP 64
@@ -32,7 +35,7 @@ _Static_assert(NVOICE >= VOICE_LEGACY_SLOTS && NVOICE <= 16u, "voice slot capaci
 #endif
 #define NENGINES 21              /* append-only: engine 20 DRUM-IND */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 6)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 6 - 4*MASHINA_SYNTH_ONLY)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER (PHYS 9, and in
                                                 * JIANT SAMPLE 4, GRAIN 8, SLICE 13 and ANIMAL 14: retired) */
 /* (JIANT 0.6.71) the second core (hal/fm1_multicore.h; fx.c mix_block hands it some synth tracks). MC_CPU(): the core
@@ -249,9 +252,13 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
  * 27 KB of RAM went to DRUM-X and the effects; ANIMAL is now retired). Their numbers stay reserved (engines.c ENG_GONE), never offered; a sound
  * of theirs that arrives -- a project, a user preset, the editor -- plays as ANALOG's first preset (SAMPLE's old PERC
  * set as DRUM first: drum_from_perc) */
+static inline int eng_retired_drum(uint32_t e)
+{
+    return MASHINA_SYNTH_ONLY && (e==ENGI_DRUM || e==ENGI_DRUMLAB || e==ENGI_DRUMAC || e==ENGI_DRUMIND);
+}
 static inline int eng_gone(uint32_t e)
 {
-    return e == ENGI_PHYS || e == ENGI_SAMPLE || e == ENGI_GRAIN || e == ENGI_SLICE || e == ENGI_TRIO || e == ENGI_ANIMAL;
+    return eng_retired_drum(e) || e == ENGI_PHYS || e == ENGI_SAMPLE || e == ENGI_GRAIN || e == ENGI_SLICE || e == ENGI_TRIO || e == ENGI_ANIMAL;
 }
 /* (JIANT 0.4) a sound stored before 0.4 -> today's E values, in place: LOFI (3) {.., SWP, VIB, ARP, TONE} -> {.., CUT
  * (its TONE), VIB, BEND 0, MASK 0}; ANALOG (0) KTR -> INT 0 (the key tracking fixed at its old default). Projects

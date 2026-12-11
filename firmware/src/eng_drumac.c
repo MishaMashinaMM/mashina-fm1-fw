@@ -571,8 +571,12 @@ static const engine_t ENG_DRUMAC = {
     },
     .presets = AC_PRESETS,
     .npresets = NELEM(AC_PRESETS),
+    #if !MASHINA_SYNTH_ONLY
     .note_on = ac_note_on,
     .render = ac_render,
+#else
+    
+#endif
     .amp = ac_amp,
     .knob = {P_E1, P_E2, P_E3, P_E5},
     .poly = NVOICE,

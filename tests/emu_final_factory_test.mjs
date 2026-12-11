@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const archive=JSON.parse(readFileSync("factory/final-performance.json"));
+if(process.env.MASHINA_SYNTH_ONLY==="1"){
+  const synth=JSON.parse(readFileSync("web/factory-synth-library.json")).records;
+  assert.equal(synth.length,96);
+  assert.deepEqual(synth.slice(0,85),archive.libraryPresets.slice(0,85));
+  assert.ok(synth.every(r=>![10,15,19,20].includes(r[2])));
+  archive.libraryPresets=synth;
+}
 const {instance}=await WebAssembly.instantiate(readFileSync("build/emu/felucca.wasm"),{});
 const e=instance.exports;
 e.web_nor_erase();e.web_boot();
