@@ -3144,12 +3144,18 @@ static void draw_perf_monitor(int full)
         sig=(sig^tr->engine)*16777619u;
         sig=(sig^pct)*16777619u;sig=(sig^count[t])*16777619u;
         sig=(sig^held[t])*16777619u;
+#if MASHINA_RENDER_EXPERIMENT
+        sig=(sig^render_shared(tr))*16777619u;
+#endif
         if(!full && old_row[t]==sig)continue;
         old_row[t]=sig;
         uint16_t bg=t&1u?RGB(23,23,23):RGB(36,36,36);
         cv_begin(240,23,bg);
         fmt_int(b,(int32_t)t+1);
-        cv_text(5,CAP_IN(S,23),&AF_S,b,T_VALUE);
+#if MASHINA_RENDER_EXPERIMENT
+        str_cpy(b+1,render_shared(tr)?"S":"F",2);
+#endif
+        cv_text(4,CAP_IN(S,23),&AF_S,b,T_VALUE);
         cv_text_in(23,CAP_IN(S,23),77,&AF_S,name,T_TEXT,bg);
         cv_text_in(103,CAP_IN(S,23),62,&AF_S,engine,T_DIM,bg);
         monitor_pair(b,held[t],count[t]);
@@ -3193,8 +3199,13 @@ static void draw_perf_monitor(int full)
     cv_text(5,62,&AF_S,"K",T_DIM);monitor_num(73,62,killed>99999?99999:killed,T_TEXT,T_BG);
     cv_text(81,62,&AF_S,"S",T_DIM);monitor_num(151,62,shed>99999?99999:shed,T_TEXT,T_BG);
     cv_text(160,62,&AF_S,"L",T_DIM);monitor_num(235,62,late>99999?99999:late,T_TEXT,T_BG);
+#if MASHINA_RENDER_EXPERIMENT
+    cv_text(5,77,&AF_S,"K1-4: F/S (IDLE)",T_DIM);
+    cv_text_r(235,77,&AF_S,dual?"H/V: HELD/VOX":mc_status(),T_DIM,T_BG);
+#else
     cv_text(5,77,&AF_S,"PLAY: EXIT",T_DIM);
     cv_text_r(235,77,&AF_S,dual?"H/V: HELD/VOX":mc_status(),T_DIM,T_BG);
+#endif
     cv_blit(0,148);
     ui.force=0;
 }

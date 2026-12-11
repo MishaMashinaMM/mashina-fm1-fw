@@ -2316,7 +2316,19 @@ static void ui_input_frame(void)
                 ui.perf_monitor=0;ui.force=1;
             } else {
                 panel_enc(EN_SELECT);panel_enc(EN_ALGO);panel_enc(EN_PRESET);
-                for (uint32_t k=0;k<4u;k++)panel_enc(EN_K1+k);
+                for (uint32_t k=0;k<4u;k++){
+#if MASHINA_RENDER_EXPERIMENT
+                    int32_t delta=panel_enc(EN_K1+k);
+                    if(delta){
+                        fm1_irq_off();
+                        int ok=render_shared_set(k,delta>0);
+                        fm1_irq_on();
+                        if(ok)ui.force=1;
+                    }
+#else
+                    panel_enc(EN_K1+k);
+#endif
+                }
                 return;
             }
         }

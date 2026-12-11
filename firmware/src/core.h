@@ -19,6 +19,9 @@
 #define NVOICE VOICE_LEGACY_SLOTS
 #endif
 _Static_assert(NVOICE >= VOICE_LEGACY_SLOTS && NVOICE <= 16u, "voice slot capacity");
+#ifndef MASHINA_RENDER_EXPERIMENT
+#define MASHINA_RENDER_EXPERIMENT FELUCCA_NO_SEQUENCER
+#endif
 #define NPART 6                  /* synth parts: tracks 1..6 (JIANT 0.6: was 4) */
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 #define NSTEP 64

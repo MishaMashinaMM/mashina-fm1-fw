@@ -69,6 +69,24 @@ static void pd_setup(pd_t *b, uint32_t w, uint32_t dcw)
     b->x = x;
 }
 
+#if MASHINA_RENDER_EXPERIMENT
+typedef struct {uint32_t key;pd_t pd;} render_pd_cache_t;
+static render_pd_cache_t render_pd_cache[2][4];
+static __attribute__((noinline)) void pd_setup_cached(pd_t *p,uint32_t w,uint32_t dcw)
+{
+    uint32_t key=1u+(w<<16)+dcw;
+    render_pd_cache_t *entry=&render_pd_cache[MC_CPU()&1u][w&3u];
+    if(entry->key!=key){
+        /* pd_setup writes only the fields relevant to its waveform. */
+        pd_setup(&entry->pd,w,dcw);
+        entry->key=key;
+    }
+    *p=entry->pd;
+}
+#else
+#define pd_setup_cached pd_setup
+#endif
+
 /* one sample at phase ph (16 bit): bipolar Q15 */
 static int32_t pd_wave(const pd_t *b, uint32_t ph)
 {
@@ -160,12 +178,12 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         mf = (pos & 255) << 8;
         dmf = (p0 >> 8) == (pos >> 8) ? (mf - ((p0 & 255) << 8)) / (int32_t)(n ? n : 1u) : 0;   /* (a wave crossed: no ramp) */
         mf -= dmf * (int32_t)n;                              /* (from the last block's) */
-        pd_setup(&bm, (w1 + 1u) & 7u, dcw);
+        pd_setup_cached(&bm, (w1 + 1u) & 7u, dcw);
     }
-    pd_setup(&b1, w1, dcw);
+    pd_setup_cached(&b1, w1, dcw);
     const pd_t *alt=&b1;
     if(w2 && w2-1u!=w1){
-        pd_setup(&b2,w2-1u,dcw);
+        pd_setup_cached(&b2,w2-1u,dcw);
         alt=&b2;
     }
     /* Even with FB=0, retain the two previous samples for future ramps. */

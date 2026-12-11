@@ -154,6 +154,20 @@ int main(void)
         bad += check("monitor restores the previous profiling setting", prf_on==monitor_prof_saved);
         hold(B_PLAY);
         bad += check("PLAY hold reopens monitor", ui.perf_monitor);
+#if MASHINA_RENDER_EXPERIMENT
+        {
+            /* Non-drum render selector is accessible only on idle tracks. */
+            set_engine_of(&trk[0],ENGI_ANALOG);trk[0].engine=trk[0].eng_req;
+            trk[0].xf_on=0;
+            for(uint32_t j=0;j<NVOICE;j++)trk[0].v[j].active=0;
+            turn(EN_K1,1);
+            bad+=check("monitor K1 right selects shared filter",render_shared(&trk[0]));
+            turn(EN_K1,-1);
+            bad+=check("monitor K1 left restores full rendering",!render_shared(&trk[0]));
+            set_engine_of(&trk[0],ENGI_DRUMLAB);trk[0].engine=trk[0].eng_req;
+            trk[0].xf_on=0;
+        }
+#endif
         press(B_SEQ);
         bad += check("SEQ exits monitor and opens normal map", !ui.perf_monitor && ui.drum_map_open);
         press(B_SEQ);

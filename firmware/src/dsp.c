@@ -100,6 +100,38 @@ static inline void tsvf_coef(tsvf_t *c, int32_t cut, int32_t reso)   /* reso 0..
     tsvf_coef_k(c, cut, 8192 - reso * 7600 / 127);
 }
 
+#if MASHINA_RENDER_EXPERIMENT
+/* Exact coefficient memoization. Four direct-mapped entries per core,
+ * keyed by effective cutoff and resonance, not the stored patch.
+ * No cache sharing between parallel voices on opposite cores. */
+typedef struct { uint32_t key; tsvf_t coef; } render_svf_cache_t;
+static render_svf_cache_t render_svf_cache[2][4];
+static __attribute__((noinline)) void tsvf_coef_cached(tsvf_t *c,int32_t cut,int32_t res)
+{
+    if ((uint32_t)res>127u) {tsvf_coef(c,cut,res);return;}
+    cut=clamp(cut,0,127<<8);
+    uint32_t key=1u+((uint32_t)cut<<7)+(uint32_t)res;
+    render_svf_cache_t *entry=&render_svf_cache[MC_CPU()&1u][((uint32_t)(cut>>8)^(uint32_t)res)&3u];
+    if(entry->key!=key){
+        tsvf_coef(&entry->coef,cut,res);
+        entry->key=key;
+    }
+    *c=entry->coef;
+}
+/* RAM-only test setting. Engine dispatch reads this while the audio
+ * job runs; foreground changes it only with audio interrupts masked. */
+static uint8_t render_shared_request[NPART];
+static inline int render_shared(const track_t *t)
+{
+    uint32_t k=(uint32_t)(t-trk);
+    return k<NPART && render_shared_request[k] &&
+        (t->engine==ENGI_ANALOG || t->engine==ENGI_ATMOS);
+}
+#else
+#define tsvf_coef_cached tsvf_coef
+#define render_shared(t) 0
+#endif
+
 static inline int32_t tsvf_lp(const tsvf_t *c, int32_t in, int32_t *ic1, int32_t *ic2)
 {
     int32_t v3 = in - *ic2;

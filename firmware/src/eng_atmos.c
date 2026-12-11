@@ -64,7 +64,8 @@ static void atmos_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
      * rhythmic movement at high settings, without extra modulation voices. */
     uint32_t motion_inc = 1500u + (uint32_t)p[AT_MOTION] * (uint32_t)p[AT_MOTION] * 30u;
     tsvf_t flt;
-    tsvf_coef(&flt, ((int32_t)p[P_E4] << 8) + m->cutoff, p[P_E5]);
+    const int shared=render_shared(t);
+    if(!shared)tsvf_coef_cached(&flt,((int32_t)p[P_E4]<<8)+m->cutoff,p[P_E5]);
     for (i = 0; i < n; i++) {
         int32_t a = atmos_osc(wave, ph, inc);
         int32_t b=(morph||flow||density)?atmos_osc((wave+1u)&3u,ph2,inc2):0;
@@ -80,7 +81,8 @@ static void atmos_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         s = mulq15(s, 32767 - density / 2) + mulq15(b, density / 2);
         if (texture) s += mulq15((int32_t)(noise32(&seed) >> 17) - 16384, texture);
         if (shimmer) s += mulq15(osc_sine(ph + (ph << 1)), shimmer);
-        s = tsvf_lp(&flt, s >> 1, &ic1, &ic2) << 1;
+        if(!shared)s=tsvf_lp(&flt,s>>1,&ic1,&ic2)<<1;
+        else s=clamp(s,-32768,32767);
         /* Unipolar amplitude sweep: at BREATH=0 unity, at 127 near silence
          * at the trough. Keep the upper end bounded to avoid sign inversion. */
         int32_t attenuation = ((lfo + 32767) * breath) >> 16;

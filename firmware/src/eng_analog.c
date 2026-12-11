@@ -72,7 +72,8 @@ static __attribute__((noinline)) void analog_morph(track_t *t, voice_t *v, int32
     int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 2);
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     tsvf_t flt;
-    tsvf_coef(&flt, cut, p[P_E5]);
+    const int shared=render_shared(t);
+    if(!shared)tsvf_coef_cached(&flt,cut,p[P_E5]);
     int32_t dq = ((mpos1 - mpos0) << 8) / (int32_t)(n ? n : 1u);
     for (i = 0; i < n; i++) {
         int32_t mpos = mpos0 + ((dq * (int32_t)i) >> 8);
@@ -84,7 +85,8 @@ static __attribute__((noinline)) void analog_morph(track_t *t, voice_t *v, int32
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);
-        out[i] += voice_amp(soft_knee(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), 16000) << 1, m, i) << 1;
+        int32_t y=shared?(s>>1):svf_mode(&flt,s>>1,&ic1,&ic2,ft,kd);
+        out[i]+=voice_amp(soft_knee(y,16000)<<1,m,i)<<1;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -112,7 +114,8 @@ static __attribute__((noinline)) void analog_ext(track_t *t, voice_t *v, int32_t
     int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 2);
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     tsvf_t flt;
-    tsvf_coef(&flt, cut, p[P_E5]);
+    const int shared=render_shared(t);
+    if(!shared)tsvf_coef_cached(&flt,cut,p[P_E5]);
     r = 16u + (uint32_t)det + (wave != AW_SAW3 ? (uint32_t)(mx * 64 / (127 << 8)) : 0u);   /* SYNC / RING: osc 2 at r / 16
                                                          * of osc 1 (1 .. 8.9; 0.6.81: MORPH up to 4 more) */
     inc2 = wave == AW_SAW3 ? fine_pitch_inc(cents_inc(m->pitch16 + p[P_E7] * 16, det, 0), m->fine) : (inc1 >> 4) * r;   /* (SAW3: osc 2 at INT) */
@@ -148,7 +151,8 @@ static __attribute__((noinline)) void analog_ext(track_t *t, voice_t *v, int32_t
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);
-        out[i] += voice_amp(soft_knee(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), 16000) << 1, m, i) << 1;
+        int32_t y=shared?(s>>1):svf_mode(&flt,s>>1,&ic1,&ic2,ft,kd);
+        out[i]+=voice_amp(soft_knee(y,16000)<<1,m,i)<<1;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -174,7 +178,8 @@ static __attribute__((noinline)) void analog_render(track_t *t, voice_t *v, int3
     int32_t nz = noise * 200, drv = p[P_E6];
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1];                  /* state in locals: out[] may alias v->s[] */
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
-    tsvf_coef(&flt, cut, p[P_E5]);
+    const int shared=render_shared(t);
+    if(!shared)tsvf_coef_cached(&flt,cut,p[P_E5]);
     for (i = 0; i < n; i++) {
         int32_t a=wave==4?osc_pulse(ph0,inc1,pw):an_osc(wave,ph0,inc1);
         int32_t b=m2?(wave==4?osc_pulse(ph1,inc2,pw):an_osc(wave,ph1,inc2)):0;
@@ -186,7 +191,8 @@ static __attribute__((noinline)) void analog_render(track_t *t, voice_t *v, int3
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);   /* pre-shifts: drive is up to 3x, no overflow */
-        {   /* filter, linear up to half scale, then a soft knee (only resonance peaks saturate); soft_knee()
+        if(shared)s=soft_knee(s>>1,16000)<<1;
+        else {   /* filter, linear up to half scale, then a soft knee (only resonance peaks saturate); soft_knee()
              * written out: the host compiler makes this loop 1 % slower with the call */
             int32_t y = tsvf_lp(&flt, s >> 1, &ic1, &ic2), a = y < 0 ? -y : y;
             if (a > 16000) {
