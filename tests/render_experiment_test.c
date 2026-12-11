@@ -72,7 +72,7 @@ static void phase_test(uint32_t eng)
         render_half_request[0]=1;ENGINES[eng]->render(t,&b,y,CTL,&m);
         CHECK(a.ph[0]==b.ph[0]);CHECK(b.ph[0]==m.inc*CTL);
         if(eng==ENGI_ATMOS)CHECK(a.ph[2]==b.ph[2]);
-        CHECK(b.s[7]==y[CTL-1u]);
+        CHECK(b.s[7]==y[CTL-1u]);CHECK(b.vjit==1);
         for(uint32_t i=2;i<CTL;i+=2)CHECK(y[i]==((y[i-1]+y[i+1])>>1));
         /* Very high effective fundamental takes the original full path,
          * retaining pitch rather than wrapping a doubled increment. */
@@ -82,7 +82,7 @@ static void phase_test(uint32_t eng)
         memset(x,0,sizeof x);memset(y,0,sizeof y);
         ENGINES[eng]->render(t,&a,x,CTL,&m);
         render_half_request[0]=1;ENGINES[eng]->render(t,&b,y,CTL,&m);
-        CHECK(!memcmp(x,y,sizeof x));CHECK(a.ph[0]==b.ph[0]);
+        CHECK(!memcmp(x,y,sizeof x));CHECK(a.ph[0]==b.ph[0]);CHECK(b.vjit==0);
     }
     render_half_request[0]=0;
 }
@@ -98,8 +98,49 @@ static void half_coeff(void)
     CHECK(b.a1>0 && b.a2>0 && b.a3>0 && b.a3<8192);
     tsvf_coef_half(&c,127<<8,127);CHECK(!memcmp(&b,&c,sizeof b));
 }
+static void half_weight_test(void)
+{
+    memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
+    memset(render_half_request,0,sizeof render_half_request);
+    host_tracks_init();sys_load=LOAD_FULL;gov_lite=load_tight=0;
+    gov_cap=14;mc_off=0;mc_host_v12=1;
+    for(uint32_t i=0;i<4;i++){
+        track_t *t=&trk[i];host_preset(t,i==3?ENGI_ATMOS:ENGI_ANALOG,0);
+        t->p[P_VOICE]=V_POLY;t->p[P_MUTE]=0;t->p[P_ATK]=0;
+        t->p[P_SUS]=127;t->p[P_AMODE]=0;t->p[P_HVEL]=0;
+        t->p[P_E0]=0;t->p[P_E1]=0;t->p[P_E2]=64;
+        t->p[P_E7]=0;t->p[P_FTYPE]=0;t->p[P_MORPH]=0;
+        t->p[P_TRANS]=t->p[P_GLIDE]=t->p[P_LD_PIT]=t->p[P_ED_PIT]=0;
+        t->mo_cur=t->mo_prev=0;
+        CHECK(render_half_set(i,1));CHECK(voice_weight(t)==(i==3?5u:4u));
+    }
+    /* Four chord events, with render time between them. A fresh voice
+     * pays FULL until the actual half-rate block proves eligibility. */
+    for(uint32_t note=48;note<52;note++){
+        for(uint32_t i=0;i<4;i++)trk_note_on(&trk[i],note,100);
+        voice_work_t before=voice_work(0);
+        CHECK(before.live==(note-48)*13u+17u);
+        CHECK(before.live<=voice_work_limit());
+        for(uint32_t i=0;i<4;i++){int32_t out[CTL];track_render(&trk[i],out,CTL);}
+        voice_work_t after=voice_work(0);
+        CHECK(after.count==(note-47)*4u && after.live==(note-47)*13u);
+    }
+    CHECK(voices_busy()==16 && voice_work(0).live==52u);
+    /* Actual high-note fallback restores original weight, including
+     * release/kill tails. No discount merely from the mode label. */
+    track_t *t=&trk[0];voice_t *v=&t->v[0];
+    CHECK(v->active && voice_actual_weight(t,v)==3u);
+    vmod_t m={0};m.inc=pitch_inc(127*16);m.pitch16=127*16;
+    m.amp0=m.amp1=20000;m.shape=64<<8;
+    int32_t out[CTL]={0};ENGINES[t->engine]->render(t,v,out,CTL,&m);
+    CHECK(v->vjit==0 && voice_actual_weight(t,v)==4u);
+    CHECK(voice_work(0).live==53u);
+    voice_kill(v);CHECK(voice_work(0).live==49u && voice_work(0).work==53u);
+    memset(render_half_request,0,sizeof render_half_request);
+}
 int main(void)
 {
+    half_weight_test();
     caches();half_coeff();phase_test(ENGI_ANALOG);phase_test(ENGI_ATMOS);
     for(uint32_t p=0;p<ENG_ANALOG.npresets;p++)half_test(ENGI_ANALOG,p);
     for(uint32_t p=0;p<ENG_ATMOS.npresets;p++)half_test(ENGI_ATMOS,p);

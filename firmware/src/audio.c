@@ -181,7 +181,11 @@ static void gov_tick(int over, int hot, int under, int shed)
     if(gov_win)gov_win--;
     if(gov_lite&&(under?++gov_lcalm>=1720u:(gov_lcalm=0,0)))gov_lite=0;
     gov_cap=(uint8_t)c;
-    if(c<old)voice_reduce_budget();
+    if(c<old
+#if MASHINA_RENDER_EXPERIMENT
+        || r.live>c*VOICE_REF_COST /* a HALF voice may have fallen back */
+#endif
+        )voice_reduce_budget();
 #else
     uint32_t c = gov_cap > NVOICE + 4u ? NVOICE + 4u : gov_cap;
     if (shed) {

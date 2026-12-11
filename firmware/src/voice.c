@@ -414,6 +414,29 @@ static __attribute__((noinline)) uint32_t voice_weight(const track_t *t)
             return VOICE_REF_COST;
     return 3u;
 }
+/* Last completed render is evidence, unlike a requested track policy.
+ * The existing vjit byte is unused by ANALOG/ATMOS; no pool growth.
+ * Fresh/retriggered notes and crossfades pay the original cost. */
+#if MASHINA_RENDER_EXPERIMENT
+static inline int voice_half_discount(const track_t *t)
+{
+    return render_half(t) && !t->xf_on && t->eng_req==t->engine;
+}
+static inline uint32_t voice_discount_weight(uint32_t base)
+{
+    return base>3u?base-1u:base;
+}
+#endif
+static uint32_t voice_actual_weight(const track_t *t,const voice_t *v)
+{
+    uint32_t w=voice_weight(t);
+#if MASHINA_RENDER_EXPERIMENT
+    if(voice_half_discount(t) && v->vjit==1)w=voice_discount_weight(w);
+#else
+    (void)v;
+#endif
+    return w;
+}
 typedef struct {uint32_t live,work,count;} voice_work_t;
 static voice_work_t voice_work(const voice_t *exclude)
 {
@@ -421,15 +444,26 @@ static voice_work_t voice_work(const voice_t *exclude)
     for(uint32_t p=0;p<NPART;p++){
         const track_t *t=&trk[p];
         uint32_t live=0,work=0;
+#if MASHINA_RENDER_EXPERIMENT
+        uint32_t hl=0,hw=0;
+        int discount=voice_half_discount(t);
+#endif
         for(uint32_t i=0;i<NVOICE;i++){
             const voice_t *v=&t->v[i];
             if(!v->active||v==exclude)continue;
             ++work;
             if(v->stage!=4u)++live;
+#if MASHINA_RENDER_EXPERIMENT
+            if(discount && v->vjit==1){++hw;if(v->stage!=4u)++hl;}
+#endif
         }
         if(work){
             uint32_t w=voice_weight(t);
             r.work+=work*w;r.live+=live*w;r.count+=live;
+#if MASHINA_RENDER_EXPERIMENT
+            uint32_t saving=w-voice_discount_weight(w);
+            r.work-=hw*saving;r.live-=hl*saving;
+#endif
         }
     }
     return r;
@@ -559,7 +593,7 @@ static int voice_admit(track_t *t,voice_t *target,int soft)
         track_t *vp=0;uint32_t k=voice_victim(t,soft,&vp);
         if(k==NVOICE)return 0;
         voice_kill(&vp->v[k]);
-        r.live-=voice_weight(vp);r.count--;
+        r.live-=voice_actual_weight(vp,&vp->v[k]);r.count--;
     }
     return 1;
 }
@@ -574,7 +608,7 @@ static void voice_reduce_budget(void)
         track_t *vp=0;uint32_t k=voice_victim(0,0,&vp);
         if(k==NVOICE)break;
         voice_kill(&vp->v[k]);
-        r.live-=voice_weight(vp);r.count--;
+        r.live-=voice_actual_weight(vp,&vp->v[k]);r.count--;
     }
 }
 #endif
@@ -792,6 +826,9 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         v->env_out = 0;
     }                                                   /* sounding: the attack starts from the current level */
     e->note_on(t, v);
+#if MASHINA_RENDER_EXPERIMENT
+    if(render_half(t))v->vjit=0; /* new note must prove its actual rate */
+#endif
     if (sounding && !e->sampled) {                     /* retrigger / steal: keep phases and filter */
         v->ph[0] = ph0;                                 /* states (resetting them clicks) */
         v->ph[1] = ph1;
@@ -840,6 +877,9 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
             }
         } else {                                            /* legato: new pitch, same envelope */
             v->note = (uint8_t)note;
+#if MASHINA_RENDER_EXPERIMENT
+            if(render_half(t))v->vjit=0;
+#endif
             glide_from_trk(t, v);
             v->pitch16 = ((int32_t)note + trk_trans(t)) * 16 + t->pfx_rpit;
             v->mvel = t->m_vel;
@@ -1450,7 +1490,7 @@ static int render_half_set(uint32_t k,int enabled)
     if(t->xf_on || t->eng_req!=t->engine)return 0;
     for(uint32_t i=0;i<NVOICE;i++)if(t->v[i].active)return 0;
     if(t->engine==ENGI_ANALOG || t->engine==ENGI_ATMOS)
-        for(uint32_t i=0;i<NVOICE;i++)t->v[i].s[7]=0;
+        for(uint32_t i=0;i<NVOICE;i++){t->v[i].s[7]=0;t->v[i].vjit=0;}
     render_half_request[k]=(uint8_t)!!enabled;
     return 1;
 }
@@ -1571,8 +1611,12 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             }
             v->pitch_cur += d > 0 ? (d < st ? d : st) : (-d < st ? d : -st);
         }
-        if (!env && !m.amp0 && v->stage == 2 && !e->sampled)
-            continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
+        if (!env && !m.amp0 && v->stage == 2 && !e->sampled) {
+#if MASHINA_RENDER_EXPERIMENT
+            if(render_half(t))v->vjit=0;
+#endif
+            continue;
+        }                                   /* held at a silent sustain (SUS 0): nothing to render */
         pitch = v->pitch_cur + t->pfx_pit + tune + bend16 + lfo_pitch + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);

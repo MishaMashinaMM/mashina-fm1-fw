@@ -164,9 +164,11 @@ static void atmos_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, 
     v->s[1] = ic2;
     v->s[2] = seed;
     v->s[7] = prev;
+    v->vjit = 1;
 }
 static void atmos_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)
 {
+    if(render_half(t))v->vjit=0;
     if(render_half(t) && n==CTL)atmos_render_half(t,v,out,n,m);
     else atmos_render(t,v,out,n,m);
 }

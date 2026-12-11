@@ -245,6 +245,7 @@ static __attribute__((noinline)) void analog_morph_half(track_t *t, voice_t *v, 
     v->s[1] = ic2;
     v->s[2] = nst;
     v->s[7] = prev;
+    v->vjit = 1; /* actual HALF block, not merely requested */
 }
 
 static __attribute__((noinline)) void analog_ext_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -311,6 +312,7 @@ static __attribute__((noinline)) void analog_ext_half(track_t *t, voice_t *v, in
     v->s[1] = ic2;
     v->s[2] = nst;
     v->s[7] = prev;
+    v->vjit = 1; /* actual HALF block, not merely requested */
 }
 
 static __attribute__((noinline)) void analog_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -363,6 +365,7 @@ static __attribute__((noinline)) void analog_render_half(track_t *t, voice_t *v,
     v->s[1] = ic2;
     v->s[2] = nst;
     v->s[7] = prev;
+    v->vjit = 1; /* actual HALF block, not merely requested */
 }
 #endif
 
@@ -372,6 +375,7 @@ static void analog_dispatch(track_t *t, voice_t *v, int32_t *out, uint32_t n, co
 {
     int32_t m1 = an_mpos(t->p, t->mo_cur, m), m0 = an_mpos(t->p, t->mo_prev, m);
 #if MASHINA_RENDER_EXPERIMENT
+    if(render_half(t))v->vjit=0;
     if(render_half(t) && n==CTL){
         if(m1>=0 || m0>=0){
             int32_t base=(int32_t)t->p[P_E0]*256;
