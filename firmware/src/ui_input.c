@@ -2310,31 +2310,30 @@ static void ui_input_frame(void)
             if (pressed || ui.menu || dlg_on() || name_on()) {
                 ui.perf_monitor=0;ui.force=1;
             } else {
-                int32_t sel_delta=panel_enc(EN_SELECT);
-                panel_enc(EN_ALGO);panel_enc(EN_PRESET);
+                panel_enc(EN_SELECT);panel_enc(EN_PRESET);
+                int32_t algo_delta=panel_enc(EN_ALGO);
+                int32_t delta=panel_enc(EN_K1);
+                for(uint32_t k=1;k<4u;k++)panel_enc(EN_K1+k);
 #if MASHINA_RENDER_EXPERIMENT
-                if(sel_delta){monitor_bank=(uint8_t)(sel_delta>0);monitor_mode_notice=0;}
-#endif
-                for (uint32_t k=0;k<4u;k++){
-#if MASHINA_RENDER_EXPERIMENT
-                    int32_t delta=panel_enc(EN_K1+k);
-                    uint32_t target=k+4u*monitor_bank;
-                    if(delta && target<NPART){
-                        fm1_irq_off();
-                        uint32_t supported=render_half_supported(trk[target].engine);
-                        int ok=render_half_set(target,delta>0);
-                        fm1_irq_on();
-                        monitor_mode_track=(uint8_t)target;
-                        monitor_mode_notice=ok?(delta>0?MON_MODE_HALF:MON_MODE_FULL):
-                            (!supported && delta>0?MON_MODE_UNSUPPORTED:MON_MODE_BUSY);
-                        monitor_mode_ms=fm1_ms;
-                        /* Row signature sees the actual mode on next 4 Hz
-                         * refresh. Never set ui.force from the knobs. */
-                    }
-#else
-                    panel_enc(EN_K1+k);
-#endif
+                if(algo_delta){
+                    monitor_track=(uint8_t)clamp((int32_t)monitor_track+(algo_delta>0?1:-1),0,(int32_t)trk_live-1);
+                    monitor_mode_notice=0;
                 }
+                if(delta && monitor_track<trk_live){
+                    uint32_t target=monitor_track;
+                    fm1_irq_off();
+                    uint32_t supported=render_half_supported(trk[target].engine);
+                    int ok=render_half_set(target,delta>0);
+                    fm1_irq_on();
+                    monitor_mode_track=(uint8_t)target;
+                    monitor_mode_notice=ok?(delta>0?MON_MODE_HALF:MON_MODE_FULL):
+                        (!supported && delta>0?MON_MODE_UNSUPPORTED:MON_MODE_BUSY);
+                    monitor_mode_ms=fm1_ms;
+                    /* Only changed rows redraw at the normal refresh cadence. */
+                }
+#else
+                (void)algo_delta;(void)delta;
+#endif
                 return;
             }
         }

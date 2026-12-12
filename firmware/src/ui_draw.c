@@ -3139,7 +3139,7 @@ static uint8_t monitor_prof_saved, monitor_prof_seq, monitor_prof_ready;
 /* A knob action updates only the changed row and footer, never clears
  * the whole display. Keep feedback visible even if a change is refused. */
 enum { MON_MODE_FULL=1, MON_MODE_HALF, MON_MODE_BUSY, MON_MODE_UNSUPPORTED };
-static uint8_t monitor_mode_notice, monitor_mode_track, monitor_bank;
+static uint8_t monitor_mode_notice, monitor_mode_track, monitor_track;
 static uint32_t monitor_mode_ms;
 #endif
 static void monitor_profile_enter(void)
@@ -3149,7 +3149,7 @@ static void monitor_profile_enter(void)
     monitor_prof_seq=prf_seq;
     monitor_prof_ready=0;
 #if MASHINA_RENDER_EXPERIMENT
-    monitor_mode_notice=0;monitor_bank=0;
+    monitor_mode_notice=0;monitor_track=(uint8_t)clamp(song.sel,0,(int32_t)trk_live-1);
 #endif
     if(!prf_on){memset(&prf_cur,0,sizeof prf_cur);prf.halves=0;
 #if MASHINA_RENDER_EXPERIMENT
@@ -3267,7 +3267,7 @@ static void draw_perf_monitor(int full)
         sig=(sig^held[t])*16777619u;sig=(sig^(t<trk_live))*16777619u;
 #if MASHINA_RENDER_EXPERIMENT
         sig=(sig^render_half(tr))*16777619u;
-        sig=(sig^monitor_bank)*16777619u;
+        sig=(sig^(t==monitor_track))*16777619u;
 #endif
         if(!full && old_row[t]==sig)continue;
         old_row[t]=sig;
@@ -3276,7 +3276,7 @@ static void draw_perf_monitor(int full)
         fmt_int(b,(int32_t)t+1);
         cv_text(4,CAP_IN(S,23),&AF_S,b,t<trk_live?T_VALUE:T_DIM);
 #if MASHINA_RENDER_EXPERIMENT
-        if(t/4u==monitor_bank)cv_rect(0,0,2,23,T_ACCENT);
+        if(t==monitor_track)cv_rect(0,0,2,23,T_ACCENT);
 #endif
 #if MASHINA_RENDER_EXPERIMENT
         cv_text_in(20,CAP_IN(S,23),65,&AF_S,name,T_TEXT,bg);
@@ -3321,8 +3321,8 @@ static void draw_perf_monitor(int full)
             monitor_mode_notice==MON_MODE_HALF?": HALF RATE":": FULL",sizeof b-str_len(b));
         cv_text(5,30,&AF_S,b,monitor_mode_notice>=MON_MODE_BUSY?T_ACCENT:T_VALUE);
     }else{
-        cv_text(5,30,&AF_S,monitor_bank?"K1-2: T5-T6":"K1-4: T1-T4",T_VALUE);
-        cv_text_r(235,30,&AF_S,"SELECT: BANK",T_DIM,T_BG);
+        cv_text(5,30,&AF_S,"K1: FULL / 22K",T_VALUE);
+        cv_text_r(235,30,&AF_S,"ALGO: TRACK",T_DIM,T_BG);
     }
 #else
     cv_text(5,30,&AF_S,"PLAY: EXIT",T_DIM);
