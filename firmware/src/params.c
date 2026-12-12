@@ -727,7 +727,7 @@ static const page_t PAGES[] = {
 #if MASHINA_RENDER_EXPERIMENT
     {"FX QUALITY", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF,0xFF,0xFF,0xFF}},
 #endif
-    {"EQ", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}}, /* global 3-band, applied to shared buses before the FX returns */
+    {"EQ", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}}, /* global 3-band: final stereo output in synth-only builds */
     {"SENDS", FAM_TRK, SC_TRACK, GR_TRK, {P_DIST, P_CHOR, P_DLY, P_REV}},   /* GLO > MIX: the track's sends (as FX > SENDS),
                                                          * the six tracks' as bars (ui_graph.c track_col6) */
     /* (0.9.18) SEQ > BAR gone (0.9.2 .. 0.9.17: KNOB 1 the bar, KNOB 2 LEN): the bar is the roll's cursor / strip and

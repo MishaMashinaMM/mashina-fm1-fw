@@ -7,7 +7,7 @@
  * at the full rate while TIME fits, at half or a quarter of it for times up to twice / four times as long (dly_lo):
  * the longest at full rate (DLY_LEN - DLY_EDGE) / FS, the longest of all four times that */
 #include "prof.c"                         /* (0.9.14) MENU > ABOUT > PROFILE's measurements */
-#include "track_eq_dsp.c"                /* shared three-band EQ, after track summing, before global effects */
+#include "track_eq_dsp.c"                /* shared three-band EQ; synth-only build filters the final stereo mix */
 static eq_dsp_t global_eq_state;
 static uint16_t global_eq_tail;         /* allow the low shelf's state to decay after the last note */
 #if MASHINA_RENDER_EXPERIMENT
@@ -1998,7 +1998,13 @@ static void global_eq_block(uint32_t n)
 {
     int8_t gain[EQ_BANDS];
     uint32_t k, i, active, input = 0;
-    int32_t *const bus[EQ_STREAMS] = {mix_l, mix_r, send_c, send_d, send_r, sl_l, sl_r};
+#if MASHINA_SYNTH_ONLY
+    /* Final stereo mix, including wet returns and performance effects.
+     * Keep the existing high-precision shelf and all gain tables. */
+    int32_t *const bus[] = {mix_l, mix_r};
+#else
+    int32_t *const bus[] = {mix_l, mix_r, send_c, send_d, send_r, sl_l, sl_r};
+#endif
     for (k = 0; k < EQ_BANDS; k++)
         gain[k] = (int8_t)clamp(global_eq_gain[k], -15, 15);
     eq_dsp_tick(&global_eq_state, gain, (uint8_t)global_eq_on);
@@ -2008,8 +2014,8 @@ static void global_eq_block(uint32_t n)
         return;
     }
     global_eq_state.was_active = (uint8_t)!!active;
-    for (k = 0; k < EQ_STREAMS; k++) {
-        /* Only presence matters; keep processing every bus and its history. */
+    for (k = 0; k < NELEM(bus); k++) {
+        /* Only presence matters; preserve the active streams' histories. */
         if (!input)
             for (i = 0; i < n; i++)
                 if (bus[k][i]) { input = 1u; break; }
@@ -2429,6 +2435,9 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
         mix_r[i] = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
     }
     perf_block(mix_l, mix_r, n);
+#if MASHINA_SYNTH_ONLY
+    global_eq_block(n); /* after the performance layer, before output protection */
+#endif
     for (i = 0; i < n; i++) {
         int32_t l = mix_l[i], r = mix_r[i];
         master_out(&l, &r);
@@ -2825,7 +2834,11 @@ static __attribute__((noinline)) int master_rest(uint32_t n)
     int32_t a = 0;
     for (i = 0; i < n; i++)
         a |= mix_l[i] | mix_r[i] | wet[i];
-    if (a || dc_l || dc_r || (lev_env >> 11) || ((32768 - lev_g) >> 5) || lev_dg || lim_env > LIM_T || song.g[G_DJF] ||
+    if (a ||
+#if MASHINA_SYNTH_ONLY
+        global_eq_tail ||
+#endif
+        dc_l || dc_r || (lev_env >> 11) || ((32768 - lev_g) >> 5) || lev_dg || lim_env > LIM_T || song.g[G_DJF] ||
         djf.mode)
         return 0;
     if (fx_lowcut)                                      /* (SPEAKER EQ LOWCUT / BASS+: their states can settle off 0, */
@@ -2961,7 +2974,9 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
         pfx_end();                                      /* (DEC- / DEC+ back) */
     if (perf)
         perf_pre(mix_l, mix_r, sl_l, sl_r, send_d, send_r, n);   /* (THROW: the SLICER's bus too) */
-    global_eq_block(n);                                  /* pre-effects: dry, sends and slicer input; once per block */
+#if !MASHINA_SYNTH_ONLY
+    global_eq_block(n); /* historical reference path */
+#endif
     for (i = 0; i < n; i++) {                           /* (0.6.75) the buses' return and sides (the block before's sends); */
         wet[i] = fx_wet[i];                             /* this block's sends for the next */
         mix_l[i] += fx_sl[i];
@@ -3002,9 +3017,22 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
     if (perf) {
         perf_master(out, n);
     } else {
+#if MASHINA_SYNTH_ONLY
+        /* Same gain arithmetic as before, now in the existing planar buffers
+         * so the EQ runs exactly once on the complete output. No new buffers. */
         for (i = 0; i < n; i++) {
+            mix_l[i] = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
+            mix_r[i] = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
+        }
+        global_eq_block(n);
+#endif
+        for (i = 0; i < n; i++) {
+#if MASHINA_SYNTH_ONLY
+            int32_t l = mix_l[i], r = mix_r[i];
+#else
             int32_t l = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
             int32_t r = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
+#endif
             master_out(&l, &r);
             out[2u * i] = l;
             out[2u * i + 1u] = r;

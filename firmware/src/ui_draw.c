@@ -696,6 +696,89 @@ static int engine_edit_grid(void)
  * ui.force still invalidates all cells for page changes, track switches,
  * wake-up, skin changes and explicit full refreshes. */
 static uint32_t grid_cell_sig[4] __attribute__((section(".pool")));
+#if MASHINA_SYNTH_ONLY
+/* Vertical-column renderer ported from MASHINA SYNTH; restricted to GLO EQ.
+ * Same per-column cache, rotated labels, bipolar center and binary toggle. */
+#include "eq_vertical_ui.h"
+/* Rotate the existing monochrome pixel face counterclockwise, not
+ * individual upright letters. Use 2x when the whole label fits. */
+static void eq_label_vertical(const char *label,int32_t x,int32_t top,int32_t height,uint16_t color)
+{
+    const aafont_t *f=&AF_X;
+    int32_t b[4]; text_ink(f,label,b);
+    if(b[2]<=b[0]) return;
+    int32_t length=b[2]-b[0],scale=length*2<=height?2:1;
+    int32_t bottom=top+(height+length*scale)/2-1,pen=0;
+    for(;*label;++label) {
+        aag_t g=ag(f,glyph(f,(uint8_t)*label));
+        const uint8_t *d=f->data+g.off;
+        int32_t gx=((pen+8)>>4)+g.bx-b[0];
+        for(unsigned row=0;row<g.bh;++row)
+            for(unsigned col=0;col<g.bw;++col) {
+                unsigned k=row*g.bw+col;
+                int32_t y=bottom-(gx+(int32_t)col)*scale-scale+1;
+                if((d[k>>3]>>(7u-(k&7u)))&1u) {
+                    if(y>=top&&y+scale<=top+height)
+                        cv_rect(x+((int32_t)g.by+(int32_t)row-b[1])*scale,y,scale,scale,color);
+                }
+            }
+        pen+=g.adv;
+    }
+}
+static void draw_eq_vertical_cell(uint32_t c,const char *label,const char *val,const char *unit,
+                                  uint16_t vc,int32_t ratio,int hot,int named,int explicit_selector)
+{
+    if(c>=4u) return;
+    unsigned kind=card_bip?MS_BAR_BIPOLAR:named?MS_BAR_SELECTOR:MS_BAR_UNIPOLAR;
+    /* OFF is one position in multi-choice SYNTH selectors, not a binary
+     * toggle. Retain the old toggle rendering for inherited controls. */
+    if(!explicit_selector&&(str_eq(val,"ON")||str_eq(val,"OFF"))) {
+        kind=MS_BAR_TOGGLE; ratio=str_eq(val,"ON")?1000:0;
+    } else if(ratio<0) kind=MS_BAR_TEXT;
+    uint32_t sig=str_hash(str_hash(str_hash(2166136261u,label),val),unit);
+    sig=(sig^vc)*16777619u; sig=(sig^(uint32_t)ratio)*16777619u;
+    sig=(sig^(uint32_t)hot^(kind<<4))*16777619u;
+    sig=(sig^ui.page^((uint32_t)ui.home<<16)^((uint32_t)song.sel<<20)^((uint32_t)TSEL->eng_req<<24))*16777619u;
+    sig=(sig^ux.gen)*16777619u;
+    sig^=((uint32_t)T_BG<<16)^T_SURF;
+    if(!ui.force&&grid_cell_sig[c]==sig) return;
+    grid_cell_sig[c]=sig;
+    int32_t x=MS_BAR_X(c),w=MS_BAR_W,h=MS_BAR_H;
+    char knob[3]={'K',(char)('1'+c),0};
+    const aafont_t *vf=&AF_M;
+    uint16_t ink=vc==T_DIM?T_DIM:T_VALUE;
+    cv_begin(w,h,T_BG);
+    cv_rect(0,0,w,h,T_SURF);
+    if(hot) cv_frame(0,0,w,h,T_VALUE);
+    else cv_rect(0,h-1,w,1,T_LINE);
+    if(!label[0]&&!val[0]) {
+        cv_text_in(2,MS_BAR_KNOB_Y,w-4,&AF_S,knob,T_DIM,T_SURF);
+        cv_blit((uint32_t)x,MS_BAR_Y); return;
+    }
+    if(ink_w(vf,val)>w-6) vf=&AF_S;
+    if(ink_w(vf,val)<=w-6) cv_text_in(3,5,w-6,vf,val,ink,T_SURF);
+    else cv_text_fit(3,6,&AF_S,val,ink,T_SURF,w-6);
+    if(unit[0]&&!str_eq(unit,label)) cv_text_in(3,23,w-6,&AF_X,unit,T_MID,T_SURF);
+    eq_label_vertical(label,5,MS_BAR_TOP,MS_BAR_LEN,hot?T_VALUE:T_TEXT);
+    if(kind!=MS_BAR_TEXT) {
+        ms_bar_geometry g=ms_bar_geometry_of(kind,ratio);
+        cv_rect(MS_BAR_LEFT,MS_BAR_TOP,MS_BAR_WIDTH,MS_BAR_LEN,T_BG);
+        cv_frame(MS_BAR_LEFT,MS_BAR_TOP,MS_BAR_WIDTH,MS_BAR_LEN,T_LINE);
+        if(kind==MS_BAR_TOGGLE) {
+            cv_rect(MS_BAR_LEFT+2,MS_BAR_TOP+2,MS_BAR_WIDTH-4,MS_BAR_LEN/2-3,ratio?ink:T_DIM);
+            cv_rect(MS_BAR_LEFT+2,MS_BAR_TOP+MS_BAR_LEN/2+1,MS_BAR_WIDTH-4,MS_BAR_LEN/2-3,ratio?T_DIM:ink);
+            cv_text_in(MS_BAR_LEFT,MS_BAR_TOP+MS_BAR_LEN/4-4,MS_BAR_WIDTH,&AF_X,"ON",ratio?T_BG:T_TEXT,ratio?ink:T_DIM);
+            cv_text_in(MS_BAR_LEFT,MS_BAR_TOP+3*MS_BAR_LEN/4-4,MS_BAR_WIDTH,&AF_X,"OFF",ratio?T_TEXT:T_BG,ratio?T_DIM:ink);
+        } else {
+            if(g.height) cv_rect(MS_BAR_LEFT+2,g.y,MS_BAR_WIDTH-4,g.height,ink);
+            if(kind==MS_BAR_BIPOLAR) cv_rect(MS_BAR_LEFT,MS_BAR_TOP+MS_BAR_LEN/2,MS_BAR_WIDTH,1,T_TEXT);
+        }
+    }
+    cv_text_in(2,MS_BAR_KNOB_Y,w-4,&AF_S,knob,hot?T_VALUE:T_MID,T_SURF);
+    cv_blit((uint32_t)x,MS_BAR_Y);
+}
+
+#endif
 static void draw_engine_grid_cell(uint32_t c, const char *label, const char *val,
                                  uint16_t vc, int32_t ratio, int hot)
 {
@@ -798,7 +881,12 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         card_mot_next = 0;
         card_arm_next = card_free_next = 0;
         card_curve_next = 0;
-        draw_engine_grid_cell(c, label, val, vc, ratio, hot);
+#if MASHINA_SYNTH_ONLY
+        if(PAGES[ui.page].fam==FAM_GLO && str_eq(PAGES[ui.page].title,"EQ"))
+            draw_eq_vertical_cell(c,label,val,unit,vc,ratio,hot,named,0);
+        else
+#endif
+            draw_engine_grid_cell(c, label, val, vc, ratio, hot);
         return;
     }
     fmt_named = 0;                                      /* (params.c: a name, for this card only) */
