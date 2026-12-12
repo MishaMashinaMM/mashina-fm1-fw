@@ -293,7 +293,18 @@ static int32_t menu_document(int32_t y, int draw)
     {   /* (0.9.12) the last crash kept (cpu_safe.c crash_log; MANUAL: Troubleshooting) */
         char b[CRASH_LOG_N + 1u];
         y = menu_text("LAST CRASH", y + 4, T_THEME, draw);
-        y = menu_text(crash_log_get(b) ? b : "NONE", y, T_TEXT, draw) - 216 + 8;
+        y = menu_text(crash_log_get(b) ? b : "NONE", y, T_TEXT, draw);
+        crash_detail_t d;
+        if(crash_detail_get(&d)){
+            str_cpy(b,"CORE ",sizeof b);
+            b[5]=(d.meta>>4)==2u?'?':(char)('0'+(d.meta>>4));b[6]=0;
+            y=menu_text(b,y,T_TEXT,draw);
+            str_cpy(b,"EMU ",sizeof b);hex8(b+4,d.emu);y=menu_text(b,y,T_TEXT,draw);
+            str_cpy(b,"DBG ",sizeof b);hex8(b+4,d.dbg);y=menu_text(b,y,T_TEXT,draw);
+            str_cpy(b,"STAGE ",sizeof b);hex8(b+6,d.stage);y=menu_text(b,y,T_TEXT,draw);
+            str_cpy(b,"PAGE ",sizeof b);hex8(b+5,d.page);y=menu_text(b,y,T_TEXT,draw);
+        }
+        y-=216-8;
     }
     y = menu_text("ORIGINS + ATTRIBUTION", y + 216, T_THEME, draw);
     y = menu_text("MASHINA: a live-performance modification by Misha Mashina, based on JIANT by Juan Ignacio Antonucci (Juan Jiant). JIANT builds on Felucca.", y, T_TEXT, draw);

@@ -8,7 +8,9 @@
 /* Link 0 is the established controller; link 1 is a low-duty discovery experiment. */
 static uint8_t mashina_hw_link;
 static void mashina_proto_select(uint32_t);
+#define MASHINA_RF_STAGE(g) (felucca_dbg.stage=0xC0u+((g)&31u))
 #include "ble/ble_stack.c"
+#undef MASHINA_RF_STAGE
 static void mashina_proto_select(uint32_t i)
 {
     mashina_hw_link=(uint8_t)i;
@@ -389,6 +391,9 @@ static void mb_peer_poll(uint32_t slot)
  * then allow the initialized controller to settle before touching flash.
  * A missing controller does not hold the UI hostage. Reconnect starts later. */
 static uint32_t mb_start_ms;
+#if FELUCCA_DUAL_CORE
+static uint8_t mb_restart_core;
+#endif
 static void mel_ble_startup_poll(void)
 {
     uint32_t now=fm1_ms;
@@ -398,6 +403,16 @@ static void mel_ble_startup_poll(void)
         if(!mb.cal||transport_busy())return;
         mb_start_phase=1;
         panic_all_req=1;
+        /* Stop dispatch and physically hold core 1, rather than leaving it
+         * polling shared RAM during RF replay and the first settings save. */
+        felucca_dbg.stage=0xBAu;
+#if FELUCCA_DUAL_CORE
+        uint32_t ie=fm1_icfg();fm1_irq_off();
+        fm1_mc_park();
+        mb_restart_core=(uint8_t)(fm1_mc_on&&!fm1_mc_lost&&!fm1_core1_fault.count);
+        if(fm1_mc_on)fm1_mc_hold();
+        fm1_icfg_set(ie);
+#endif
         felucca_dbg.stage=0xB3u;
         scr_wake_now();
         lcd_fill(0,0,240,240,T_BG);
@@ -412,7 +427,7 @@ static void mel_ble_startup_poll(void)
     panel_enc(EN_ALGO);panel_enc(EN_SELECT);panel_enc(EN_PRESET);
     for(uint32_t k=0;k<4u;k++)panel_enc(EN_K1+k);
     if(mb_start_phase==1u){
-        if(now-mb_start_ms<30u)return;
+        if(now-mb_start_ms<150u)return; /* allow completed LCD transfer and panic to become visible */
         if(panic_all_req){
             if(now-mb_start_ms<250u)return;
             ui_message("BT START ABORTED");
@@ -434,6 +449,18 @@ static void mel_ble_startup_poll(void)
     }
     /* Release atomically with respect to the audio/TIMER5 ISR. */
     uint32_t ie=fm1_icfg();fm1_irq_off();
+#if FELUCCA_DUAL_CORE
+    /* Use the existing bounded ROM startup handshake and guard sequence.
+     * Never restart a previously failed or user-disabled core. */
+    if(mb_restart_core){
+        felucca_dbg.stage=0xBBu;
+        mb_restart_core=0;
+        fm1_guard_unlock_top();
+        int ok=fm1_mc_start();
+        fm1_guard_lock_top();
+        if(!ok)fm1_mc_lost=2;
+    }
+#endif
     mi_r=mi_w;
     midi_in_overflow=0;
     kb_prev=fm1_in.notes;
@@ -553,9 +580,18 @@ static void mb_rows_update(void)
 }
 static void ble_page_knob(uint32_t k,int32_t steps)
 {
-    int right=steps>0;mb_rows_update();
-    if(k==0u){if(!right){mb.start_req=0;mel_ble_set(0);}else if(!transport_busy()){if(!mb.started)mb.start_req=1;else mel_ble_set(1);}}
-    else if(k==1u)mel_ble_scan(right);
+    int right=steps>0;
+    if(k==0u){
+        if(!right){mb.start_req=0;mel_ble_set(0);}
+        else if(!transport_busy()){
+            if(!mb.started){felucca_dbg.stage=0xBCu;mb.start_req=1;}
+            else mel_ble_set(1);
+        }
+        ui.force=1;
+        return;
+    }
+    mb_rows_update();
+    if(k==1u)mel_ble_scan(right);
     else if(k==2u&&mb_row_n)mb.pick=(uint8_t)clamp((int32_t)mb.pick+(right?1:-1),0,mb_row_n-1u);
     else if(k==3u&&mb_row_n){
         uint32_t row=mb_rows[mb.pick];

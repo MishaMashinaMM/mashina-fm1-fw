@@ -25,7 +25,7 @@ def replace(path, old, new):
     p.write_text(s.replace(old,new))
 replace("firmware/hal/fm1_ble_rf.h",
     "    fm1_ble_rf_stat.section = (uint8_t)g;",
-    "    fm1_wdt_feed(); /* feed only on real RF replay progress */\n    fm1_ble_rf_stat.section = (uint8_t)g;")
+    "    #ifdef MASHINA_RF_STAGE\n    MASHINA_RF_STAGE(g);\n    #endif\n    fm1_wdt_feed(); /* feed only on real RF replay progress */\n    fm1_ble_rf_stat.section = (uint8_t)g;")
 replace("firmware/src/ble/ble_hw_wl82.c",
     "        drv.rx_seen = drv.rx_any = 1;",
     "        if ((st & 0xFu) == 1u) drv.rx_seen = drv.rx_any = 1;")

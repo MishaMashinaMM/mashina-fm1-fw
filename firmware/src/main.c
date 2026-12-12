@@ -95,6 +95,10 @@ static void fm1_fault(const fm1_crash_t *c)
     const uint32_t v[5] = {c->vec, c->pc, c->emu, c->dbg, c->rets};
     char b[40];
     uint32_t t0, i, fl = fm1_clk_320() ? CR_320 : 0u;
+    /* Capture before stopping peripherals or drawing the fault screen. */
+    fm1_crash.core=fm1_cnum()&1u;
+    fm1_crash.stage=felucca_dbg.stage;
+    fm1_crash.page=felucca_dbg.page;
 #if FELUCCA_DUAL_CORE
     if (fm1_mc_on) {
         fm1_mc_bar_set();                             /* (0.6.71) a crash beside the second core: one core until power-off */
@@ -201,12 +205,14 @@ static __attribute__((noinline)) uint32_t cpu_boot(void)
     fm1_mc_bar.barred = bar & ~0xFF02u;                 /* (this run's own from here) */
     if (fm1_crash.magic == FM1_CRASH_MAGIC && fm1_crash.count != crash_seen) {
         fl = (bar >> 8) & 0xFFu;
-        crash_log_put(fl, fm1_crash.vec, fm1_crash.pc, fm1_crash.rets, fm1_crash.emu, fm1_crash.dbg);
+        crash_detail_put(fl, fm1_crash.vec, fm1_crash.pc, fm1_crash.rets, fm1_crash.emu, fm1_crash.dbg,
+                         fm1_crash.core, fm1_crash.stage, fm1_crash.page);
     } else if (fm1_boot.p3_rst & 4u) {
         fl = CR_WDT | (bar & 2u ? CR_2C : 0u) | (fm1_clk_320() ? CR_320 : 0u);
         if (fl & CR_2C)
             fm1_mc_bar_set();                           /* (a hang beside the second core: as a crash, fm1_fault) */
-        crash_log_put(fl, 0xFFu, felucca_dbg.prev_stage, felucca_dbg.prev_page, 0, 0);
+        crash_detail_put(fl, 0xFFu, felucca_dbg.prev_stage, felucca_dbg.prev_page, 0, 0,
+                         2u, felucca_dbg.prev_stage, felucca_dbg.prev_page);
     } else {
         cpu_cfg = (uint8_t)cpu_retry(cfg);              /* (0.9.13) a clean power-on: after a crash, both cores again
                                                          * on the third */
@@ -248,6 +254,22 @@ static __attribute__((noinline)) void cpu_clock(void)
 static void fm1_main(void)
 {
     uint32_t ms, said;
+    /* Snapshot the previous watchdog breadcrumb before boot flash/RF reads. */
+    if (felucca_dbg.magic != DBG_MAGIC) {
+        memset(&felucca_dbg, 0, sizeof felucca_dbg);
+        felucca_dbg.magic = DBG_MAGIC;
+    }
+    felucca_dbg.boots++;
+    felucca_dbg.max_us = 0;
+    felucca_dbg.in_audio = 0;                       /* .noinit: a reset inside the audio ISR left it set, and
+                                                       TIMER5 would treat every tick as nested (no USB poll) */
+    felucca_dbg.prev_stage = felucca_dbg.stage;     /* a WDT reset leaves the last breadcrumb here */
+    felucca_dbg.prev_page = felucca_dbg.page;
+    felucca_dbg.prev_home = felucca_dbg.home;
+    felucca_dbg.prev_frames = felucca_dbg.ui_frames;
+    felucca_dbg.prev_rst = fm1_boot.p3_rst;
+    felucca_dbg.stage=0;
+    felucca_dbg.page=0;
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
     /* Radio remains OFF until explicitly enabled by the console. */
 #endif
@@ -267,19 +289,7 @@ static void fm1_main(void)
 #if FELUCCA_LIB96 && FELUCCA_PUBLIC_LAYOUT
     if(!flash_ok)draw_text_line(0,212,240,&AF_M,"STORAGE ERROR",UI_CRASH_INK,UI_CRASH_BG,1);
 #endif
-    if (felucca_dbg.magic != DBG_MAGIC) {
-        memset(&felucca_dbg, 0, sizeof felucca_dbg);
-        felucca_dbg.magic = DBG_MAGIC;
-    }
-    felucca_dbg.boots++;
-    felucca_dbg.max_us = 0;
-    felucca_dbg.in_audio = 0;                       /* .noinit: a reset inside the audio ISR left it set, and
-                                                       TIMER5 would treat every tick as nested (no USB poll) */
-    felucca_dbg.prev_stage = felucca_dbg.stage;     /* a WDT reset leaves the last breadcrumb here */
-    felucca_dbg.prev_page = felucca_dbg.page;
-    felucca_dbg.prev_home = felucca_dbg.home;
-    felucca_dbg.prev_frames = felucca_dbg.ui_frames;
-    felucca_dbg.prev_rst = fm1_boot.p3_rst;
+
     said = cpu_boot();
     cpu_clock();
     fm1_input_init();

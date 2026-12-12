@@ -67,6 +67,20 @@ int main(void)
     check("  the record is the row's 32 bytes, the settings around it untouched",
           favorites.factory[12][31] == 0x11 && favorites.factory[14][0] == 0x22);
 
+    {
+        crash_detail_t d;
+        check("legacy text does not claim extended details",!crash_detail_get(&d));
+        crash_detail_put(CR_2C|CR_320,1,0x0083AA26u,0x020202C6u,0,1u<<20,0,0xC7u,0x57u);
+        check("extended record retains exception and UI context",crash_detail_get(&d)&&
+              d.pc==0x0083AA26u&&d.rets==0x020202C6u&&d.emu==0&&d.dbg==(1u<<20)&&
+              d.stage==0xC7u&&d.page==0x57u&&d.vec==1&&d.meta==(CR_2C|CR_320));
+        check("extended record formats original ABOUT summary",crash_log_get(b)&&
+              !strcmp(b,"BU01 2C 9.9.12 0083AA26 020202C6"));
+        check("extended record preserves adjacent settings",favorites.factory[12][31]==0x11&&favorites.factory[14][0]==0x22);
+        crash_detail_put(CR_WDT,0xFFu,0x29u,0x57u,0,0,2u,0x29u,0x57u);
+        check("watchdog retains unknown faulting core and stage",crash_detail_get(&d)&&d.meta==(0x20u|CR_WDT)&&d.stage==0x29u);
+    }
+
     check("fallback: a crash with 2 CORES on turns it to 1 CORE (AFTER A CRASH), the clock kept",
           cpu_after(CPU_320, CR_2C) == (CPU_320 | CPU_1CORE | CPU_AUTO) && cpu_after(0, CR_2C | CR_WDT) == (CPU_1CORE | CPU_AUTO));
     check("  a crash on one core, or already 1 CORE (set by hand): unchanged",

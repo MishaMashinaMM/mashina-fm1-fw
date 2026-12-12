@@ -65,9 +65,9 @@ static void crash_code(char *b, uint32_t emu, uint32_t dbg, uint32_t flags)
 }
 
 /* the record for a crash (or a hang) the last run left; the caller saves the settings */
-static void crash_log_put(uint32_t flags, uint32_t vec, uint32_t pc, uint32_t rets, uint32_t emu, uint32_t dbg)
+static void crash_format(char *b, const char *version, uint32_t flags, uint32_t vec, uint32_t pc, uint32_t rets, uint32_t emu, uint32_t dbg)
 {
-    char b[48], *p = b;
+    char *p = b;
     crash_code(p, emu, dbg, flags);
     hex8(p + 2, vec);
     p[2] = p[8];
@@ -76,17 +76,55 @@ static void crash_log_put(uint32_t flags, uint32_t vec, uint32_t pc, uint32_t re
     p[5] = flags & CR_2C ? '2' : '1';
     p[6] = 'C';
     p[7] = ' ';
-    str_cpy(p + 8, FELUCCA_VERSION + (FELUCCA_VERSION[0] == 'v'), 7);
+    str_cpy(p + 8, version, 7);
     p += str_len(p);
     *p++ = ' ';
     p = hex8(p, pc);
     *p++ = ' ';
     hex8(p, rets);
-    memcpy(CRASH_LOG, b, CRASH_LOG_N);
+}
+static void crash_log_put(uint32_t flags, uint32_t vec, uint32_t pc, uint32_t rets, uint32_t emu, uint32_t dbg)
+{
+    char b[48]={0};
+    crash_format(b,FELUCCA_VERSION+(FELUCCA_VERSION[0]=='v'),flags,vec,pc,rets,emu,dbg);
+    memcpy(CRASH_LOG,b,CRASH_LOG_N);
+}
+/* Same retired 32-byte settings row; no additional flash sectors or PER6
+ * layout changes. Old text records remain readable. Core 2 means unknown
+ * (watchdog). The vector, flags, stage and page fit in single bytes. */
+#define CRASH_DETAIL_MAGIC 0x32485343u
+typedef struct {
+    uint32_t magic,pc,rets,emu,dbg;
+    uint8_t stage,page,vec,meta;
+    char version[8];
+} crash_detail_t;
+_Static_assert(sizeof(crash_detail_t)==CRASH_LOG_N,"crash detail row");
+static int crash_detail_get(crash_detail_t *d)
+{
+    memcpy(d,CRASH_LOG,sizeof *d);
+    return d->magic==CRASH_DETAIL_MAGIC && d->version[7]==0 && (d->meta>>4)<=2u;
+}
+static void crash_detail_put(uint32_t fl,uint32_t vec,uint32_t pc,uint32_t rets,
+                             uint32_t emu,uint32_t dbg,uint32_t core,uint32_t stage,uint32_t page)
+{
+    crash_detail_t d={0};
+    d.magic=CRASH_DETAIL_MAGIC;d.pc=pc;d.rets=rets;d.emu=emu;d.dbg=dbg;
+    d.stage=(uint8_t)stage;d.page=(uint8_t)page;d.vec=(uint8_t)vec;
+    d.meta=(uint8_t)((fl&15u)|((core<=1u?core:2u)<<4));
+    str_cpy(d.version,FELUCCA_VERSION+(FELUCCA_VERSION[0]=='v'),sizeof d.version);
+    memcpy(CRASH_LOG,&d,sizeof d);
 }
 /* MENU > ABOUT's line (b: CRASH_LOG_N + 1); 0 = none kept */
 static int crash_log_get(char *b)
 {
+    crash_detail_t d;
+    if(crash_detail_get(&d)){
+        char line[48]={0};
+        crash_format(line,d.version,d.meta&15u,d.vec,d.pc,d.rets,d.emu,d.dbg);
+        memcpy(b,line,CRASH_LOG_N);
+        b[CRASH_LOG_N]=0;
+        return 1;
+    }
     memcpy(b, CRASH_LOG, CRASH_LOG_N);
     b[CRASH_LOG_N] = 0;
     return b[4] == ' ' && b[6] == 'C' && b[7] == ' ' && b[0] >= '?' && b[0] <= 'Z';

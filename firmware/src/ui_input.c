@@ -3119,7 +3119,13 @@ static void ui_input_frame(void)
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
 #if (defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT) || (defined(MASHINA_EMU_BLE) && MASHINA_EMU_BLE)
-        if(ble_page() && !ui.confirm && !mac_latch){ble_page_knob(k,s);continue;}
+        if(ble_page() && !ui.confirm && !mac_latch){
+            ble_page_knob(k,s);
+#if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
+            if(k==0u)return; /* no other knob actions in the first-enable frame */
+#endif
+            continue;
+        }
 #endif
         if (gen_on()) {                                 /* GEN: its settings */
             gen_knob(k, s);
