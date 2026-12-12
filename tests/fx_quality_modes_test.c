@@ -49,5 +49,33 @@ int main(void)
             }
         }
     }
-    fx_quality_unpack(0);printf("FX mono quality modes: %d failures\n",bad);return !!bad;
+    /* Exercise live knob changes with active sends, including quality
+     * transitions while old tails are still present. Deterministic sweep,
+     * not a substitute for hardware core/flash fault testing. */
+    fx_quality_unpack(0);
+    const uint8_t knobs[]={G_DTIME,G_DCOLOR,G_DMIX,G_DMOD,G_DTYPE,G_DPIT,G_DSPRY,
+        G_CDEPTH,G_CRATE,G_RSIZE,G_RMOD,G_RRATE,G_RFILT};
+    for(uint32_t b=0;b<4096;b++){
+        if(!(b%32u)){
+            uint32_t k=(b/32u)%NELEM(knobs),id=knobs[k];
+            const param_desc_t *d=&GP[id];
+            song.g[id]=(int16_t)(d->min+((b/32u)*71u)%(uint32_t)(d->max-d->min+1));
+            song.g[G_DFDBK]=65;
+        }
+        if(!(b%128u)){
+            uint32_t k=b/128u;
+            song.g[G_RTYPE]=(int16_t)(k%5u);
+            song.g[G_RPRE]=0;song.g[G_RDAMP]=song.g[G_RTYPE]==3?0:25;
+            fx_quality[k%3u]=(int16_t)((k/3u)%3u);
+        }
+        for(uint32_t i=0;i<CTL;i++)in[i]=osc_sine((b*CTL+i)*0x03123456u)>>3;
+        memset(fx_sl,0,sizeof fx_sl);memset(fx_sr,0,sizeof fx_sr);
+        fx_buses(in,in,in,out,CTL);
+        for(uint32_t i=0;i<CTL;i++){
+            CHECK(!fx_sl[i] && !fx_sr[i]);
+            CHECK(out[i]>-1048576 && out[i]<1048576);
+        }
+        CHECK(fx.dr_sh<=2u && fx.rtype<=4u);
+    }
+    fx_quality_unpack(0);printf("FX mono quality modes and live sweep: %d failures\n",bad);return !!bad;
 }

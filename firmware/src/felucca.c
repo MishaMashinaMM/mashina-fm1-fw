@@ -189,6 +189,7 @@
 #endif
 /* Stop the selected LED column from remaining lit while flash pauses TIMER5. */
 #define FL_LED_QUIET() fm1__led_lines(0)
+#define FL_WRITE_CHECKPOINT() fm1_wdt_feed()
 #include "fm1_flash.h"
 #include "fm1_clk320.h"          /* (0.9.12) MENU > SYSTEM > CPU CLOCK 320 MHZ's switch (curist's, MIT; main.c) */
 #include "storage_hw.c"

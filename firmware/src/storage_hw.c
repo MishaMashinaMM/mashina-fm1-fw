@@ -12,21 +12,43 @@ static uint8_t flash_ok;                 /* JEDEC id matched at boot (persist_bo
  * before any old state is loaded, unlocking normal writes only after verify. */
 static uint8_t clean_layout_normal_writes;
 #endif
+/* Watchdog breadcrumbs for synchronous storage I/O. The WDT remains armed:
+ * a genuinely stuck LCD/SPI/core park still resets. Feed only at operation
+ * boundaries, never in the wait loop while XIP is unavailable. */
+enum { DBG_FLASH_READ=0x21, DBG_FLASH_ERASE=0x22, DBG_FLASH_PROG=0x23,
+       DBG_MPR_ERASE=0x24, DBG_MPR_PROG=0x25, DBG_LIB_ERASE=0x26, DBG_LIB_PROG=0x27 };
+static uint32_t flash_checkpoint_begin(uint32_t stage)
+{
+    uint32_t old=felucca_dbg.stage;
+    felucca_dbg.stage=stage;
+    fm1_wdt_feed();
+    return old;
+}
+static void flash_checkpoint_end(uint32_t old)
+{
+    fm1_wdt_feed();
+    felucca_dbg.stage=old;
+}
 static int st_read(uint32_t off, void *dst, uint32_t n)   /* 256-byte IRQ-off windows: audio keeps up */
 {
     uint8_t *d = dst;
+    uint32_t stage=flash_checkpoint_begin(DBG_FLASH_READ);
     lcd_sync(); /* Finish any outstanding display DMA before flash access. */
     while (n) {
         uint32_t k = n > 256u ? 256u : n, f = irq_save();
         FL_LED_QUIET();
         int rc = FL_FAR(fl_read_ram)(off, d, k);
         irq_restore(f);
-        if (rc)
+        if (rc) {
+            flash_checkpoint_end(stage);
             return rc;
+        }
+        fm1_wdt_feed();
         off += k;
         d += k;
         n -= k;
     }
+    flash_checkpoint_end(stage);
     return 0;
 }
 static void audio_silence(void)                 /* IRQs off: the DMA would loop stale audio (buzz) */
@@ -48,12 +70,14 @@ static int st_erase(uint32_t off)
 #endif
     if (!FL_STORE_OK(off, 0x1000u))
         return -8;
+    uint32_t stage=flash_checkpoint_begin(DBG_FLASH_ERASE);
     lcd_sync();
     f = irq_save();
     FL_LED_QUIET();
     audio_silence();
     rc = FL_FAR(fl_erase4k_ram)(off, &took);
     irq_restore(f);
+    flash_checkpoint_end(stage);
     return rc;
 #endif
 }
@@ -68,7 +92,10 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 #endif
     if (!FL_STORE_OK(off, n))                   /* only inside the storage areas */
         return -8;
+    uint32_t stage=flash_checkpoint_begin(DBG_FLASH_PROG);
     lcd_sync();
-    return fl_write(off, src, n);
+    int rc=fl_write(off,src,n);
+    flash_checkpoint_end(stage);
+    return rc;
 #endif
 }

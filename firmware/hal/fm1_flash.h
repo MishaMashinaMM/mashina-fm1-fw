@@ -276,6 +276,9 @@ static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
         int rc;
         uint32_t f;
         if (chunk > n) chunk = n;
+#ifdef FL_WRITE_CHECKPOINT
+        FL_WRITE_CHECKPOINT();
+#endif
         f = irq_save();
         FL_LED_QUIET();
         rc = FL_FAR(fl_prog_ram)(off, src_ram, chunk, &took);

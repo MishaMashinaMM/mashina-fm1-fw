@@ -257,9 +257,10 @@ static uint16_t head_title(char *b)
     b[2] = 0;
     if (!ui.home && !ui.layer && pg->fam == FAM_FX)
         return T_ACCENT;
-    /* PRESETS assigns sounds to the selected track, not the project.
-     * Keep the track and its actual loaded sound visible while browsing. */
-    if (!ui.home && !ui.layer && pg->fam == FAM_SAVE && pg->graph == GR_BROWSE) {
+    /* USER and PRESETS act on the selected track, not the project.
+     * Show the track number and current sound even while choosing a USER slot. */
+    if (!ui.home && !ui.layer && pg->fam == FAM_SAVE &&
+        (pg->graph == GR_USER || pg->graph == GR_BROWSE)) {
         str_cpy(b + 2, " - ", 4);
         sound_name(TSEL, b + 5);
         if (!b[5])

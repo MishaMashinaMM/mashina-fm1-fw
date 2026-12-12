@@ -156,12 +156,14 @@ static int lib_flash_erase(uint32_t addr)
 #endif
     if (!flash_ok || !lib_range_write(addr, LIB_SECTOR) ||
         (addr & (LIB_SECTOR - 1u)) || transport_busy()) return -1;
+    uint32_t stage=flash_checkpoint_begin(DBG_LIB_ERASE);
     lcd_sync();
     f = irq_save();
     FL_LED_QUIET();
     audio_silence();
     rc = FL_FAR(fl_erase4k_ram)(addr, &took);
     irq_restore(f);
+    flash_checkpoint_end(stage);
     return rc;
 #else
     (void)addr; return -1;
@@ -178,12 +180,14 @@ static int lib_flash_prog(uint32_t addr, const void *src, uint32_t n)
 #endif
     if (!flash_ok || !lib_range_write(addr, n) ||
         n > 256u || (addr & 255u)+n > 256u || transport_busy()) return -1;
+    uint32_t stage=flash_checkpoint_begin(DBG_LIB_PROG);
     lcd_sync();
     f = irq_save();
     FL_LED_QUIET();
     audio_silence();
     rc = FL_FAR(fl_prog_ram)(addr, src, n, &took);
     irq_restore(f);
+    flash_checkpoint_end(stage);
     return rc;
 #else
     (void)addr; (void)src; (void)n; return -1;

@@ -25,5 +25,28 @@ int main(void)
         bad+=check("retired global hidden from editor",str_eq(GP[retired[k]].label,"-"));
     bad+=check("GLO sends and quality kept",nv_page(SEC_GLO,3)<NPAGES && str_eq(PAGES[nv_page(SEC_GLO,3)].title,"SENDS") &&
         nv_page(SEC_GLO,5)<NPAGES && str_eq(PAGES[nv_page(SEC_GLO,5)].title,"FX QUALITY"));
+    {
+        uint32_t pg=nv_page(SEC_GLO,5);
+        const uint8_t order[]={FQ_DIST,FQ_CHO,FQ_DLY,FQ_REV};
+        const char *labels[]={"DIST","CHORUS","DELAY","REVERB"};
+        for(uint32_t k=0;k<4;k++){
+            int16_t *v=0;
+            const param_desc_t *d=page_desc(&PAGES[pg],k,&v);
+            bad+=check("quality knob order and binding",d && str_eq(d->label,labels[k]) && v==&fx_quality[order[k]]);
+        }
+        fx_quality_unpack(0x85u);
+        bad+=check("quality packing unchanged by UI reorder",fx_quality_pack()==0x85u);
+        fx_quality_unpack(0);
+    }
+    {
+        char title[40];
+        ui.page=(uint8_t)nv_page(SEC_SAVE,0);ui.home=ui.layer=ui.menu=0;
+        bad+=check("first SAVE page is USER",PAGES[ui.page].graph==GR_USER);
+        for(uint32_t k=0;k<NTRK;k++){
+            song.sel=(uint8_t)k;
+            head_title(title);
+            bad+=check("SAVE USER header identifies selected track",title[0]=='T' && title[1]=='1'+k && title[2]==' ');
+        }
+    }
     return !!bad;
 }

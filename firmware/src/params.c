@@ -794,7 +794,10 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     uint32_t id = pg->id[slot];
 #if MASHINA_RENDER_EXPERIMENT
     if(str_eq(pg->title,"FX QUALITY") && slot<FQ_N){
-        *valp=&fx_quality[slot];return &FQ_DESC[slot];
+        /* Display order matches track SENDS; keep DSP indices and MPR bits stable. */
+        static const uint8_t order[FQ_N]={FQ_DIST,FQ_CHO,FQ_DLY,FQ_REV};
+        uint32_t q=order[slot];
+        *valp=&fx_quality[q];return &FQ_DESC[q];
     }
 #endif
     if (str_eq(pg->title, "EQ") && slot < 4u) {

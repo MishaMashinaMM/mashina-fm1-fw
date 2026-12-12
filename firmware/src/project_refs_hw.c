@@ -31,12 +31,14 @@ static int mprs_erase(uint32_t off)
 #endif
     if(!flash_ok || !mprs_allowed(off,MPRS_SECTOR) ||
        (off&(MPRS_SECTOR-1u)) || transport_busy())return -1;
+    uint32_t stage=flash_checkpoint_begin(DBG_MPR_ERASE);
     lcd_sync();
     f = irq_save();
     FL_LED_QUIET();
     audio_silence();
     rc=FL_FAR(fl_erase4k_ram)(off,&took);
     irq_restore(f);
+    flash_checkpoint_end(stage);
     return rc;
 #else
     (void)off;return -1;
@@ -54,12 +56,14 @@ static int mprs_prog(uint32_t off,const void *src,uint32_t len)
 #endif
     if(!flash_ok || !src || !mprs_allowed(off,len) ||
        len>256u || (off&255u)+len>256u || transport_busy())return -1;
+    uint32_t stage=flash_checkpoint_begin(DBG_MPR_PROG);
     lcd_sync();
     f = irq_save();
     FL_LED_QUIET();
     audio_silence();
     rc=FL_FAR(fl_prog_ram)(off,src,len,&took);
     irq_restore(f);
+    flash_checkpoint_end(stage);
     return rc;
 #else
     (void)off;(void)src;(void)len;return -1;
