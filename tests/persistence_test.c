@@ -644,6 +644,19 @@ int main(void)
                   !memcmp(&p.panel, &panel, sizeof panel));
     settings_save();
     bad += check("unchanged settings do not erase", !persist_pending && erases == 1u);
+    /* Recovery may update settings/diagnostics in RAM before the UI exists.
+     * No erase, even via explicit settings_save(), until boot releases it. */
+    persist_boot_hold=1;
+    settings.lowcut=0;
+    settings_save();
+    settings_poll();
+    bad += check("boot hold defers settings erase and retains pending request",
+                  persist_pending && erases==1u && persist_saved.lowcut==1u && settings.lowcut==0u);
+    settings.lowcut=1;
+    persist_boot_hold=0;
+    settings_poll();
+    bad += check("release preserves unchanged settings without erase",
+                  !persist_pending && erases==1u);
     settings.lowcut = 0;
     erase_error = 1;
     fm1_ms = 0xFFFFFF00u;

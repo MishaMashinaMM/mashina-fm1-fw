@@ -3400,10 +3400,14 @@ static uint32_t lib_gen(void) { return proj_wire_gen + song_cur * 977u; }   /* (
 #include "song_main.c"                          /* the song: the main loop's part (song_chain.c) */
 
 static int autosave_quiet(void);
+/* Hardware boot holds settings writes until the first normal, quiet UI
+ * interval. Host/emulator default zero; no record/layout change. */
+static uint8_t persist_boot_hold;
 static void settings_poll(void)
 {
 #if FELUCCA_FLASH
     persist_t p;
+    if(persist_boot_hold)return;
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
     if(mb_revision!=mb_committed){
         if(!autosave_quiet())return;

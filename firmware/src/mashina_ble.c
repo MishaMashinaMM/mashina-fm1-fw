@@ -41,7 +41,7 @@ static struct {
     struct ble_rf_trims trims;
     struct ble_scan_tab found;
     uint32_t aged;
-    uint8_t idx[BLE_SCAN_N],count,on,started,cal,scanning,scan_slot,start_req,pick,auto_scan,next_scan;
+    uint8_t idx[BLE_SCAN_N],count,on,started,cal,scanning,scan_slot,pick,auto_scan,next_scan;
 } mb __attribute__((section(".lowbuf"),aligned(4)));
 
 static void mb_dirty(void){mb_saved.magic=MEL_BLE_MAGIC;mb_revision++;}
@@ -63,7 +63,7 @@ static void mb_lock(void)
 static void mb_unlock(void)
 {
     uint32_t ie=fm1_icfg();fm1_irq_off();
-    if(--mb_lock_depth==0u && mb.started)fm1_ble_irqs_hold(0);
+    if(--mb_lock_depth==0u && mb.started)fm1_ble_irqs_hold(!mb.on);
     fm1_icfg_set(ie);
 }
 
@@ -230,24 +230,34 @@ static void mb_drop_peer(uint32_t slot,int forget)
     if(forget){ble_store_forget(&p->store);mb_saved.flags&=~MB_FRESH(slot);mb_save_peer(slot);mb_dirty();}
     mashina_proto_select(0);
 }
+/* Called exactly once at normal boot, before the existing core-1 startup.
+ * No RF replay on K1, no live core hold/restart. The two LL instances
+ * start disabled; preserve MB_RADIO and never begin scanning here. */
+static int mel_ble_preinit(void)
+{
+    if(mb.started)return 1;
+    if(!mb.cal)return 0;
+    felucca_dbg.stage=0xB4u;
+    if(!mb_saved.valid){
+        for(uint32_t i=0;i<6u;i++)mb_saved.addr[i]=(uint8_t)fm1_ble_rng32();
+        mb_saved.addr[5]|=0xC0u;mb_saved.valid=1;mb_dirty();
+    }
+    mel_ble_radio_start(&mb.trims);
+    for(uint32_t i=0;i<2u;i++){
+        felucca_dbg.stage=0xB5u+i;
+        mashina_proto_select(i);ble_init(mb_saved.addr,1);
+        ble_enable(0);
+    }
+    mashina_proto_select(0);mb.started=1;
+    fm1_ble_irqs_hold(1);
+    felucca_dbg.stage=0xE2u;
+    return 1;
+}
 static int mel_ble_set(int on)
 {
-    if(on&&!mb.cal)return 0;
-    if(on&&!mb.started){
-        felucca_dbg.stage=0xB4u; /* first local address */
-        if(!mb_saved.valid){
-            for(uint32_t i=0;i<6u;i++)mb_saved.addr[i]=(uint8_t)fm1_ble_rng32();
-            mb_saved.addr[5]|=0xC0u;mb_saved.valid=1;mb_dirty();
-        }
-        mel_ble_radio_start(&mb.trims);
-        for(uint32_t i=0;i<2u;i++){
-            felucca_dbg.stage=0xB5u+i;
-            mashina_proto_select(i);ble_init(mb_saved.addr,1);
-        }
-        mashina_proto_select(0);mb.started=1;
-    }
-    if(!mb.started)return 1;
-    if(mb_start_phase)felucca_dbg.stage=0xB7u;
+    if(!mb.started)return !on; /* a recovery boot must not retry the RF live */
+    if(!!mb.on==!!on)return 1;
+    felucca_dbg.stage=0xB7u;
     mb_lock();
     if(!on){mb_scan_stop();mb_drop_peer(0,0);mb_drop_peer(1,0);}
     mb.on=!!on;
@@ -386,90 +396,6 @@ static void mb_peer_poll(uint32_t slot)
         p->relink=retry;p->relink_t=fm1_ms-4000u;
     }
 }
-/* First radio start is an exclusive foreground transaction. Radio and
- * protocol init are synchronous; let audio acknowledge the panic first,
- * then allow the initialized controller to settle before touching flash.
- * A missing controller does not hold the UI hostage. Reconnect starts later. */
-static uint32_t mb_start_ms;
-#if FELUCCA_DUAL_CORE
-static uint8_t mb_restart_core;
-#endif
-static void mel_ble_startup_poll(void)
-{
-    uint32_t now=fm1_ms;
-    if(!mb_start_phase){
-        mb.start_req=0;
-        if(mb.started){mel_ble_set(1);return;}
-        if(!mb.cal||transport_busy())return;
-        mb_start_phase=1;
-        panic_all_req=1;
-        /* Stop dispatch and physically hold core 1, rather than leaving it
-         * polling shared RAM during RF replay and the first settings save. */
-        felucca_dbg.stage=0xBAu;
-#if FELUCCA_DUAL_CORE
-        uint32_t ie=fm1_icfg();fm1_irq_off();
-        fm1_mc_park();
-        mb_restart_core=(uint8_t)(fm1_mc_on&&!fm1_mc_lost&&!fm1_core1_fault.count);
-        if(fm1_mc_on)fm1_mc_hold();
-        fm1_icfg_set(ie);
-#endif
-        felucca_dbg.stage=0xB3u;
-        scr_wake_now();
-        lcd_fill(0,0,240,240,T_BG);
-        draw_text_line(0,90,240,&AF_L,"BLUETOOTH",T_THEME,T_BG,1);
-        draw_text_line(0,125,240,&AF_M,"STARTING...",T_TEXT,T_BG,1);
-        lcd_sync();
-        mb_start_ms=fm1_ms;
-        return;
-    }
-    /* Consume input rather than applying it after the modal disappears. */
-    (void)fm1_input_edges(0);(void)fm1_input_note_edges();
-    panel_enc(EN_ALGO);panel_enc(EN_SELECT);panel_enc(EN_PRESET);
-    for(uint32_t k=0;k<4u;k++)panel_enc(EN_K1+k);
-    if(mb_start_phase==1u){
-        if(now-mb_start_ms<150u)return; /* allow completed LCD transfer and panic to become visible */
-        if(panic_all_req){
-            if(now-mb_start_ms<250u)return;
-            ui_message("BT START ABORTED");
-        }else{
-            if(mel_ble_set(1)){
-                mb_start_phase=2;
-                mb_start_ms=fm1_ms;
-                felucca_dbg.stage=0xB8u;
-                return;
-            }
-            ui_message("BT START FAILED");
-        }
-    }else{
-        if(now-mb_start_ms<1000u)return;
-        /* No reconnect scan yet. The ordinary quiet check can defer a
-         * held key or flash failure to the existing settings retry path. */
-        felucca_dbg.stage=0xB9u;
-        settings_poll();
-    }
-    /* Release atomically with respect to the audio/TIMER5 ISR. */
-    uint32_t ie=fm1_icfg();fm1_irq_off();
-#if FELUCCA_DUAL_CORE
-    /* Use the existing bounded ROM startup handshake and guard sequence.
-     * Never restart a previously failed or user-disabled core. */
-    if(mb_restart_core){
-        felucca_dbg.stage=0xBBu;
-        mb_restart_core=0;
-        fm1_guard_unlock_top();
-        int ok=fm1_mc_start();
-        fm1_guard_lock_top();
-        if(!ok)fm1_mc_lost=2;
-    }
-#endif
-    mi_r=mi_w;
-    midi_in_overflow=0;
-    kb_prev=fm1_in.notes;
-    memset(kb_note,KB_SILENT,sizeof kb_note);
-    mb_start_phase=0;
-    fm1_icfg_set(ie);
-    ui.force=1;
-    lcd_fill(0,0,240,240,T_BG);
-}
 static void mel_ble_poll(void)
 {
     if(!mb.started||!mb.on)return;
@@ -516,6 +442,7 @@ static uint32_t mel_ble_code(void)
 static const char *mel_ble_status(void)
 {
     if(!mb.cal)return "NO CAL";
+    if(!mb.started)return "RESTART FOR BT";
     if(!mb.on)return "BLE OFF";
     if(mb_peer[0].ready&&mb_peer[1].ready)return "2 BLE CONNECTED";
     if(mel_ble_code()!=BLE_NO_PASSKEY)return "PAIRING CODE";
@@ -582,10 +509,10 @@ static void ble_page_knob(uint32_t k,int32_t steps)
 {
     int right=steps>0;
     if(k==0u){
-        if(!right){mb.start_req=0;mel_ble_set(0);}
+        if(!right)mel_ble_set(0);
         else if(!transport_busy()){
-            if(!mb.started){felucca_dbg.stage=0xBCu;mb.start_req=1;}
-            else mel_ble_set(1);
+            felucca_dbg.stage=0xBCu;
+            if(!mel_ble_set(1))ui_message("RESTART FOR BT");
         }
         ui.force=1;
         return;

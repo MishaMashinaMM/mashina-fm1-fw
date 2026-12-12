@@ -403,7 +403,7 @@ static void con_exec(const char *p)
         con_puts("status  dbg  inp  crash  params  memr ADDR [LEN]  flr OFF [LEN]  uboot yes\r\n");
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
     else if (con_word(&p, "ble")) {
-        if (con_word(&p, "on")) { if (!transport_busy()) { if(!mb.started)mb.start_req=1;else mel_ble_set(1); } }
+        if (con_word(&p, "on")) { if (!transport_busy() && !mel_ble_set(1)) con_puts("RESTART FOR BT\r\n"); }
         else if (con_word(&p, "off")) mel_ble_set(0);
         else if (con_word(&p, "scan")) mel_ble_scan(1);
         else if (con_word(&p, "stop")) mel_ble_scan(0);

@@ -253,7 +253,8 @@ static __attribute__((noinline)) void cpu_clock(void)
 
 static void fm1_main(void)
 {
-    uint32_t ms, said;
+    uint32_t ms, said, ui_ready_ms;
+    persist_boot_hold=1; /* queue recovery/settings writes until normal UI */
     /* Snapshot the previous watchdog breadcrumb before boot flash/RF reads. */
     if (felucca_dbg.magic != DBG_MAGIC) {
         memset(&felucca_dbg, 0, sizeof felucca_dbg);
@@ -271,7 +272,7 @@ static void fm1_main(void)
     felucca_dbg.stage=0;
     felucca_dbg.page=0;
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
-    /* Radio remains OFF until explicitly enabled by the console. */
+    /* Load calibration and bonds now; actual RF preinit precedes core 1. */
 #endif
     persist_boot();
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
@@ -298,6 +299,9 @@ static void fm1_main(void)
     felucca_init();
     master_boot();
     kb_boot_hold = 1;                         /* #137: no notes from the keys before the UI (seq.c keyboard_block) */
+#if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
+    mb_start_phase=1; /* suppress all incoming notes through guarded boot */
+#endif
     audio_init();
     usb_start();
 #if FELUCCA_UART
@@ -312,6 +316,17 @@ static void fm1_main(void)
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }
+#if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
+    /* The first RF initialization runs with only the boot core active,
+     * before the one and only normal second-core startup. Keep OFF logical
+     * until the UI is ready; the recovery boot never attempts live RF init. */
+    if(!bootguard.failed){
+        felucca_dbg.stage=0xE0u;
+        draw_text_line(0,212,240,&AF_M,"BLUETOOTH INIT",T_THEME,T_BG,1);
+        lcd_sync();
+        mel_ble_preinit();
+    }
+#endif
 #if FELUCCA_DUAL_CORE
     /* (0.6.71) the second core, unless REC is held at power-on (one core this session: mc_off), a boot failed (a second
      * would enter UBOOT), or it was given up / beside a crash since power-on (hal/fm1_multicore.h fm1_mc_bar). Its entry
@@ -319,9 +334,11 @@ static void fm1_main(void)
     mc_off = (uint8_t)((fm1_in.buttons >> panel.btn[B_REC]) & 1u);
     if (!mc_off && !bootguard.failed && !fm1_mc_barred() && !(cpu_cfg & CPU_1CORE)) {   /* (0.9.12: MENU > CPU) */
         fm1_irq_off();
+        felucca_dbg.stage=0xE1u;
         fm1_guard_unlock_top();
         fm1_mc_start();
         fm1_guard_lock_top();
+        felucca_dbg.stage=0xE3u;
         fm1_irq_on();
     }
 #endif
@@ -339,25 +356,27 @@ static void fm1_main(void)
     }
     kb_boot_hold = 0;
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
-    if(!bootguard.failed&&(mb_saved.flags&MB_RADIO))mb.start_req=1;
+    /* Do not replay MIDI/local keys received while the boot guard was up. */
+    {
+        uint32_t ie=fm1_icfg();fm1_irq_off();
+        mi_r=mi_w;
+        midi_in_overflow=0;
+        kb_prev=fm1_in.notes;
+        memset(kb_note,KB_SILENT,sizeof kb_note);
+        mb_start_phase=0;
+        fm1_icfg_set(ie);
+    }
+    if(mb.started&&(mb_saved.flags&MB_RADIO))mel_ble_set(1);
 #endif
     lcd_fill(0, 0, 240, 240, T_BG);
     scrn.idle = fm1_ms;                        /* (MENU > SCREEN OFF: from here) */
+    ui_ready_ms=fm1_ms;
     if (said)                                  /* (0.9.12) cpu_boot */
         cpu_off("2 CORES OFF AFTER A CRASH");
 
     for (;;) {
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
-#if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
-        if (mb.start_req || mb_start_phase) {
-            /* Exclusive foreground: no editor, controls, autosave or scan
-             * until the radio and its first persistence attempt settle. */
-            mel_ble_startup_poll();
-            fm1_delay_ms(1);
-            continue;
-        }
-#endif
         usb_retry(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;
@@ -432,9 +451,6 @@ static void fm1_main(void)
 #if FELUCCA_CDC
         cdc_task();
 #endif
-#if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
-        if (mb.start_req) continue;
-#endif
         felucca_dbg.ui_frames++;
         prf_cur.frames++;                               /* (0.9.14) PROFILE: UI FRAMES */
         felucca_dbg.page = ui.page;
@@ -442,9 +458,12 @@ static void fm1_main(void)
         felucca_dbg.stage = 1;
         ui_input();
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
-        if (mb.start_req) continue;
         mel_ble_poll();
 #endif
+        /* A crash report is already visible in RAM. Never erase flash to
+         * save it during early recovery; first require normal UI and quiet. */
+        if(persist_boot_hold && fm1_ms-ui_ready_ms>=2000u && autosave_quiet())
+            persist_boot_hold=0;
         settings_poll();                              /* queued settings save: only while stopped */
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
         mutate_poll();                                /* (JIANT 0.6.43) MUTATE on the bar: project.c */
@@ -455,9 +474,6 @@ static void fm1_main(void)
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
             ui_input();
-#if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
-            if (mb.start_req) break;
-#endif
 #if FELUCCA_OTA
             ed_service();                       /* editor replies without waiting for the next frame */
 #endif
