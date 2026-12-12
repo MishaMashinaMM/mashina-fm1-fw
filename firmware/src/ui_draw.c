@@ -3133,13 +3133,13 @@ static void draw_drum_perf(void)
  * Reuse the built-in one-second PROFILE window, including the measured
  * core1 job and core0 wait. Core0 busy = audio render time minus wait.
  * This is audio render work, not whole-chip/foreground utilization. */
-#define MON_TRACKS 4u
+#define MON_TRACKS NPART
 static uint8_t monitor_prof_saved, monitor_prof_seq, monitor_prof_ready;
 #if MASHINA_RENDER_EXPERIMENT
 /* A knob action updates only the changed row and footer, never clears
  * the whole display. Keep feedback visible even if a change is refused. */
 enum { MON_MODE_FULL=1, MON_MODE_HALF, MON_MODE_BUSY, MON_MODE_UNSUPPORTED };
-static uint8_t monitor_mode_notice, monitor_mode_track;
+static uint8_t monitor_mode_notice, monitor_mode_track, monitor_bank;
 static uint32_t monitor_mode_ms;
 #endif
 static void monitor_profile_enter(void)
@@ -3149,7 +3149,7 @@ static void monitor_profile_enter(void)
     monitor_prof_seq=prf_seq;
     monitor_prof_ready=0;
 #if MASHINA_RENDER_EXPERIMENT
-    monitor_mode_notice=0;
+    monitor_mode_notice=0;monitor_bank=0;
 #endif
     if(!prf_on){memset(&prf_cur,0,sizeof prf_cur);prf.halves=0;
 #if MASHINA_RENDER_EXPERIMENT
@@ -3197,12 +3197,9 @@ static void draw_perf_monitor(int full)
     if (!full && now-last_ms<250u) {ui.force=0;return;}
     last_ms=now;
     uint32_t ticks[MON_TRACKS], count[MON_TRACKS]={0}, held[MON_TRACKS]={0};
-    uint32_t cpu,peak,killed,late,budget,cap,hidden=0,allheld=0;
-    uint32_t tight,dual,configured,mode,automatic,shed,fx;
-    uint32_t blocks=0,half=0,wait=0,c1=0,fxsum=0,winpeak=0;
-#if MASHINA_RENDER_EXPERIMENT
-    uint32_t ef[4]={0};
-#endif
+    uint32_t cpu,peak,budget,cap;
+    uint32_t tight,dual,configured,mode,automatic,fx;
+    uint32_t blocks=0,fxsum=0,winpeak=0;
     voice_work_t work;
     /* Snapshot the existing counters under the audio IRQ guard.
      * Format and transfer pixels only after releasing it. */
@@ -3211,33 +3208,26 @@ static void draw_perf_monitor(int full)
         for(uint32_t v=0;v<NVOICE;v++){
             const voice_t *p=&trk[t].v[v];
             if(!p->active || p->stage==4u)continue;
-            allheld+=!!p->gate;
-            if(t<MON_TRACKS){++count[t];held[t]+=!!p->gate;}
-            else ++hidden;
+            ++count[t];held[t]+=!!p->gate;
         }
-        if(t<MON_TRACKS)ticks[t]=(!count[t] && mix_msil)?0u:mc_tk[t];
+        ticks[t]=(t>=trk_live || (!count[t] && mix_msil))?0u:mc_tk[t];
     }
     work=voice_work(0);
     fx=prf.rest_ph>=6u?0u:mc_fx_tk;
     cpu=song.cpu_q8*100u/256u;peak=load_diag.peak;
-    killed=voice_kills;late=load_diag.late;shed=load_diag.shed;
     budget=voice_work_limit();cap=voice_cap();tight=load_tight;dual=mc_two();
     configured=cpu_get(0);mode=LOAD_EFF();automatic=!sys_load && gov_lite;
     if(prf_seq!=monitor_prof_seq){monitor_prof_ready=1;monitor_prof_seq=prf_seq;}
     if(monitor_prof_ready && (prf_have&1u)){
         const prf_win_t *w=&prf_win[0]; /* live firmware: transport stopped */
-        blocks=w->blocks;half=w->sum[PRF_HALF];wait=w->sum[PRF_WAIT];
-        c1=w->sum[PRF_C1];fxsum=w->sum[PRF_FX];winpeak=w->max[PRF_HALF];
-#if MASHINA_RENDER_EXPERIMENT
-        ef[0]=prf_fx_win[0][0];ef[1]=prf_fx_win[0][1];ef[2]=w->sum[PRF_REV];ef[3]=prf_fx_win[0][2];
-#endif
+        blocks=w->blocks;fxsum=w->sum[PRF_FX];winpeak=w->max[PRF_HALF];
     }
     fm1_irq_on();
     if(full){
         lcd_fill(0,0,240,240,T_BG);
         cv_begin(240,20,T_BG);
         cv_text(5,3,&AF_M,"PERFORMANCE",T_VALUE);
-        cv_text_r(235,4,&AF_S,"T1-T4",T_DIM,T_BG);
+        cv_text_r(235,4,&AF_S,"T1-T6",T_DIM,T_BG);
         cv_blit(0,0);
         cv_begin(240,17,T_BG);
         cv_text(4,2,&AF_S,"TR",T_DIM);
@@ -3274,20 +3264,24 @@ static void draw_perf_monitor(int full)
         for(uint32_t i=0;name[i];i++)sig=(sig^(uint8_t)name[i])*16777619u;
         sig=(sig^tr->engine)*16777619u;
         sig=(sig^pct)*16777619u;sig=(sig^count[t])*16777619u;
-        sig=(sig^held[t])*16777619u;
+        sig=(sig^held[t])*16777619u;sig=(sig^(t<trk_live))*16777619u;
 #if MASHINA_RENDER_EXPERIMENT
         sig=(sig^render_half(tr))*16777619u;
+        sig=(sig^monitor_bank)*16777619u;
 #endif
         if(!full && old_row[t]==sig)continue;
         old_row[t]=sig;
         uint16_t bg=t&1u?RGB(23,23,23):RGB(36,36,36);
         cv_begin(240,23,bg);
         fmt_int(b,(int32_t)t+1);
-        cv_text(4,CAP_IN(S,23),&AF_S,b,T_VALUE);
+        cv_text(4,CAP_IN(S,23),&AF_S,b,t<trk_live?T_VALUE:T_DIM);
+#if MASHINA_RENDER_EXPERIMENT
+        if(t/4u==monitor_bank)cv_rect(0,0,2,23,T_ACCENT);
+#endif
 #if MASHINA_RENDER_EXPERIMENT
         cv_text_in(20,CAP_IN(S,23),65,&AF_S,name,T_TEXT,bg);
         cv_text_in(88,CAP_IN(S,23),59,&AF_S,engine,T_DIM,bg);
-        cv_text_in(150,CAP_IN(S,23),36,&AF_S,render_half(tr)?"22K":"FULL",render_half(tr)?T_ACCENT:T_TEXT,bg);
+        cv_text_in(150,CAP_IN(S,23),36,&AF_S,t>=trk_live?"OFF":render_half(tr)?"22K":"FULL",t>=trk_live?T_DIM:render_half(tr)?T_ACCENT:T_TEXT,bg);
         monitor_pair(b,held[t],count[t]);
         cv_text_in(189,CAP_IN(S,23),29,&AF_S,b,T_TEXT,bg);
 #else
@@ -3303,9 +3297,9 @@ static void draw_perf_monitor(int full)
 #endif
         cv_blit(0,56+23*(int32_t)t);
     }
-    /* Four rows end at y148. Profile uses 1s windows and reports actual
-     * measured core work; CPU is still the ~93ms live wall load. */
-    cv_begin(240,92,T_BG);
+    /* Six 23px rows end at y194. Retain musical indicators, not the
+     * development-only per-core, hidden-track and per-FX diagnostics. */
+    cv_begin(240,46,T_BG);
     cv_text(5,2,&AF_S,"CPU",T_DIM);monitor_num(53,2,cpu,T_VALUE,T_BG);
     cv_text(60,2,&AF_S,"PEAK",T_DIM);monitor_num(116,2,blocks?monitor_pct(winpeak/(HALF_FRAMES/CTL)):peak,T_TEXT,T_BG);
     cv_text(124,2,&AF_S,"FX",T_DIM);
@@ -3314,50 +3308,26 @@ static void draw_perf_monitor(int full)
 #else
     cv_text_r(169,2,&AF_S,"--",T_DIM,T_BG);
 #endif
-    cv_text_r(235,2,&AF_S,"1S %",T_DIM,T_BG);
-    cv_text(5,14,&AF_S,"C0",T_DIM);cv_text(76,14,&AF_S,"C1",T_DIM);cv_text(147,14,&AF_S,"WAIT",T_DIM);
-    if(blocks){
-        monitor_num(63,14,monitor_window_pct(half>wait?half-wait:0,blocks),T_VALUE,T_BG);
-        monitor_num(134,14,monitor_window_pct(c1,blocks),T_VALUE,T_BG);
-        monitor_num(235,14,monitor_window_pct(wait,blocks),T_TEXT,T_BG);
-    }else{
-        cv_text_r(63,14,&AF_S,"--",T_DIM,T_BG);
-        cv_text_r(134,14,&AF_S,"--",T_DIM,T_BG);
-        cv_text_r(235,14,&AF_S,"--",T_DIM,T_BG);
-    }
-    cv_text(5,27,&AF_S,"VOX",T_DIM);monitor_pair(b,work.count,cap);
-    cv_text_in(34,27,65,&AF_S,b,T_VALUE,T_BG);
-    cv_text(108,27,&AF_S,"WORK",T_DIM);monitor_pair(b,work.live,budget);
-    cv_text_r(235,27,&AF_S,b,work.live>=budget?T_ACCENT:T_VALUE,T_BG);
-    cv_text(5,40,&AF_S,"HELD",T_DIM);monitor_num(64,40,allheld,T_TEXT,T_BG);
-    cv_text(76,40,&AF_S,"FADE W",T_DIM);monitor_num(151,40,work.work-work.live,T_TEXT,T_BG);
-    cv_text(161,40,&AF_S,"HID",T_DIM);monitor_num(235,40,hidden,T_TEXT,T_BG);
-    cv_text(5,53,&AF_S,"K",T_DIM);monitor_num(73,53,killed>99999?99999:killed,T_TEXT,T_BG);
-    cv_text(81,53,&AF_S,"S",T_DIM);monitor_num(151,53,shed>99999?99999:shed,T_TEXT,T_BG);
-    cv_text(160,53,&AF_S,"L",T_DIM);monitor_num(235,53,late>99999?99999:late,T_TEXT,T_BG);
+    cv_text_r(235,2,&AF_S,"%",T_DIM,T_BG);
+    cv_text(5,15,&AF_S,"VOX",T_DIM);monitor_pair(b,work.count,cap);
+    cv_text_in(34,15,65,&AF_S,b,T_VALUE,T_BG);
+    cv_text(108,15,&AF_S,"WORK",T_DIM);monitor_pair(b,work.live,budget);
+    cv_text_r(235,15,&AF_S,b,work.live>=budget?T_ACCENT:T_VALUE,T_BG);
 #if MASHINA_RENDER_EXPERIMENT
-    cv_text(4,66,&AF_S,"CH",T_DIM);cv_text(58,66,&AF_S,"DL",T_DIM);
-    cv_text(117,66,&AF_S,"RV",T_DIM);cv_text(178,66,&AF_S,"DS",T_DIM);
-    for(uint32_t j=0;j<4u;j++){
-        int32_t x=53+60*(int32_t)j;
-        if(blocks)monitor_num(x,66,monitor_window_pct(ef[j],blocks),T_TEXT,T_BG);
-        else cv_text_r(x,66,&AF_S,"--",T_DIM,T_BG);
-    }
     if(monitor_mode_notice && now-monitor_mode_ms<2200u){
         str_cpy(b,"T",sizeof b);fmt_int(b+1,monitor_mode_track+1);
         str_cpy(b+str_len(b),monitor_mode_notice==MON_MODE_BUSY?": RELEASE ALL NOTES":
             monitor_mode_notice==MON_MODE_UNSUPPORTED?": ENGINE FULL ONLY":
             monitor_mode_notice==MON_MODE_HALF?": HALF RATE":": FULL",sizeof b-str_len(b));
-        cv_text(5,79,&AF_S,b,monitor_mode_notice>=MON_MODE_BUSY?T_ACCENT:T_VALUE);
+        cv_text(5,30,&AF_S,b,monitor_mode_notice>=MON_MODE_BUSY?T_ACCENT:T_VALUE);
     }else{
-        cv_text(5,79,&AF_S,"K1-4: FULL / 22K",T_DIM);
-        cv_text_r(235,79,&AF_S,dual?"22K=HALF":mc_status(),T_DIM,T_BG);
+        cv_text(5,30,&AF_S,monitor_bank?"K1-2: T5-T6":"K1-4: T1-T4",T_VALUE);
+        cv_text_r(235,30,&AF_S,"SELECT: BANK",T_DIM,T_BG);
     }
 #else
-    cv_text(5,79,&AF_S,"PLAY: EXIT",T_DIM);
-    cv_text_r(235,79,&AF_S,dual?"H/V: HELD/VOX":mc_status(),T_DIM,T_BG);
+    cv_text(5,30,&AF_S,"PLAY: EXIT",T_DIM);
 #endif
-    cv_blit(0,148);
+    cv_blit(0,194);
     ui.force=0;
 }
 #endif

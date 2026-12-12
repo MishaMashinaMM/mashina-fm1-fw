@@ -143,11 +143,15 @@ static __attribute__((noinline)) void tsvf_coef_half(tsvf_t *c,int32_t cut,int32
 }
 /* RAM-only per-track test setting; changed only while idle. */
 static uint8_t render_half_request[NPART];
+static inline int render_half_supported(uint32_t e)
+{
+    return e==ENGI_ANALOG || e==ENGI_ATMOS || e==ENGI_INDUSTRIAL ||
+           e==ENGI_BRASS || e==ENGI_WHEEL;
+}
 static inline int render_half(const track_t *t)
 {
     uint32_t k=(uint32_t)(t-trk);
-    return k<NPART && render_half_request[k] &&
-        (t->engine==ENGI_ANALOG || t->engine==ENGI_ATMOS);
+    return k<NPART && render_half_request[k] && render_half_supported(t->engine);
 }
 #define HALF_INC_MAX 0x39999999u /* 0.225*full Fs, 0.45*half Fs */
 /* Evaluate at even full-rate indices and emit the interpolated preceding

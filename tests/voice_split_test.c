@@ -10,7 +10,7 @@ static uint64_t digest=1469598103934665603ull;
 static void add(uint32_t x) { digest=(digest^x)*1099511628211ull; }
 int main(int argc,char **argv)
 {
-    const uint32_t engines[]={ENGI_ANALOG,ENGI_PHASE,ENGI_INDUSTRIAL,ENGI_BRASS,ENGI_ATMOS};
+    const uint32_t engines[]={ENGI_ANALOG,ENGI_PHASE,ENGI_INDUSTRIAL,ENGI_BRASS,ENGI_ATMOS,ENGI_WHEEL};
     int split=argc>1 && !strcmp(argv[1],"split");
 #if MASHINA_RENDER_EXPERIMENT
     int half=argc>2 && !strcmp(argv[2],"half");
@@ -24,7 +24,7 @@ int main(int argc,char **argv)
             track_t *t=&trk[0];
 #if MASHINA_RENDER_EXPERIMENT
             memset(render_half_request,0,sizeof render_half_request);
-            if(half && (engine==ENGI_ANALOG || engine==ENGI_ATMOS))
+            if(half && render_half_supported(engine))
                 assert(render_half_set(0,1));
 #endif
             t->p[P_VOICE]=V_POLY;t->p[P_SUS]=127;t->p[P_ATK]=0;

@@ -218,6 +218,9 @@ static void wheel_note_on(track_t *t, voice_t *v)
 {
     uint32_t vi = (uint32_t)(v - t->v) % NVOICE, k, held = 0;
     drw_vc_t *V = &drw_v[drw_part(t)][vi];
+#if MASHINA_RENDER_EXPERIMENT
+    if(render_half(t)&&!v->env_out)v->s[7]=0;
+#endif
     for (k = 0; k < NVOICE; k++)                        /* single trigger: another key of the part held? */
         if (&t->v[k] != v && t->v[k].active && t->v[k].gate && t->v[k].stage != 4u)
             held = 1;
@@ -241,6 +244,10 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     uint32_t i, k;
     if (n > CTL)
         n = CTL;
+#if MASHINA_RENDER_EXPERIMENT
+    const int half=render_half(t)&&n==CTL&&m->inc<=HALF_INC_MAX;
+    if(render_half(t))v->vjit=0;
+#endif
     for (i = 0; i < n; i++)
         acc[i] = 0;
     perc1 = (int32_t)(((uint32_t)V->perc * T->pdec) >> 16);
@@ -260,6 +267,19 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
             V->ph[k] = ph + inc * n;
             continue;
         }
+#if MASHINA_RENDER_EXPERIMENT
+        if(half){
+            /* All drawbars fold below ~6 kHz. Compute their sum at odd
+             * indices, with exact phase and gain elapsed over two samples. */
+            uint32_t step=inc*2u;
+            if(g0==g1){
+                for(i=1;i<n;i+=2u){ph+=step;acc[i]+=(SINE[ph>>22]*g1)>>15;}
+            }else{
+                int32_t gq=g0*32,dg=(g1-g0)*2;
+                for(i=1;i<n;i+=2u){ph+=step;gq+=dg;acc[i]+=(SINE[ph>>22]*(gq>>5))>>15;}
+            }
+        }else
+#endif
         if (g0 == g1) {
             for (i = 0; i < n; i++) {
                 ph += inc;
@@ -275,6 +295,13 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         }
         V->ph[k] = ph;
     }
+#if MASHINA_RENDER_EXPERIMENT
+    if(half){
+        int32_t last=v->s[7];
+        for(i=0;i<n;i+=2u){acc[i]=(last+acc[i+1u])>>1;last=acc[i+1u];}
+        v->s[7]=last;v->vjit=1;
+    }else if(render_half(t)&&n)v->s[7]=acc[n-1u];
+#endif
     V->perc = perc1;
     /* key click: high-passed noise, at the key contact and (half) at the release */
     if (V->gate && !v->gate) {

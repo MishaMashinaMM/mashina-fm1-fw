@@ -417,7 +417,7 @@ static __attribute__((noinline)) uint32_t voice_weight(const track_t *t)
     return 3u;
 }
 /* Last completed render is evidence, unlike a requested track policy.
- * The existing vjit byte is unused by ANALOG/ATMOS; no pool growth.
+ * The existing vjit byte is unused by the five half-rate engines; no pool growth.
  * Fresh/retriggered notes and crossfades pay the original cost. */
 #if MASHINA_RENDER_EXPERIMENT
 static inline int voice_half_discount(const track_t *t)
@@ -1487,11 +1487,11 @@ static int render_half_set(uint32_t k,int enabled)
 {
     if(k>=NPART)return 0;
     track_t *t=&trk[k];
-    if(enabled && t->engine!=ENGI_ANALOG && t->engine!=ENGI_ATMOS)return 0;
+    if(enabled && !render_half_supported(t->engine))return 0;
     if(render_half_request[k]==!!enabled)return 1;
     if(t->xf_on || t->eng_req!=t->engine)return 0;
     for(uint32_t i=0;i<NVOICE;i++)if(t->v[i].active)return 0;
-    if(t->engine==ENGI_ANALOG || t->engine==ENGI_ATMOS)
+    if(render_half_supported(t->engine))
         for(uint32_t i=0;i<NVOICE;i++){t->v[i].s[7]=0;t->v[i].vjit=0;}
     render_half_request[k]=(uint8_t)!!enabled;
     return 1;

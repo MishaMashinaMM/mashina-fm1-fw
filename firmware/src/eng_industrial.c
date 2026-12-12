@@ -43,6 +43,9 @@ static void industrial_note_on(track_t *t, voice_t *v)
     v->s[2] = 0;                       /* bounded previous sample feedback */
     v->s[3] = 0;                       /* sample hold for CRUSH */
     v->s[4] = 0;                       /* decimation counter */
+#if MASHINA_RENDER_EXPERIMENT
+    if(render_half(t)&&!v->env_out)v->s[7]=0;
+#endif
 }
 
 /* Pure oscillator lookup: FOLLOW is resolved once per control block.
@@ -123,6 +126,99 @@ static void industrial_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, 
     v->s[4] = count;
 }
 
+#if MASHINA_RENDER_EXPERIMENT
+static __attribute__((noinline)) void industrial_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    const int16_t *p = t->p;
+    uint32_t wave = (uint32_t)p[P_E0], inc = m->inc, i;
+    /* FAT is 0..127 cents. A nonzero FAT adds a second band-limited oscillator.
+     * METAL progressively adds a pitch-related ring component rather than noise. */
+    uint32_t inc2 = p[P_E1] ? fine_pitch_inc(cents_inc(m->pitch16, p[P_E1], 0), m->fine) : inc;
+    uint32_t ph0 = v->ph[0], ph1 = v->ph[1], subph = v->ph[2];
+    int32_t ic1 = v->s[0], ic2 = v->s[1], prev = v->s[2];
+    int32_t held = v->s[3], count = v->s[4];
+    int32_t mix = (int32_t)p[IND_MIX] * 258;       /* oscillator 2 balance, 0..32766 Q15 */
+    int32_t metal = (int32_t)p[P_E3] * 220;           /* 0..27940 Q15 */
+    int32_t feed = (int32_t)p[P_E5] * 160;            /* 0..20320 Q15 */
+    int32_t gain = 32768 + (int32_t)p[P_E2] * 700;   /* 1..3.7x, applied to half-scale */
+    int32_t holdstep = 1 + (int32_t)p[P_E4] / 18;    /* 1..8 samples, bounded */
+    int32_t submix = (int32_t)p[IND_SUB] * 258;
+    uint32_t w2 = (uint32_t)clamp(p[IND_WAVE2], 0, 5);
+    uint32_t mode = (uint32_t)clamp(p[IND_MODE], 0, 2);
+    int32_t fk = 8192 - (int32_t)p[P_E7] * 7600 / 127;
+    int32_t cut = ((int32_t)p[P_E6] << 8) + m->cutoff;
+    tsvf_t flt;
+    /* Keep pitch and real-time envelope. The native SVF uses half-rate coefficients.
+     * Feedback and sample hold are intentionally lower-bandwidth in 22K. */
+    if(inc>HALF_INC_MAX || inc2>HALF_INC_MAX ||
+       (metal && (uint64_t)inc+inc2>HALF_INC_MAX)){
+        int32_t before=out[n-1u];industrial_render(t,v,out,n,m);
+        v->s[7]=out[n-1u]-before;return;
+    }
+    tsvf_coef_half(&flt,cut,p[P_E7]);
+    /* Preserve the exact sub-phase increment even for odd inc. */
+    uint32_t substep=(inc>>1)*2u;
+    inc*=2u;inc2*=2u;
+    int32_t last=v->s[7];
+    if(holdstep<2)holdstep=2;
+    uint32_t w1=wave==1?5u:wave==4?3u:wave==5?2u:1u;
+    if(!w2)w2=wave==1?5u:wave==2||wave==5?2u:wave==3?4u:wave==4?3u:1u;
+    const int use_second=mix||metal;
+    for (i = 0; i < n; i+=2u) {
+        int32_t s;
+        subph += substep;
+        /* With feedback disabled, discarded CRUSH input samples cannot
+         * affect the held signal. Still advance every oscillator phase,
+         * keep the last pre-hold sample for a later FEED change, and run
+         * the filter at full rate. Feedback requires every input sample. */
+        if (feed || count <= 0 || i + 2u == n) {
+            int32_t a=industrial_osc(w1,ph0,inc);
+            int32_t b=use_second?industrial_osc(w2,ph1,inc2):0;
+            s = a + mulq15(b - a, mix);
+            /* Preserve Q15 rounding even at SUB=0. */
+            s = mulq15(s, 32767 - submix);
+            if(submix)s+=mulq15(osc_sine(subph),submix);
+            if(metal)s+=mulq15(mulq15(a,b)-s,metal);
+            if(feed)s+=mulq15(prev,feed);
+            s=clamp(s,-32767,32767);
+            prev=softclip(((s >> 2) * (gain >> 2)) >> 11);
+        }
+        ph0 += inc;
+        ph1 += inc2;
+        if(count<=0){
+            held=prev;
+            count+=holdstep;
+        }
+        count-=2;
+        s = held;
+        /* Existing trapezoidal SVF plus post-filter soft saturation. */
+        s = svf_mode(&flt, s >> 1, &ic1, &ic2, mode, fk) << 1;
+        s = softclip(s);
+        half_emit(out,i,voice_amp(s,m,i)*2,&last);
+    }
+    v->ph[0] = ph0;
+    v->ph[1] = ph1;
+    v->ph[2] = subph;
+    v->s[0] = ic1;
+    v->s[1] = ic2;
+    v->s[2] = prev;
+    v->s[3] = held;
+    v->s[4] = count;
+    v->s[7]=last;v->vjit=1;
+}
+
+static void industrial_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)
+{
+    if(render_half(t)){
+        v->vjit=0;
+        if(n==CTL){industrial_render_half(t,v,out,n,m);return;}
+    }
+    industrial_render(t,v,out,n,m);
+}
+#else
+#define industrial_dispatch industrial_render
+#endif
+
 static const preset_t INDUSTRIAL_PRESETS[] = {
     /* Full replacement with 12 user-exported INDUSTRI factory sounds. */
     {"PASCAL", {0, 127, 127, 26, 0, 63, 99, 51}, {3, 75, 110, 35}, 12, TAG(NONE), FX(0, 0, 0, 0), PAT(0)},
@@ -156,6 +252,6 @@ static const engine_t ENG_INDUSTRIAL = {
     .presets = INDUSTRIAL_PRESETS,
     .npresets = NELEM(INDUSTRIAL_PRESETS),
     .note_on = industrial_note_on,
-    .render = industrial_render,
+    .render = industrial_dispatch,
     .knob = {P_E2, P_E6, P_E1, P_E3},
 };

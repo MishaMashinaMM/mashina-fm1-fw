@@ -86,6 +86,38 @@ static void phase_test(uint32_t eng)
     }
     render_half_request[0]=0;
 }
+/* Direct renderer test across every new factory sound, on T5/T6 too.
+ * FULL remains covered by the existing bit-exact baseline gate. */
+static void expanded_half_test(void)
+{
+    const uint32_t engines[]={ENGI_INDUSTRIAL,ENGI_BRASS,ENGI_WHEEL};
+    for(uint32_t k=0;k<3;k++)for(uint32_t patch=0;patch<ENGINES[engines[k]]->npresets;patch++){
+        memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
+        memset(render_half_request,0,sizeof render_half_request);
+        host_tracks_init();
+        uint32_t ti=4u+(k&1u),eng=engines[k];
+        track_t *t=&trk[ti];host_preset(t,eng,patch);
+        t->p[P_VOICE]=V_POLY;t->p[P_ATK]=0;t->p[P_SUS]=127;
+        t->p[P_AMODE]=0;t->p[P_HVEL]=0;t->p[P_MUTE]=0;
+        sys_load=LOAD_FULL;gov_cap=24;gov_lite=load_tight=0;mc_off=0;mc_host_v12=1;
+        CHECK(render_half_set(ti,1));CHECK(render_half(t));
+        trk_note_on(t,48,100);CHECK(!render_half_set(ti,0));
+        int64_t energy=0;
+        for(uint32_t block=0;block<120;block++){
+            int32_t out[CTL];track_render(t,out,CTL);
+            for(uint32_t i=0;i<CTL;i++){CHECK(out[i]>=-1000000&&out[i]<=1000000);energy+=(int64_t)out[i]*out[i];}
+        }
+        CHECK(energy>0);CHECK(t->v[0].vjit==1);
+        vmod_t mod={0};mod.pitch16=127*16;mod.inc=pitch_inc(mod.pitch16);
+        mod.amp0=mod.amp1=16000;mod.shape=64<<8;
+        int32_t out[CTL]={0};
+        ENGINES[eng]->render(t,&t->v[0],out,CTL,&mod);
+        CHECK(t->v[0].vjit==0);
+        for(uint32_t i=0;i<NVOICE;i++)t->v[i].active=0;
+        CHECK(render_half_set(ti,0));CHECK(!render_half(t));CHECK(!t->v[0].s[7]);
+    }
+    memset(render_half_request,0,sizeof render_half_request);
+}
 static void half_coeff(void)
 {
     tsvf_t a,b,c;
@@ -207,7 +239,7 @@ int main(void)
     for(uint32_t p=0;p<ENG_ANALOG.npresets;p++)half_test(ENGI_ANALOG,p);
     for(uint32_t p=0;p<ENG_ATMOS.npresets;p++)half_test(ENGI_ATMOS,p);
     host_preset(&trk[0],ENGI_FM6,0);CHECK(!render_half_set(0,1));
-    fx_quality_test();dist_quality_test();
+    expanded_half_test();fx_quality_test();dist_quality_test();
     printf("render experiment: %d failures\n",failures);
     return failures?1:0;
 }
