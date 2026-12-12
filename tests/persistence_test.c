@@ -517,6 +517,10 @@ int main(void)
     up_rec_t r;
     reset(); test_jedec = 0xB36014u; persist_boot();
     bad += check("UC25HQ80 accepted", flash_ok);
+    /* A fresh NOR boot is the correct fixture for factory defaults.
+     * settings_fresh also resets RX, MIDI learn and audio preferences; do
+     * not invoke it inside the unrelated unchanged-settings erase test. */
+    bad += check("fresh settings default to 2 cores / 320 MHz",favorites.factory[15][17]==4u);
     reset(); test_jedec = 0x123456u; persist_boot();
     bad += check("unknown JEDEC remains write locked", !flash_ok && !erases);
     reset(); settings_init(); settings_save();
@@ -645,12 +649,6 @@ int main(void)
                   !memcmp(&p.panel, &panel, sizeof panel));
     settings_save();
     bad += check("unchanged settings do not erase", !persist_pending && erases == 1u);
-    {
-        uint8_t previous=favorites.factory[15][17];
-        settings_fresh();
-        bad += check("fresh settings default to 2 cores / 320 MHz",favorites.factory[15][17]==4u);
-        favorites.factory[15][17]=previous;
-    }
     /* Recovery may update settings/diagnostics in RAM before the UI exists.
      * No erase, even via explicit settings_save(), until boot releases it. */
     persist_boot_hold=1;
