@@ -47,6 +47,27 @@ static uint32_t sounding_vel(uint32_t t,uint32_t note)
 }
 int main(void)
 {
+    /* Exercise the actual live MIDI/voice path, without retired sequencer UI. */
+    reset_rx();
+    send_rx(0x90,60,100,1);
+    assert(gate_rx(0,60));
+    mb_start_phase=1;panic_all_req=1;
+    fm1_in.notes=1u<<7;
+    send_rx(0x90,64,100,2);
+    assert(!panic_all_req&&!midi_owners[0]&&!gate_rx(0,60)&&!gate_rx(0,64));
+    assert(kb_note[7]==KB_SILENT&&mi_r==mi_w);
+    send_rx(0x90,65,100,1);
+    assert(!gate_rx(0,65)&&mi_r==mi_w);
+    mb_start_phase=0;
+    events_block(CTL);
+    assert(kb_note[7]==KB_SILENT);
+    fm1_in.notes=0;events_block(CTL);
+    send_rx(0x90,67,100,1);
+    assert(gate_rx(0,67));
+    send_rx(0x80,67,0,1);
+    assert(!gate_rx(0,67));
+    puts("RX: first BT startup panic, local/TRS/USB note suppression and resume passed");
+
     reset_rx();
     /* Four project macro rows: two destinations share CC40/channel 1.
      * A third one exercises reverse, the fourth starts bypassed. */
