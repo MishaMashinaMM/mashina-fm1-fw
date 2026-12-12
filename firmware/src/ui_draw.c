@@ -259,8 +259,7 @@ static uint16_t head_title(char *b)
         return T_ACCENT;
     /* USER and PRESETS act on the selected track, not the project.
      * Show the track number and current sound even while choosing a USER slot. */
-    if (!ui.home && !ui.layer && pg->fam == FAM_SAVE &&
-        (pg->graph == GR_USER || pg->graph == GR_BROWSE)) {
+    if (save_sound_header(pg)) {
         str_cpy(b + 2, " - ", 4);
         sound_name(TSEL, b + 5);
         if (!b[5])

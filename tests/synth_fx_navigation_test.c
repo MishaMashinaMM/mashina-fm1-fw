@@ -39,14 +39,15 @@ int main(void)
         fx_quality_unpack(0);
     }
     {
-        char title[40];
         ui.page=(uint8_t)nv_page(SEC_SAVE,0);ui.home=ui.layer=ui.menu=0;
         bad+=check("first SAVE page is USER",PAGES[ui.page].graph==GR_USER);
-        for(uint32_t k=0;k<NTRK;k++){
-            song.sel=(uint8_t)k;
-            head_title(title);
-            bad+=check("SAVE USER header identifies selected track",title[0]=='T' && title[1]=='1'+k && title[2]==' ');
-        }
+        for(uint32_t i=0;i<NPAGES;i++)
+            if(PAGES[i].fam==FAM_SAVE)
+                bad+=check("SAVE sound pages use track header, other pages use project header",
+                    !!save_sound_header(&PAGES[i])==(PAGES[i].graph==GR_USER || PAGES[i].graph==GR_BROWSE));
+        ui.home=1;
+        bad+=check("HOME does not use SAVE sound header",!save_sound_header(&PAGES[ui.page]));
+        ui.home=0;
     }
     return !!bad;
 }

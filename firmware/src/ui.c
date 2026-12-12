@@ -493,6 +493,12 @@ static void scr_shown(void)                            /* after the frame: the r
 
 static const page_t *page_over;   /* a quick layer's own four knobs (ui_layer.c), while it edits or draws them */
 static const page_t *cur_page(void) { return page_over ? page_over : &PAGES[ui.page]; }
+/* The SAVE sound pages address a track, rather than a whole project. */
+static int save_sound_header(const page_t *pg)
+{
+    return !ui.home && !ui.layer && pg->fam == FAM_SAVE &&
+        (pg->graph == GR_USER || pg->graph == GR_BROWSE);
+}
 #if (defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT) || (defined(MASHINA_EMU_BLE) && MASHINA_EMU_BLE)
 static int ble_page(void){return !ui.home && !ui.menu && str_eq(cur_page()->title,"BLUETOOTH");}
 static void ble_page_draw(void);
