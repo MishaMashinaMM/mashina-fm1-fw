@@ -137,6 +137,7 @@ static void settings_fresh(void)
     memset(ml_table, 0, sizeof ml_table);
 #endif
 #ifdef FELUCCA_FAVORITES
+    favorites.factory[15][17] = 4u; /* CPU_320: fresh installations use rated clock */
     favorites.factory[15][20] = SKIN_AIR;
     favorites.factory[15][29] = 0;
     favorites.factory[15][30] |= 34u;

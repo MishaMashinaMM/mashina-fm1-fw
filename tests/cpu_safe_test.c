@@ -77,7 +77,17 @@ int main(void)
         check("extended record formats original ABOUT summary",crash_log_get(b)&&
               !strcmp(b,"BU01 2C 9.9.12 0083AA26 020202C6"));
         check("extended record preserves adjacent settings",favorites.factory[12][31]==0x11&&favorites.factory[14][0]==0x22);
+        {
+            const uint32_t etm[4]={0x02011111u,0x02022222u,0x02033333u,0x02044444u};
+            crash_trace_t trace;
+            check("old detail does not claim a trace",!crash_trace_get(&trace));
+            crash_trace_put(d.pc,d.rets,etm);
+            check("four full ETM addresses retained",crash_trace_get(&trace)&&!memcmp(trace.etm,etm,sizeof etm));
+            check("ETM leaves adjacent rows and legacy prefix intact",
+                  favorites.factory[12][31]==0x11&&favorites.factory[14][0]==0x22);
+        }
         crash_detail_put(CR_WDT,0xFFu,0x29u,0x57u,0,0,2u,0x29u,0x57u);
+        { crash_trace_t trace;check("watchdog clears old exception trace",!crash_trace_get(&trace)); }
         check("watchdog retains unknown faulting core and stage",crash_detail_get(&d)&&d.meta==(0x20u|CR_WDT)&&d.stage==0x29u);
     }
 

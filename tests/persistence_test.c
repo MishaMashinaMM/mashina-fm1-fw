@@ -96,6 +96,7 @@ static void reset(void)
     fm1_ms = 0;
     transport_req = 0;
     persist_pending = 0;
+    persist_boot_hold = 0;
     persist_retry_ms = 0;
     flash_ok = 1;
     test_jedec = 0x856014u;
@@ -644,6 +645,12 @@ int main(void)
                   !memcmp(&p.panel, &panel, sizeof panel));
     settings_save();
     bad += check("unchanged settings do not erase", !persist_pending && erases == 1u);
+    {
+        uint8_t previous=favorites.factory[15][17];
+        settings_fresh();
+        bad += check("fresh settings default to 2 cores / 320 MHz",favorites.factory[15][17]==4u);
+        favorites.factory[15][17]=previous;
+    }
     /* Recovery may update settings/diagnostics in RAM before the UI exists.
      * No erase, even via explicit settings_save(), until boot releases it. */
     persist_boot_hold=1;

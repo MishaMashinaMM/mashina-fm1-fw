@@ -207,6 +207,7 @@ static __attribute__((noinline)) uint32_t cpu_boot(void)
         fl = (bar >> 8) & 0xFFu;
         crash_detail_put(fl, fm1_crash.vec, fm1_crash.pc, fm1_crash.rets, fm1_crash.emu, fm1_crash.dbg,
                          fm1_crash.core, fm1_crash.stage, fm1_crash.page);
+        crash_trace_put(fm1_crash.pc,fm1_crash.rets,fm1_crash.etm);
     } else if (fm1_boot.p3_rst & 4u) {
         fl = CR_WDT | (bar & 2u ? CR_2C : 0u) | (fm1_clk_320() ? CR_320 : 0u);
         if (fl & CR_2C)

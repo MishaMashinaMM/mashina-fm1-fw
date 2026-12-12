@@ -303,6 +303,14 @@ static int32_t menu_document(int32_t y, int draw)
             str_cpy(b,"DBG ",sizeof b);hex8(b+4,d.dbg);y=menu_text(b,y,T_TEXT,draw);
             str_cpy(b,"STAGE ",sizeof b);hex8(b+6,d.stage);y=menu_text(b,y,T_TEXT,draw);
             str_cpy(b,"PAGE ",sizeof b);hex8(b+5,d.page);y=menu_text(b,y,T_TEXT,draw);
+            y=menu_text((d.meta&CR_320)?"CRASH CLOCK 320":"CRASH CLOCK 360",y,T_TEXT,draw);
+            crash_trace_t trace;
+            if(crash_trace_get(&trace)){
+                for(uint32_t j=0;j<4u;j++){
+                    str_cpy(b,"ETM0 ",sizeof b);b[3]=(char)('0'+j);
+                    hex8(b+5,trace.etm[j]);y=menu_text(b,y,T_TEXT,draw);
+                }
+            }else y=menu_text("ETM NOT CAPTURED",y,T_MID,draw);
         }
         y-=216-8;
     }

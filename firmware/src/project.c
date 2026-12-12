@@ -3269,8 +3269,10 @@ static void persist_boot(void)                    /* before settings_init / pane
     uint32_t flash_id = FL_FAR(fl_jedec_ram)();
     flash_ok = flash_id == 0x856014u || flash_id == 0xB36014u; /* known 1 MiB parts, else RAM-only */
     irq_restore(f);
-    if (!flash_ok)
+    if (!flash_ok) {
+        settings_fresh();
         return;
+    }
 #if FELUCCA_CLEAN_INSTALL_LAYOUT || FELUCCA_INITIALIZED_UPDATE
     /* Before touching old settings, require an entire CRC-valid MPS1 bank
      * marker from the PREVIOUS boot. Old FUN records are NOT a substitute.
@@ -3308,7 +3310,12 @@ static void persist_boot(void)                    /* before settings_init / pane
             settings_jiant_once(&p);               /* (0.6.81: the saved copy without the mark: saved again later) */
         } else {
 #if MASHINA_LIBRARY_SLOTS == 96u && !(defined(MASHINA_CLEAN_PREVIEW) && MASHINA_CLEAN_PREVIEW)
-            if(!MASHINA_FACTORY_UNPACK(1,&p) && settings_import(&p,sizeof p)){persist_saved=p;settings_jiant_once(&p);}
+            if(!MASHINA_FACTORY_UNPACK(1,&p) && settings_import(&p,sizeof p)){
+                persist_saved=p;settings_jiant_once(&p);
+#ifdef FELUCCA_FAVORITES
+                favorites.factory[15][17] = 4u; /* factory seed, not user restore */
+#endif
+            }
             else settings_fresh();
 #else
             settings_fresh();

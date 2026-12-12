@@ -6,7 +6,7 @@
  *                              while both cores ran, or the second core given up (a misread, no answer, a fault), turns
  *                              it to 1 CORE for good (CPU_AUTO: ABOUT and the boot's notice say why); the user may set
  *                              2 CORES again. From the next start (main.c), as the clock
- *   MENU > SYSTEM > CPU CLOCK  360 MHZ (the default) or 320 MHZ, switched at boot before the audio and the second core
+ *   MENU > SYSTEM > CPU CLOCK  320 MHZ (fresh-install default) or 360 MHZ, switched at boot before the audio and the second core
  *                              (main.c, hal/fm1_clk320.h: curist's, MIT); from the next power-on (a soft reset keeps the
  *                              PLL)
  *   the last crash             kept in the settings record (crash_log: SLICE's retired favourites row, 32 bytes), so a
@@ -26,6 +26,11 @@ enum { CR_2C = 1u, CR_WDT = 4u, CR_320 = 8u };
  * vector (crash_code; WDFF a hang), how many cores ran, the firmware, PC, RETS (a hang: the main loop's stage and page) */
 #define CRASH_LOG ((char *)favorites.factory[13])   /* (13: SLICE's, retired; nothing reads its stars) */
 #define CRASH_LOG_N 32u
+/* Retired ANIMAL row, bytes 4..31. Preserve its first four legacy bytes. */
+#define CRASH_TRACE ((uint8_t *)&favorites.factory[14][4])
+#define CRASH_TRACE_MAGIC 0x31544D45u
+typedef struct { uint32_t magic,pc,rets,etm[4]; } crash_trace_t;
+_Static_assert(sizeof(crash_trace_t)==28u,"crash trace row tail");
 
 #if FELUCCA_DUAL_CORE
 #define cpu_is_320() fm1_clk_320()             /* (hal/fm1_sys.h: the PLL now) */
@@ -88,6 +93,7 @@ static void crash_log_put(uint32_t flags, uint32_t vec, uint32_t pc, uint32_t re
     char b[48]={0};
     crash_format(b,FELUCCA_VERSION+(FELUCCA_VERSION[0]=='v'),flags,vec,pc,rets,emu,dbg);
     memcpy(CRASH_LOG,b,CRASH_LOG_N);
+    memset(CRASH_TRACE,0,sizeof(crash_trace_t));
 }
 /* Same retired 32-byte settings row; no additional flash sectors or PER6
  * layout changes. Old text records remain readable. Core 2 means unknown
@@ -113,6 +119,21 @@ static void crash_detail_put(uint32_t fl,uint32_t vec,uint32_t pc,uint32_t rets,
     d.meta=(uint8_t)((fl&15u)|((core<=1u?core:2u)<<4));
     str_cpy(d.version,FELUCCA_VERSION+(FELUCCA_VERSION[0]=='v'),sizeof d.version);
     memcpy(CRASH_LOG,&d,sizeof d);
+    memset(CRASH_TRACE,0,sizeof(crash_trace_t));
+}
+static void crash_trace_put(uint32_t pc,uint32_t rets,const uint32_t etm[4])
+{
+    crash_trace_t t={0};
+    t.magic=CRASH_TRACE_MAGIC;t.pc=pc;t.rets=rets;
+    memcpy(t.etm,etm,sizeof t.etm);
+    memcpy(CRASH_TRACE,&t,sizeof t);
+}
+static int crash_trace_get(crash_trace_t *t)
+{
+    crash_detail_t d;
+    memcpy(t,CRASH_TRACE,sizeof *t);
+    return crash_detail_get(&d) && !(d.meta&CR_WDT) &&
+           t->magic==CRASH_TRACE_MAGIC && t->pc==d.pc && t->rets==d.rets;
 }
 /* MENU > ABOUT's line (b: CRASH_LOG_N + 1); 0 = none kept */
 static int crash_log_get(char *b)

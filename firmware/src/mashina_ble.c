@@ -41,7 +41,7 @@ static struct {
     struct ble_rf_trims trims;
     struct ble_scan_tab found;
     uint32_t aged;
-    uint8_t idx[BLE_SCAN_N],count,on,started,cal,scanning,scan_slot,pick,auto_scan,next_scan;
+    uint8_t idx[BLE_SCAN_N],count,on,started,cal,scanning,scan_slot,pick,auto_scan,next_scan,scan_req;
 } mb __attribute__((section(".lowbuf"),aligned(4)));
 
 static void mb_dirty(void){mb_saved.magic=MEL_BLE_MAGIC;mb_revision++;}
@@ -204,6 +204,10 @@ static void mb_scan_stop(void)
 }
 static void mb_scan_start(uint32_t slot)
 {
+    /* Foreground only, BLE IRQs masked. Finish pending LCD DMA first. */
+    if(mb.scanning&&mb.scan_slot==slot)return;
+    felucca_dbg.stage=0xE4u;
+    lcd_sync();
     mb_scan_stop();ble_scan_clear(&mb.found);mb.count=0;bscan.r=bscan.w;
     mashina_proto_select(slot);
     bll.scan_want=1;bll.state=LL_SCAN;
@@ -213,8 +217,10 @@ static void mb_scan_start(uint32_t slot)
     s.interval=mel_ble_ready()?160u:BLE_SCAN_INTERVAL;
     s.window=mel_ble_ready()?8u:BLE_SCAN_WINDOW;
     s.active=1;s.own=bll.addr;s.own_rand=1;
+    felucca_dbg.stage=0xE5u;
     ble_hw_scan_start(&s);
     mb.scan_slot=(uint8_t)slot;mb.scanning=1;mashina_proto_select(0);
+    felucca_dbg.stage=0xE6u;
 }
 static void mb_drop_peer(uint32_t slot,int forget)
 {
@@ -259,7 +265,7 @@ static int mel_ble_set(int on)
     if(!!mb.on==!!on)return 1;
     felucca_dbg.stage=0xB7u;
     mb_lock();
-    if(!on){mb_scan_stop();mb_drop_peer(0,0);mb_drop_peer(1,0);}
+    if(!on){mb.scan_req=0;mb_scan_stop();mb_drop_peer(0,0);mb_drop_peer(1,0);}
     mb.on=!!on;
     if(!!(mb_saved.flags&MB_RADIO)!=!!on){
         mb_saved.flags=(mb_saved.flags&~MB_RADIO)|(on?MB_RADIO:0u);mb_dirty();
@@ -274,24 +280,29 @@ static int mel_ble_set(int on)
     if(!on){ble_scan_clear(&mb.found);mb.count=0;}
     return 1;
 }
+/* Queue K2/console requests; only the foreground poll applies them. */
 static void mel_ble_scan(int on)
 {
-    if(!mb.started)return;
-    mb_lock();
-    int slot=mb_free();
-    if(on&&mb.on&&slot>=0){mb_scan_start((uint32_t)slot);mb.auto_scan=0;}
-    else if(!on)mb_scan_stop();
-    mb_unlock();
+    if(!mb.started||!mb.on)return;
+    if(on){
+        if(mb.scan_req==1u || (mb.scanning&&!mb.auto_scan&&mb.scan_req!=2u))return;
+        mb.scan_req=1u;
+    }else{
+        if(!mb.scanning&&mb.scan_req!=1u)return;
+        mb.scan_req=2u;
+    }
 }
 static void mel_ble_visible(int on){(void)on;}
 static void mel_ble_disconnect(void)
 {
+    mb.scan_req=0;
     mb_lock();mb_scan_stop();
     if(mb.started){mb_drop_peer(0,0);mb_drop_peer(1,0);}
     mb_unlock();
 }
 static void mel_ble_forget(void)
 {
+    mb.scan_req=0;
     mb_lock();mb_scan_stop();
     if(mb.started){mb_drop_peer(0,1);mb_drop_peer(1,1);}
     mb_unlock();
@@ -299,6 +310,7 @@ static void mel_ble_forget(void)
 static int mb_connect(uint32_t slot,const struct ble_found *f)
 {
     if(!mb.on||mb_peer[slot].busy||mb_peer[slot].closing||mb_used(f))return 0;
+    mb.scan_req=0;
     mb_scan_stop();mashina_proto_select(slot);
     mb_peer_t *p=&MP;
     if(!mb_same(&p->store,f->addr,f->addr_rand))p->failures=0;
@@ -399,6 +411,19 @@ static void mb_peer_poll(uint32_t slot)
 static void mel_ble_poll(void)
 {
     if(!mb.started||!mb.on)return;
+    uint8_t request=mb.scan_req;
+    mb.scan_req=0;
+    if(request){
+        mb_lock();
+        if(request==2u)mb_scan_stop();
+        else if(mb.scanning)mb.auto_scan=0; /* promote an automatic scan without restart */
+        else{
+            int slot=mb_free();
+            if(slot>=0){mb_scan_start((uint32_t)slot);mb.auto_scan=0;}
+        }
+        mb_unlock();
+        ui.force=1;
+    }
     mb_lock();mb_peer_poll(0);mb_peer_poll(1);mashina_proto_select(0);mb_unlock();
     uint8_t pdu[39];uint16_t rssi;uint32_t n;
     for(uint32_t i=0;i<BLE_SCAN_RING&&(n=ble_ll_scan_take(pdu,&rssi));i++)
@@ -419,7 +444,7 @@ static void mel_ble_poll(void)
         }
         if(mb.scanning&&fm1_ms-p->relink_t>=4000u)mb_scan_stop();
     }
-    if(!mb.scanning && !(mb_peer[0].busy&&!mb_peer[0].ready) && !(mb_peer[1].busy&&!mb_peer[1].ready)){
+    if(!request && !mb.scanning && !(mb_peer[0].busy&&!mb_peer[0].ready) && !(mb_peer[1].busy&&!mb_peer[1].ready)){
         for(uint32_t j=0;j<2u;j++){
             uint32_t i=(mb.next_scan+j)&1u;
             mb_peer_t *p=&mb_peer[i];
@@ -517,9 +542,9 @@ static void ble_page_knob(uint32_t k,int32_t steps)
         ui.force=1;
         return;
     }
+    if(k==1u){mel_ble_scan(right);return;} /* poll redraws once */
     mb_rows_update();
-    if(k==1u)mel_ble_scan(right);
-    else if(k==2u&&mb_row_n)mb.pick=(uint8_t)clamp((int32_t)mb.pick+(right?1:-1),0,mb_row_n-1u);
+    if(k==2u&&mb_row_n)mb.pick=(uint8_t)clamp((int32_t)mb.pick+(right?1:-1),0,mb_row_n-1u);
     else if(k==3u&&mb_row_n){
         uint32_t row=mb_rows[mb.pick];
         if(right&&row>=2u)mel_ble_connect(row-2u);
