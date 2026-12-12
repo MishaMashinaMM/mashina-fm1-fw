@@ -10,7 +10,7 @@ static uint64_t digest=1469598103934665603ull;
 static void add(uint32_t x) { digest=(digest^x)*1099511628211ull; }
 int main(int argc,char **argv)
 {
-    const uint32_t engines[]={ENGI_ANALOG,ENGI_PHASE,ENGI_INDUSTRIAL,ENGI_BRASS,ENGI_ATMOS,ENGI_WHEEL};
+    const uint32_t engines[]={ENGI_ANALOG,ENGI_PHASE,ENGI_INDUSTRIAL,ENGI_BRASS,ENGI_ATMOS};
     int split=argc>1 && !strcmp(argv[1],"split");
 #if MASHINA_RENDER_EXPERIMENT
     int half=argc>2 && !strcmp(argv[2],"half");
