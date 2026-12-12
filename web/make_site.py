@@ -195,10 +195,10 @@ def main(pkg, version, out, prev=None):
         old_confirm = 'confirmTrialBackup:()=>confirm(t("firstText"))'
         assert installer_html.count(old_confirm) == 1
         installer_html = installer_html.replace(old_confirm, "confirmTrialBackup:()=>confirm(" + json.dumps(warning) + ")")
-        installer_html = re.sub(r'(<body\\b[^>]*>)', lambda m: m.group(1) +
+        installer_html, inserted = re.subn(r'(<body\b[^>]*>)', lambda m: m.group(1) +
             '<p style="border:2px solid #f90;padding:14px;font-weight:bold">' + warning + '</p>',
             installer_html, count=1)
-        assert warning in installer_html
+        assert inserted == 1 and warning in installer_html, "missing clean-install warning banner"
     (inst / "index.html").write_text(installer_html, encoding="utf-8")
     # New permanent URL gives browsers a fresh document even when the older installer URL was cached.
     fresh = out / "webapp" / ("installer-orange-v" + version.replace(".", ""))
