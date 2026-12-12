@@ -4,7 +4,7 @@ MASHINA convierte el M-VAVE FM1 en un módulo de sonido de seis pistas para tecl
 
 ## 1. Controles y navegación
 
-**HOME** vuelve a la pantalla principal; mantenelo presionado para abrir el menú de configuración. **GLO** abre el mezclador y los ajustes globales. **EDIT** edita el motor de sonido; **ENV**, **LFO** y **FX** controlan envolventes, modulación y efectos. **SAVE** administra sonidos y proyectos. **SEQ** — No se usa para secuenciar canciones ni mapear baterías. **PLAY** — Mantenelo presionado para abrir el monitor de interpretación. **REC** las macros MIDI. No hay secuenciador de canciones.
+**HOME** vuelve a la pantalla principal; mantenelo presionado para abrir el menú de configuración. **GLO** abre el mezclador y los ajustes globales. **EDIT** edita el motor de sonido; **ENV**, **LFO** y **FX** controlan envolventes, modulación y efectos. **SAVE** administra sonidos y proyectos. **SEQ** — No se usa para secuenciar canciones ni mapear baterías. **PLAY** — Mantenelo presionado para abrir el monitor de interpretación. **REC** abre las macros MIDI. No hay secuenciador de canciones.
 
 Girando **SELECT** se cambia de página; **ALGORITHM** selecciona una pista cuando no tiene una función específica. **K1–K4** modifican los valores visibles. **OCT−/OCT+** cambian la octava del teclado del FM1.
 
@@ -101,7 +101,7 @@ Las zonas se aplican al **MIDI externo**, no al mini-teclado del FM1, que toca l
 
 En **GLO → MIX → TUNING**, **K1 TRN** ajusta **−36 a +36 semitonos**; **K2 FINE**, **−50 a +50 cents**. **K3 DLY** añade de 0 a 50 ms a cualquier pista, incluidos todos los motores melódicos. **K4 VEL:** OFF o velocidad fija de 1 a 127. Para sonidos melódicos, Note On y Note Off se desplazan por el mismo tiempo y conservan la duración original de la nota. La asignación MIDI del pedal de sustain no cambia. TRN desplaza una capa; FINE puede engrosar dos sonidos al desafinarlos apenas.
 
-**Velocidad fija:** en **GLO → MIX → TUNING**, elegí la pista con ALGORITHM y girá K4. OFF conserva la dinámica original; 1–127 hace que cada nota aceptada suene con esa velocidad. Los límites VMN/VMX de ZONES siguen usando la velocidad recibida. Por ejemplo, VMN 100 y VEL 80: solo los golpes de 100–127 disparan la pista, pero todos suenan con velocidad 80. Funciona con todos los motores melódicos y de batería y con el teclado del FM1, de forma independiente en las seis pistas. Guardá la sección del proyecto para conservarlo; los proyectos anteriores se abren con VEL OFF. Usá el firmware actual para restaurar proyectos o copias con velocidad fija.
+**Velocidad fija:** en **GLO → MIX → TUNING**, elegí la pista con ALGORITHM y girá K4. OFF conserva la dinámica original; 1–127 hace que cada nota aceptada suene con esa velocidad. Los límites VMN/VMX de ZONES siguen usando la velocidad recibida. Por ejemplo, VMN 100 y VEL 80: solo los golpes de 100–127 disparan la pista, pero todos suenan con velocidad 80. Funciona con todos los motores melódicos y con el teclado del FM1, de forma independiente en las seis pistas. Guardá la sección del proyecto para conservarlo; los proyectos anteriores se abren con VEL OFF. Usá el firmware actual para restaurar proyectos o copias con velocidad fija.
 
 Si cambiás TRN mientras suena una nota, **esa nota mantiene su altura original**; las siguientes usan el valor nuevo. Note Off y sustain siguen liberando las voces correctas.
 
@@ -204,7 +204,7 @@ Abrí **REC**. Cada proyecto guarda hasta **32 macros**. Para crear una: presion
 
 **Y** significa activa, **N** desactivada, **S** suspendida si falta el motor. Para cambiar número/canal CC o destino, borrá y recreá la macro.
 
-**CC88/89/90** seleccionan temporalmente RX 1 (**valor 64–127**) o RX 2 (**0–63**) para T1/T2/T3. **CC85** aleatoriza suavemente, **CC86** más intensamente y **CC87** recupera el sonido actual tal como estaba antes de aleatorizarlo. Para CC85–87 usá canales MIDI **13–15** (T1/T2/T3), valor **64–127** para ejecutar y **0–63** para rearmar. Funciona con el sonido actualmente cargado, sea un preset de fábrica, uno de usuario o un sonido de proyecto, sin necesidad de guardarlo antes. CC87 recupera sus parámetros originales sin cortar las notas. Cambiar de preset establece una referencia nueva. Compatible con todos los motores melódicos, incluidos ATMOS, BRASS, INDUSTRIAL y FM6; no se aplica a DRUM-X, DRUM-LAB, DRUM-AC ni DRUM-IND. Los selectores de onda y de patch quedan protegidos.
+**CC88/89/90** seleccionan temporalmente RX 1 (**valor 64–127**) o RX 2 (**0–63**) para T1/T2/T3. **CC85** aleatoriza suavemente, **CC86** más intensamente y **CC87** recupera el sonido actual tal como estaba antes de aleatorizarlo. Para CC85–87 usá canales MIDI **13–15** (T1/T2/T3), valor **64–127** para ejecutar y **0–63** para rearmar. Funciona con el sonido actualmente cargado, sea un preset de fábrica, uno de usuario o un sonido de proyecto, sin necesidad de guardarlo antes. CC87 recupera sus parámetros originales sin cortar las notas. Cambiar de preset establece una referencia nueva. Compatible con todos los motores melódicos, incluidos ATMOS, BRASS, INDUSTRIAL y FM6. Los selectores de onda y de patch quedan protegidos.
 
 ### Crear y administrar macros REC
 
