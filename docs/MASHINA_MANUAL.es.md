@@ -4,7 +4,7 @@ MASHINA convierte el M-VAVE FM1 en un módulo de sonido de seis pistas para tecl
 
 ## 1. Controles y navegación
 
-**HOME** vuelve a la pantalla principal; mantenelo presionado para abrir el menú de configuración. **GLO** abre el mezclador y los ajustes globales. **EDIT** edita el motor de sonido; **ENV**, **LFO** y **FX** controlan envolventes, modulación y efectos. **SAVE** administra sonidos y proyectos. **SEQ** abre el mapa MIDI de batería, **PLAY** sus ajustes de interpretación, y **REC** las macros MIDI. No hay secuenciador de canciones.
+**HOME** vuelve a la pantalla principal; mantenelo presionado para abrir el menú de configuración. **GLO** abre el mezclador y los ajustes globales. **EDIT** edita el motor de sonido; **ENV**, **LFO** y **FX** controlan envolventes, modulación y efectos. **SAVE** administra sonidos y proyectos. **SEQ** — No se usa para secuenciar canciones ni mapear baterías. **PLAY** — Mantenelo presionado para abrir el monitor de interpretación. **REC** las macros MIDI. No hay secuenciador de canciones.
 
 Girando **SELECT** se cambia de página; **ALGORITHM** selecciona una pista cuando no tiene una función específica. **K1–K4** modifican los valores visibles. **OCT−/OCT+** cambian la octava del teclado del FM1.
 
@@ -22,11 +22,11 @@ Para abrir el menú mantené **HOME**; sus páginas son **SCREEN**, **AUDIO**, *
 | FX | Efectos por pista y buses de efectos globales. |
 | SCL / ARP | Escalas, acordes y arpegiador. |
 | SAVE | Sonidos, presets, proyectos y biblioteca. |
-| SEQ | Mapa MIDI de notas, panorama y afinación de batería; no es un secuenciador de canciones. |
-| PLAY | Curva de velocidad de batería, choke y retrigger. |
+| SEQ | No se usa para secuenciar canciones ni mapear baterías. |
+| PLAY | Mantenelo presionado para abrir el monitor de interpretación. |
 | REC | Hasta 32 macros MIDI CC por proyecto. |
 | ALGORITHM | Selección de pista, salvo en páginas con otra función. |
-| SELECT | Recorrer páginas; elegir el pad en páginas de batería. |
+| SELECT | Recorrer páginas. |
 | K1–K4 | Cambiar los cuatro parámetros mostrados en pantalla. |
 | PRESETS | Seleccionar sonidos, salvo cuando otra página lo utiliza de otro modo. |
 | OCT− / OCT+ | Cambiar la octava del teclado del FM1; presionados juntos reinician el desplazamiento. |
@@ -54,7 +54,6 @@ HOME sale del menú. **LEARN CLEAR** elimina asignaciones MIDI: confirmá solame
 
 **RESTORE LAST (SYSTEM):** al activarlo, el FM1 recuerda la última configuración de interpretación que puede guardar, incluido mezclador, EQ, ruteo, afinación, tiempos y macros, cuando dejás de tocar y el equipo queda en reposo. Dale tiempo para guardar antes de apagarlo. Guardá los sonidos editados en USER y los proyectos importantes de forma explícita. No sustituye una copia completa.
 
-Los golpes rápidos de batería desde un controlador MIDI conservan su caída natural incluso si envía notas muy cortas. Siguen aplicándose los grupos choke, retrigger y la polifonía disponible.
 
 ## 2. MIDI externo, mezclador y capas
 
@@ -100,15 +99,15 @@ Las zonas se aplican al **MIDI externo**, no al mini-teclado del FM1, que toca l
 
 ### TRN y FINE durante la interpretación
 
-En **GLO → MIX → TUNING**, **K1 TRN** ajusta **−36 a +36 semitonos**; **K2 FINE**, **−50 a +50 cents**. **K3 DLY** añade de 0 a 50 ms a cualquier pista, incluidos todos los motores melódicos. En batería se suma al ajuste K4 del pad; **K4 VEL:** OFF o velocidad fija de 1 a 127. Para sonidos melódicos, Note On y Note Off se desplazan por el mismo tiempo y conservan la duración original de la nota. La asignación MIDI del pedal de sustain no cambia. TRN desplaza una capa; FINE puede engrosar dos sonidos al desafinarlos apenas.
+En **GLO → MIX → TUNING**, **K1 TRN** ajusta **−36 a +36 semitonos**; **K2 FINE**, **−50 a +50 cents**. **K3 DLY** añade de 0 a 50 ms a cualquier pista, incluidos todos los motores melódicos. **K4 VEL:** OFF o velocidad fija de 1 a 127. Para sonidos melódicos, Note On y Note Off se desplazan por el mismo tiempo y conservan la duración original de la nota. La asignación MIDI del pedal de sustain no cambia. TRN desplaza una capa; FINE puede engrosar dos sonidos al desafinarlos apenas.
 
-**Velocidad fija:** en **GLO → MIX → TUNING (3/8)**, elegí la pista con ALGORITHM y girá K4. OFF conserva la dinámica original; 1–127 hace que cada nota aceptada suene con esa velocidad. Los límites VMN/VMX de ZONES siguen usando la velocidad recibida. Por ejemplo, VMN 100 y VEL 80: solo los golpes de 100–127 disparan la pista, pero todos suenan con velocidad 80. Funciona con todos los motores melódicos y de batería y con el teclado del FM1, de forma independiente en las seis pistas. Las curvas de batería y la respuesta del sonido siguen vigentes. Guardá la sección del proyecto para conservarlo; los proyectos anteriores se abren con VEL OFF. Usá el firmware actual para restaurar proyectos o copias con velocidad fija.
+**Velocidad fija:** en **GLO → MIX → TUNING**, elegí la pista con ALGORITHM y girá K4. OFF conserva la dinámica original; 1–127 hace que cada nota aceptada suene con esa velocidad. Los límites VMN/VMX de ZONES siguen usando la velocidad recibida. Por ejemplo, VMN 100 y VEL 80: solo los golpes de 100–127 disparan la pista, pero todos suenan con velocidad 80. Funciona con todos los motores melódicos y de batería y con el teclado del FM1, de forma independiente en las seis pistas. Guardá la sección del proyecto para conservarlo; los proyectos anteriores se abren con VEL OFF. Usá el firmware actual para restaurar proyectos o copias con velocidad fija.
 
-Si cambiás TRN mientras suena una nota, **esa nota mantiene su altura original**; las siguientes usan el valor nuevo. Note Off y sustain siguen liberando las voces correctas. DRUM-X y DRUM-LAB no cambian ni su afinación ni su mapa de notas por TRN/FINE.
+Si cambiás TRN mientras suena una nota, **esa nota mantiene su altura original**; las siguientes usan el valor nuevo. Note Off y sustain siguen liberando las voces correctas.
 
 ### Controladores MIDI Bluetooth
 
-Activá el modo MIDI Bluetooth en el controlador. En FM1 abrí GLO → SYSTEM → BLUETOOTH (8/8). Girá K1 a la derecha para activar RADIO y K2 a la derecha para buscar dispositivos. Elegí uno con K3 y girá K4 a la derecha para conectarlo. Cuando aparezca LINKED, podés tocar. Repetí con el segundo controlador. Para desconectar el seleccionado, girá K4 a la izquierda; K1 a la izquierda apaga la radio. FM1 recuerda la configuración y ambos dispositivos al reiniciar. WAIT o RETRY indica que se está conectando; esperá a que termine. Usá los canales y el ruteo MIDI habituales.
+Durante el encendido es normal ver **BLUETOOTH INIT**. Esperá a la pantalla principal. Activá el modo MIDI Bluetooth del controlador y abrí **GLO → SYSTEM → BLUETOOTH**. Girá K1 a la derecha para RADIO ON, K2 para buscar, K3 para elegir y K4 a la derecha para conectar. Al ver LINKED, tocá normalmente. Repetí para un segundo controlador. K2 a la izquierda detiene la búsqueda, K4 desconecta el seleccionado y K1 apaga Bluetooth. Se recuerdan el ajuste y los dispositivos; se reconectan automáticamente si RADIO está ON. Podés usar MIDI TRS al mismo tiempo. Si aparece RESTART FOR BT, reiniciá FM1.
 
 
 ## 3. Zonas de teclado y afinación
@@ -124,7 +123,7 @@ Abrí **GLO → MIX → ZONES**. Estos valores filtran las notas MIDI externas a
 
 Usá rangos de notas sin superposición para crear un **split**; rangos superpuestos para crear **capas**. Con el mismo rango de notas y distintas velocidades podés alternar sonidos suaves y fuertes. Las zonas corresponden al MIDI externo; el teclado integrado toca la pista seleccionada.
 
-Abrí **GLO → MIX → TUNING**: **K1 TRN** transpone entre **−36 y +36 semitonos**; **K2 FINE** ajusta entre **−50 y +50 cents**. Los motores de batería conservan su mapeo de notas y no usan estos ajustes.
+Abrí **GLO → MIX → TUNING**: **K1 TRN** transpone entre **−36 y +36 semitonos**; **K2 FINE** ajusta entre **−50 y +50 cents**.
 
 ### ATMOS, BRASS e INDUSTRIAL: parámetros
 
@@ -150,20 +149,20 @@ EDIT 3 introduce desafinación, distorsión y coloración digital. Dejá esos co
 
 WAVE/MIX mezclan osciladores; CUT/RES modelan el filtro; GRIND/METAL/CRUSH producen texturas más agresivas.
 
-**Polifonía dinámica:** Hasta 16 voces de síntesis compartidas con dos núcleos. La polifonía disponible depende de los motores, los ajustes de sonido, los efectos y la carga de procesamiento. Todas las pistas melódicas y de batería comparten esta capacidad (hasta ocho voces con un núcleo). Cada capa que suena utiliza al menos una voz por nota MIDI; las colas de notas y tambores también ocupan voces. BRASS mantiene el límite de cuatro voces por pista. Para capas densas, usá dos núcleos a 320 MHz; reducí las capas o el release si se cortan notas.
+**Polifonía dinámica:** Todas las pistas comparten las voces disponibles. La cantidad depende de los sonidos, capas, efectos y tiempos de release. BRASS admite hasta cuatro voces por pista. Para capas densas usá la configuración de fábrica de dos núcleos a 320 MHz; reducí capas o release si se cortan notas.
 
 ### Sonidos de fábrica en v1.0
 
-El banco de fábrica renovado contiene 20 sonidos ANALOG, 12 INDUSTRIAL, 5 BRASS y 8 ATMOS, además de bancos actualizados de PHASE, WHEEL, NOISE, FM6, VOICE y LOFI. Muchos presets llevan nombres de filósofos y pensadores de distintas épocas de la historia. DRUM-X: BUTTLER-1…9; DRUM-LAB: ZIZEK-1…3; DRUM-AC: KRIPKE-1…3; DRUM-IND: BADIOU-1…3.
+La biblioteca de fábrica contiene 96 sonidos de los diez motores melódicos. Muchos presets llevan nombres de filósofos y pensadores.
 
 
-## 4. Motores de sonido y batería
+## 4. Motores de sonido
 
 Elegí una pista y un motor, luego abrí **EDIT**. Girá **SELECT** para recorrer sus páginas y modificá los controles con K1–K4.
 
 ### Motores de sonido melódicos
 
-Estos ocho motores siguen disponibles junto a los nuevos. Elegí un preset para escuchar su carácter y ajustá sus parámetros desde EDIT.
+Estos motores siguen disponibles junto a los nuevos. Elegí un preset para escuchar su carácter y ajustá sus parámetros desde EDIT.
 
 | Motor | Sonido y controles principales |
 | --- | --- |
@@ -175,7 +174,6 @@ Estos ocho motores siguen disponibles junto a los nuevos. Elegí un preset para 
 | **NOISE** | Viento, lluvia, chasquidos, ruidos metálicos y registros de desplazamiento; MODE, COLOR, FREQ y PEAK. |
 | **FM6** | FM de seis operadores: pianos eléctricos, campanas, bajos y timbres digitales; algoritmos y envolventes por operador. |
 
-**DRUM-X** también procede del motor de batería original, ampliado a doce sonidos; aparece junto a las otras baterías más abajo.
 
 ### Motores melódicos adicionales de MASHINA
 
@@ -183,122 +181,13 @@ Estos ocho motores siguen disponibles junto a los nuevos. Elegí un preset para 
 
 **BRASS — saxofones y metales electrónicos.** No intenta reproducir perfectamente instrumentos acústicos: su sonido es deliberadamente sintético. **TYPE 0** da un carácter de saxo y **127** se acerca a la trompeta, con híbridos en medio. **PRESS** cambia la intensidad, **BUZZ** el borde áspero, **BREATH** el aire y **BODY/FORMNT** la resonancia. **GROWL** agrega rugosidad y **ATTACK** define el comienzo. En la tercera página, **FAT, GRIND, METAL, CRUSH** permiten sonidos exagerados. Probá **HUME**, **DIDEROT** o **HOLBACH**.
 
-**INDUSTRIAL — bajos y leads melódicos agresivos.** A diferencia de DRUM-IND, sigue las notas tocadas. **WAVE** elige la onda principal; **FAT** la engrosa; **GRIND, METAL, CRUSH y FEED** generan distorsión y aspereza; **CUT/RES** moldean el filtro. La tercera página ofrece **WAVE2, MIX, SUB y MODE** para el segundo oscilador y graves adicionales. Empezá con **PASCAL**, **NEWTON**, **CAVENDISH** o **LOCKE**.
+**INDUSTRIAL — bajos y leads melódicos agresivos.** **WAVE** elige la onda principal; **FAT** la engrosa; **GRIND, METAL, CRUSH y FEED** generan distorsión y aspereza; **CUT/RES** moldean el filtro. La tercera página ofrece **WAVE2, MIX, SUB y MODE** para el segundo oscilador y graves adicionales. Empezá con **PASCAL**, **NEWTON**, **CAVENDISH** o **LOCKE**.
 
-**DRUM-X** tiene doce sonidos independientes: BD 36, SD 38, CP 39, CH 42, OH 46, TM 45, RM 37, BL 47, B2 41, S2 40, O2 43 y T2 44. **DRUM-LAB** tiene doce pads sintetizados, inicialmente en MIDI **36–47**. Abrí EDIT para editar cada pad y sus niveles.
+### Monitor de interpretación
 
-En una pista de batería, **SEQ** configura la nota MIDI (**K1, 0–127**), panorama (**K2**) y afinación del pad (**K3, ±24 semitonos**). **PLAY** configura curva de velocidad (**K1**), intensidad (**K2**), grupo de choke (**K3**) y superposición/reinicio (**K4**). Elegí el pad con SELECT y cambiá el banco con OCT−/OCT+.
+Mantené **PLAY** para abrir el monitor de voces y carga. K1–K4 corresponden a T1–T4: derecha **22K**, izquierda **FULL**. Solo ANALOG y ATMOS admiten 22K; los demás motores quedan en FULL. Soltá las notas y esperá a que terminen sus colas antes de cambiar. 22K reduce detalle en agudos y permite más capas; FULL es el valor inicial. Pulsá otra sección para salir.
 
-Hasta 16 voces de síntesis compartidas con dos núcleos. La polifonía disponible depende de los motores, los ajustes de sonido, los efectos y la carga de procesamiento.
-
-### DRUM-X: todas las notas
-
-Los pads B2, S2, O2 y T2 tienen ajustes individuales y comparten los controles de síntesis de sus correspondientes sonidos de batería.
-
-| Pad | Nota MIDI | Pad | Nota MIDI |
-| --- | --- | --- | --- |
-| BD | 36 | RM | 37 |
-| SD | 38 | BL | 47 |
-| CP | 39 | B2 | 41 |
-| CH | 42 | S2 | 40 |
-| OH | 46 | O2 | 43 |
-| TM | 45 | T2 | 44 |
-
-En EDIT del DRUM-X, **LEVELS 1–3** ajusta los niveles individuales de los doce pads.
-
-### DRUM-LAB: páginas de edición
-
-| Página | Controles |
-| --- | --- |
-| STRIKE | PITCH, SWEEP, BODY y SNAP globales del kit |
-| BODY | NOISE, TONE, DRIVE y WIRES globales |
-| SOUND 1–4 | Tipo de pad y parámetros de síntesis individual |
-| LEVELS 1–3 | Niveles individuales de los doce pads |
-
-Los multiplicadores del kit escalan los valores individuales sin reemplazarlos. Al **100%** son neutros; valores menores reducen el aspecto correspondiente del sonido.
-
-### DRUM-AC: kit de 12 pads de estilo acústico
-
-**DRUM-AC** es el tercer motor de batería y sintetiza todos sus sonidos **sin muestras**. Combina golpes con ruido, resonancia de membrana en los toms y bandas metálicas amortiguadas para los platos. Ofrece los presets **KRIPKE-1**, **KRIPKE-2** y **KRIPKE-3**, sin modificar DRUM-X ni DRUM-LAB.
-
-**La distribución cromática se repite en todas las octavas.** Los números MIDI corresponden al ejemplo **36–47**; la misma nota musical en cualquier octava reproduce el mismo pad:
-
-| Tecla (MIDI) | Instrumento | Tecla (MIDI) | Instrumento |
-| --- | --- | --- | --- |
-| C (36) | Bombo | F♯ (42) | Hi-hat cerrado |
-| C♯ (37) | Crash | G (43) | Tom grave |
-| D (38) | Redoblante | G♯ (44) | Ride splash |
-| D♯ (39) | Palmas (clap) | A (45) | Tom medio |
-| E (40) | Campana de ride | A♯ (46) | Hi-hat abierto |
-| F (41) | Tom de piso | B (47) | Tom agudo |
-
-El hi-hat cerrado apaga la cola del abierto, incluso entre octavas, pero no interrumpe crash ni ride. 
-
-**Páginas EDIT de DRUM-AC:**
-
-| Páginas | Función |
-| --- | --- |
-| **Las dos primeras páginas globales** | Ocho controles independientes para todo el kit: **TONE, DAMP, BODY, ATTACK, BRIGHT, TEXTURE, RING, LEVEL**. Rango **0–200%**, **100% neutro**. No reescriben los parámetros individuales. |
-| **SOUND 1–3** | Con **K1** elegís uno de los 12 pads; **K2–K4** editan sus ocho parámetros **0–127** repartidos en tres páginas: TUNE, DAMP, BODY, HIT, golpe específico, BRIGHT, carácter específico y RING/DECAY/TAIL. |
-| **LEVELS 1–3** | Volumen independiente **0–127** de los doce pads. |
-
-Al editar un pad, los nombres se adaptan al instrumento: **BEATER / TEXTURE** (bombo), **WIRES / TEXTURE** (redoblante), **SPLASH / METAL** (crash), **CHICK / DECAY** (hi-hats), **STICK / SHELL** (toms), **SNAP / TEXTURE / TAIL** (palmas), **STRIKE** (campana de ride) y **SPLASH** (ride splash). A diferencia de los ocho parámetros globales, los parámetros individuales no siempre tienen la misma función entre instrumentos.
-
-**Afinación de toms:** cada tom se regula por separado. **TUNE = 0** elimina la resonancia afinada de la membrana y deja el golpe sin tono; **1–127** agrega una resonancia de altura progresivamente mayor sin alterar el cuerpo de ruido. **SPLASH** modifica el ataque ruidoso y el lavado metálico de crash y ride splash.
-
-Los sonidos individuales, los volúmenes y los ocho controles globales se guardan en cada proyecto. DRUM-AC comparte la **polifonía dinámica** del firmware; no suma doce voces independientes. Los platos son aproximaciones sintetizadas, no grabaciones acústicas.
-
-
-### DRUM-IND: percusión industrial sin afinación musical
-
-**DRUM-IND** es el cuarto motor de 12 pads sintetizados, **sin muestras**, independiente del sintetizador melódico **INDUSTRIAL**. Utiliza ruido, filtros resonantes móviles, golpes irregulares y pulsos mecánicos en vez de osciladores afinados. Está pensado para superponerlo con otras baterías mediante el mismo canal MIDI.
-
-**Distribución cromática fija, repetida en todas las octavas.** Los números MIDI 36–47 son un ejemplo.
-
-| Tecla (MIDI) | Sonido / carácter | Tecla (MIDI) | Sonido / carácter |
-| --- | --- | --- | --- |
-| C (36) | **CLANG** — choque metálico | F♯ (42) | **BUZZ** — zumbido eléctrico |
-| C♯ (37) | **ANVIL** — golpe de martillo | G (43) | **LIGHTNING** — descarga y crujidos |
-| D (38) | **METAL** — resonancia de chapa | G♯ (44) | **ENGINE** — máquina irregular |
-| D♯ (39) | **SCRAPE** — metal raspado | A (45) | **WHOOSH** — ráfaga de aire |
-| E (40) | **WHISTLE** — silbido de aire | A♯ (46) | **MOTOR** — motor giratorio |
-| F (41) | **SCREECH** — chirrido estridente | B (47) | **EXPLOSION** — explosión y cola turbulenta |
-
-**Páginas EDIT:** las dos primeras ofrecen ocho controles independientes para todo el kit: **TONE, DAMP, BODY, ATTACK, BRIGHT, TEXTURE, RING, LEVEL** (cada uno **0–200%**, con **100% neutro**). ATTACK modifica aproximadamente los primeros 80 ms; BRIGHT modifica el balance de agudos después de limitar el sonido. En **SOUND 1–3**, **K1** selecciona el pad y **K2–K4** editan ocho parámetros individuales (**0–127**): **GRAIN, DECAY, WEIGHT, STRIKE, MOTION, AIR, CRUNCH, TAIL**. **LEVELS 1–3** permiten doce niveles independientes (**0–127**). Los controles pueden actuar de forma distinta en cada sonido.
-
-Presets: **BADIOU-1**, **BADIOU-2**, **BADIOU-3**. Los sonidos, niveles y controles globales se guardan en el proyecto. DRUM-IND comparte la **polifonía dinámica** del firmware. 
-
-
-### SEQ: mapa MIDI de batería
-
-En una pista de batería pulsá SEQ. ALGORITHM elige la pista, SELECT el pad y OCT−/OCT+ cambia de banco.
-
-| Perilla | Función |
-| --- | --- |
-| K1 | Nota MIDI del pad, **0–127** |
-| K2 | Panorama del pad |
-| K3 | Transposición del pad, **−24 a +24 semitonos** |
-| K4 | DLY: retraso del pad, 0–50 ms |
-
-**DEFAULT / CUSTOM — los cuatro motores de batería.** En **DEFAULT**, DRUM-X, DRUM-LAB, DRUM-AC y DRUM-IND repiten los mismos 12 pads en todas las octavas: C en MIDI 36, 48, 60 y 72 dispara el mismo sonido sin transponerlo. 
-
-Cambiar la nota de cualquier pad con **K1** activa **CUSTOM solamente en la pista seleccionada**. Los 12 pads responden entonces solo a sus notas MIDI asignadas (0–127). Los pads no modificados conservan sus notas originales de 36–47, pero ya no se repiten en otras octavas. Varios pads pueden compartir una nota y sonar juntos. La indicación **DEFAULT / CUSTOM** aparece arriba a la derecha.
-
-Para volver a DEFAULT, mantené pulsado el **botón físico SEL** (no la perilla giratoria SELECT) unos **0,7 segundos**: aparece **RESET MIDI MAP?**. **OCT− cancela** y **OCT+ restaura solamente esa pista**, recuperando las octavas repetidas sin modificar sonidos, afinación, paneo ni otras pistas. Devolver las notas manualmente a sus valores originales no desactiva CUSTOM; usá RESET. Los mapas se guardan con el proyecto. En los cuatro motores, **K2 PAN** ajusta la posición estéreo del pad (L64–C–R64) y **K3 PITCH** modifica su afinación (−24 a +24 semitonos). En DRUM-AC y DRUM-IND, los sonidos no tonales cambian sus frecuencias resonantes y su carácter espectral, sin transformarse en notas melódicas.
-
-**K4 DLY** añade de 0 a 50 ms al disparo del pad seleccionado. **GLO → MIX → TUNING → K3 DLY** añade otros 0 a 50 ms a toda la pista: ambos valores se suman (por ejemplo, 12 + 7 = 19 ms). El valor inicial es cero. Los ajustes se guardan con el proyecto y funcionan con los cuatro motores de batería. La variación aleatoria de tiempo queda para una versión posterior.
-
-
-### PLAY: respuesta de los pads
-
-| Perilla | Función |
-| --- | --- |
-| K1 | Curva de velocidad **LIN / SOFT / HARD / FIX** |
-| K2 | Respuesta de velocidad **0–127** |
-| K3 | Grupo de choke: ninguno o **G1–G4** |
-| K4 | **OVR** (superponer) / **RST** (reiniciar) |
-
-Los pads del mismo grupo de choke pueden silenciarse entre sí. Elegí RST para que cada golpe reinicie su pad en lugar de superponerse al anterior.
+MASHINA se centra en síntesis melódica. Para baterías y percusión usá [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw).
 
 ## 5. Macros MIDI y comandos CC
 
@@ -306,7 +195,7 @@ Abrí **REC**. Cada proyecto guarda hasta **32 macros**. Para crear una: presion
 
 | Control | Acción |
 | --- | --- |
-| **SELECT** | Elegir macro |
+| SELECT | Recorrer páginas. |
 | **ALGORITHM** | Activar/desactivar |
 | **K1** | **RNG** rango continuo o **TGL** conmutador |
 | **K2 / K3** | Extremos A/B, **0–127** |
@@ -327,7 +216,7 @@ Abrí **REC**. Cada proyecto guarda hasta **32 macros**. Para crear una: presion
 
 | Control REC | Acción |
 | --- | --- |
-| SELECT | Seleccionar macro, con cuatro filas por página |
+| SELECT | Recorrer páginas. |
 | ALGORITHM | Activar/desactivar |
 | K1 | **RNG** (rango continuo) / **TGL** (dos valores) |
 | K2/K3 | Límites mínimo/máximo o A/B, **0–127** |
@@ -351,11 +240,11 @@ Abrí **REC**. Cada proyecto guarda hasta **32 macros**. Para crear una: presion
 
 Para **CC88–90**, el valor **0–63 selecciona RX 2** y **64–127 RX 1**, desde cualquier canal MIDI entrante. No sobrescribe el canal guardado en el proyecto; cargar un proyecto restaura su RX.
 
-Para **CC85–87**, utilizá **canal 13 para T1, 14 para T2, 15 para T3**. Un valor **64–127 ejecuta**, **0–63 rearma**. Solo afecta sonidos melódicos; no a los motores de batería. CC87 restaura parámetros sin cortar notas sostenidas si no cambió el motor.
+Para **CC85–87**, utilizá **canal 13 para T1, 14 para T2, 15 para T3**. Un valor **64–127 ejecuta**, **0–63 rearma**. CC87 restaura parámetros sin cortar notas sostenidas si no cambió el motor.
 
 ## 6. Efectos, proyectos y actuación
 
-Abrí **GLO → MIX → EQ**. El ecualizador global, antes de efectos, tiene **LOW 50 Hz**, **MID 700 Hz** y **HIGH 10 kHz**, cada banda con **±15 dB**. No hay uno por pista. Usá FX para los efectos y envíos.
+Las barras verticales ecualizan **la mezcla final, incluidos los efectos**. K1 LOW, K2 MID y K3 HIGH (±15 dB); K4 ON/OFF. Guardá el proyecto.
 
 En **SAVE** guardá sonidos y proyectos. Un proyecto conserva pistas, canales MIDI, zonas, afinación, macros y efectos. **SAVE → LIBRARY → TOOLS** ofrece: **K1 INIT SOUND**, **K2 CLEAR SLOT** (borra permanentemente después de confirmar), **K3 NEW PROJECT** y **K4 CPU TEST**.
 
@@ -373,7 +262,11 @@ Para detener inmediatamente las notas y los efectos (**PANIC**), mantené **GLO*
 | HIGH | **10 kHz** | −15 a +15 dB |
 | ON | Activar / omitir EQ | — |
 
-Abrí **GLO → MIX → EQ**. Este EQ es **global y está antes de los efectos**, no es uno por pista. FX y los envíos permiten otros ajustes. Guardá el proyecto para retener el EQ.
+Las barras verticales ecualizan **la mezcla final, incluidos los efectos**. K1 LOW, K2 MID y K3 HIGH (±15 dB); K4 ON/OFF. Guardá el proyecto.
+
+### FX QUALITY
+
+En **GLO → MIX → FX QUALITY**, K1 DIST, K2 CHORUS, K3 DELAY y K4 REVERB seleccionan **OFF / LITE / FULL**. OFF desactiva el efecto globalmente, LITE aligera el sonido, FULL ofrece el efecto completo. Los niveles por pista siguen ajustables; chorus, delay y reverb retornan en mono, con panorama estéreo en las pistas. Cambiar calidad puede cortar colas. Guardá el proyecto.
 
 ### SAVE → LIBRARY → TOOLS
 
@@ -400,7 +293,7 @@ Mantené pulsado **REC** para entrar. Luego tocá **FX / SEL / ENV / LFO** para 
 
 ### 128 posiciones fijas de presets
 
-**USER 001–032** (Program Change 0–31): sonidos editables que se guardan en FM1. **LIBRARY 033–128** (PC 32–127): 96 sonidos de fábrica reemplazables desde la biblioteca web; se pueden restablecer. Abrí **SAVE → PRESETS**; K4 elige BANK: ALL / USER / LIB, K1 y el encoder PRESETS recorren posiciones, K2 selecciona el motor; K3 marca o desmarca el favorito. Las posiciones USER vacías conservan su número. Guardá cualquier sonido editado primero en USER. El catálogo offline incluye 107 sonidos completos, también kits y voces FM6.
+**USER 001–032** (Program Change 0–31): sonidos editables que se guardan en FM1. **LIBRARY 033–128** (PC 32–127): 96 sonidos de fábrica reemplazables desde la biblioteca web; se pueden restablecer. Abrí **SAVE → PRESETS**; K4 elige BANK: ALL / USER / LIB, K1 y el encoder PRESETS recorren posiciones, K2 selecciona el motor; K3 marca o desmarca el favorito. Las posiciones USER vacías conservan su número. Guardá cualquier sonido editado primero en USER. El catálogo offline contiene 96 sonidos melódicos, incluidas voces FM6.
 
 ### Guardar un preset editado en FM1
 
@@ -429,6 +322,8 @@ En PROJECTS arrastrá proyectos A–D completos o una sección por su chip. Las 
 
 Usá el [instalador](https://mishamashinamm.github.io/mashina-fm1-fw/webapp/installer/) y mantené el FM1 encendido hasta que arranque. Instalar v1.0 desde otro firmware o una versión anterior incompatible (incluida v0.14) borra automáticamente presets, proyectos y ajustes. Guardá lo que quieras conservar primero. Las actualizaciones compatibles conservan datos. No hace falta inicializar por separado.
 
+Hacé una copia antes de actualizar. Los sonidos de batería antiguos ya no se reproducen; los proyectos que usan posiciones LIBRARY reemplazadas pueden sonar distinto. Restaurá sonidos melódicos compatibles y revisá tus proyectos.
+
 ## 8. Ejemplos para tocar en vivo
 
 **Capas:** T1 y T2 con RX 1 y zonas superpuestas, sonidos distintos y panorama separado.
@@ -439,7 +334,6 @@ Usá el [instalador](https://mishamashinamm.github.io/mashina-fm1-fw/webapp/inst
 
 **Un pedal para varios parámetros:** creá varias macros REC con el mismo CC y canal y distintos destinos.
 
-**Pads externos:** asigná DRUM-X o DRUM-LAB a una pista, definí RX en MIXER, notas en SEQ y respuesta en PLAY.
 
 ---
 

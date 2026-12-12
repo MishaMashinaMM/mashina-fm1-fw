@@ -1,6 +1,6 @@
 # MASHINA — FM1 Performance Firmware User Manual
 
-MASHINA turns the M-VAVE FM1 into a **six-track sound module for external MIDI keyboards, pads and controllers**. This guide explains how to select sounds, route MIDI, build splits and layers, control synthesis and drums, and save your live setup.
+MASHINA turns the M-VAVE FM1 into a **six-track sound module for external MIDI keyboards, pads and controllers**. This guide explains how to select sounds, route MIDI, build splits and layers, shape synthesizer sounds, and save your live setup.
 
 ## 1. Getting around the FM1
 
@@ -14,11 +14,11 @@ MASHINA turns the M-VAVE FM1 into a **six-track sound module for external MIDI k
 | **FX** | Track effects and global effect buses. |
 | **SCL / ARP** | Scale/chord and arpeggiator settings. |
 | **SAVE** | Store sounds, presets and projects; manage the library. |
-| **SEQ** | Drum MIDI note, pan, pitch and timing mapping. It does **not** start a song sequencer. |
-| **PLAY** | Drum performance settings: velocity, choke and retrigger. |
+| SEQ | Not used for song sequencing or drum mapping. |
+| PLAY | Hold to open the performance monitor. |
 | **REC** | Live MIDI CC macros, up to 32 per project. |
 | **ALGORITHM** | Select a track (except on pages where it has a dedicated action). |
-| **SELECT** | Move between the pages in the current section; on drum pages, select a pad. |
+| SELECT | Browse pages in the current section. |
 | **K1–K4** | Edit the four corresponding controls, where available. |
 | **PRESETS** | Browse sounds, except when a page gives it another role. |
 | **OCT− / OCT+** | Change the FM1 keyboard's playing octave. Together they reset the octave offset. |
@@ -46,7 +46,6 @@ Use the displayed K knob to adjust a setting. HOME exits the menu. **LEARN CLEAR
 
 **RESTORE LAST (SYSTEM):** when enabled, FM1 remembers your latest eligible performance setup, including mixer, EQ, routing, tuning, timing and macros, after you stop playing and leave it idle. Give it time to save before switching off; it does not save every adjustment immediately. Save edited sounds to USER and save important projects explicitly. RESTORE LAST is not a substitute for a complete backup.
 
-Rapid drum hits from an external MIDI controller retain their natural decay even when the controller sends a very short note. Choke groups, retrigger settings and available polyphony still apply.
 
 ## 2. External MIDI and the six-track mixer
 
@@ -97,16 +96,16 @@ Open **GLO → MIX → TUNING**:
 
 - **K1 TRN:** −36 to +36 semitones (three octaves in either direction).
 - **K2 FINE:** −50 to +50 cents (subtle detuning).
-- **K3 DLY:** universal per-track note-onset delay, 0–50 ms, including melodic engines. On drum tracks it adds to the selected pad's K4 delay.
+- **K3 DLY:** universal per-track note-onset delay, 0–50 ms, on every track.
 - **K4 VEL:** OFF or fixed playing velocity 1–127.
 
-**Fixed velocity:** on **GLO → MIX → TUNING (3/8)**, select a track with ALGORITHM and turn K4. OFF preserves the original playing dynamics; 1–127 makes every accepted note play at that velocity. The ZONES VMN/VMX limits still use the incoming velocity, so velocity splits work as before. For example, set VMN to 100 and VEL to 80: only hard strikes (100–127) trigger the track, but each plays at 80. Works on all melodic and drum engines, independently for all six tracks. The FM1 keybed also uses the selected fixed velocity. Drum velocity curves and sound-specific response still apply. Save the project section to keep the setting; older projects open with VEL OFF. Use current MASHINA firmware when restoring projects or backups containing fixed velocity.
+**Fixed velocity:** on **GLO → MIX → TUNING**, select a track with ALGORITHM and turn K4. OFF preserves the original playing dynamics; 1–127 makes every accepted note play at that velocity. The ZONES VMN/VMX limits still use the incoming velocity, so velocity splits work as before. For example, set VMN to 100 and VEL to 80: only hard strikes (100–127) trigger the track, but each plays at 80. Works on all melodic engines, independently for all six tracks. The FM1 keybed also uses the selected fixed velocity. Save the project section to keep the setting; older projects open with VEL OFF. Use current MASHINA firmware when restoring projects or backups containing fixed velocity.
 
-Use TRN to shift one layer up or down and FINE to thicken two sounds played in unison. A note already sounding keeps its current pitch when TRN changes; later notes use the new tuning. Note Off and sustain still release the correct voices. DRUM-X and DRUM-LAB retain their drum pitches and MIDI note maps regardless of TRN/FINE.
+Use TRN to shift one layer up or down and FINE to thicken two sounds played in unison. A note already sounding keeps its current pitch when TRN changes; later notes use the new tuning. Note Off and sustain still release the correct voices.
 
 ### Bluetooth MIDI controllers
 
-Enable Bluetooth MIDI mode on your controller. On FM1, open GLO → SYSTEM → BLUETOOTH (8/8). Turn K1 right to switch RADIO on, then K2 right to scan. Select a controller with K3 and turn K4 right to connect. When LINKED appears, play normally. Repeat for the second controller. To disconnect the selected device, turn K4 left; K1 left switches the radio off. FM1 remembers the radio setting and both paired controllers across restarts. WAIT or RETRY means a connection is being established; allow it to finish. Use the normal MIDI channel and track routing settings for both controllers.
+During power-on, **BLUETOOTH INIT** is normal. Wait until the main screen appears. Enable Bluetooth MIDI mode on your controller, then open **GLO → SYSTEM → BLUETOOTH**. Turn K1 right for RADIO ON, K2 right to scan, K3 to select a device and K4 right to connect. When LINKED appears, play normally. Repeat for a second controller. K2 left stops scanning; K4 left disconnects the selected device; K1 left switches Bluetooth off. The setting and paired devices are remembered, and devices reconnect automatically when RADIO is ON. Wired TRS MIDI can be used alongside Bluetooth. If RESTART FOR BT appears, restart FM1.
 
 
 ## 3. Sound engines and polyphony
@@ -127,7 +126,6 @@ These engines are available alongside MASHINA's additions. Each has its own fact
 | **NOISE** | Filtered noise, crackles, wind, rain, metallic hits and retro shift-register effects. MODE chooses the noise character; COLOR, FREQ and PEAK shape the result. |
 | **FM6** | Six-operator FM for electric pianos, bells, mallets, basses, complex pads and digital leads. Choose factory patches first; algorithms and operator envelopes provide deeper editing. |
 
-**DRUM-X** is the expanded version of JIANT's drum engine. It is described together with the other drum kits in section 4.
 
 ### Additional MASHINA melodic engines
 
@@ -135,127 +133,20 @@ These engines are available alongside MASHINA's additions. Each has its own fact
 
 **BRASS — playable synthetic sax, horn and trumpet.** This engine is intentionally electronic rather than a realistic acoustic imitation. **TYPE** sweeps between sax-like (**0**) and trumpet-like (**127**) character, with hybrid sounds between them. **PRESS** changes playing intensity, **BUZZ** adds a reed/lip-like edge, **BREATH** adds air, and **BODY/FORMNT** control resonant color. Use **GROWL** for rougher tone and **ATTACK** for the start of a note. A third EDIT page provides **FAT**, **GRIND**, **METAL** and **CRUSH** for detuned or aggressive synthetic brass. Try **HUME**, **DIDEROT** or **HOLBACH** as starting points.
 
-**INDUSTRIAL — powerful melodic basses and leads.** Unlike the DRUM-IND percussion kit, this engine follows the notes you play. **WAVE** chooses the main oscillator; **FAT** thickens it, **GRIND/METAL/CRUSH** add increasingly hard-edged color, and **FEED** introduces additional grit. **CUT/RES** shape the filter. On the third EDIT page **WAVE2**, **MIX**, **SUB** and **MODE** combine a second oscillator and low-end weight. For tight bass begin with **PASCAL** or **NEWTON**; for sharp leads try **CAVENDISH** or **LOCKE**.
+**INDUSTRIAL — powerful melodic basses and leads.** **WAVE** chooses the main oscillator; **FAT** thickens it, **GRIND/METAL/CRUSH** add increasingly hard-edged color, and **FEED** introduces additional grit. **CUT/RES** shape the filter. On the third EDIT page **WAVE2**, **MIX**, **SUB** and **MODE** combine a second oscillator and low-end weight. For tight bass begin with **PASCAL** or **NEWTON**; for sharp leads try **CAVENDISH** or **LOCKE**.
 
-**Dynamic polyphony:** Up to 16 shared synthesis voices with two cores. Available polyphony depends on the engines, sound settings, effects and processing load. All melodic and drum tracks share this capacity (up to eight voices on one core). Each sounding layer of a MIDI note uses at least one voice; long releases and drum tails also consume voices. BRASS retains its four-voice-per-track limit. For dense layers, use two cores at 320 MHz; reduce layers or release times if notes are cut off.
+**Dynamic polyphony:** All tracks share the available voices. The number depends on sounds, layers, effects and releases. BRASS supports up to four voices per track. Use the factory default of two cores at 320 MHz for dense layers; shorten releases or reduce layers if notes are cut off.
 
 ### Factory sounds in v1.0
 
-The refreshed factory bank includes 20 ANALOG, 12 INDUSTRIAL, 5 BRASS and 8 ATMOS sounds, plus updated PHASE, WHEEL, NOISE, FM6, VOICE and LOFI banks. Many presets are named after philosophers and thinkers from different periods of history. DRUM-X uses BUTTLER-1…9, DRUM-LAB ZIZEK-1…3, DRUM-AC KRIPKE-1…3 and DRUM-IND BADIOU-1…3.
+The 96 factory LIBRARY sounds cover all ten melodic engines. Many presets are named after philosophers and thinkers.
 
 
-## 4. Drum engines and live pad controls
+## 4. Performance monitor and sound quality
 
-### DRUM-X: 12-pad percussion engine
+Hold **PLAY** to open the performance monitor. It displays current voices and CPU load. K1–K4 correspond to T1–T4: turn right for **22K**, left for **FULL**. This option is available for ANALOG and ATMOS; other engines stay FULL. Release all notes and let their tails finish before changing mode. 22K reduces high-frequency detail and can allow more layered notes. FULL is the default. Press another section button to leave the monitor.
 
-**DRUM-X** contains twelve independent sounds. **B2, S2, O2 and T2** are individually editable pads with the same controls as their matching drum sounds.
-
-| Pad | MIDI note | Pad | MIDI note |
-| --- | --- | --- | --- |
-| BD | 36 | RM | 37 |
-| SD | 38 | BL | 47 |
-| CP | 39 | B2 | 41 |
-| CH | 42 | S2 | 40 |
-| OH | 46 | O2 | 43 |
-| TM | 45 | T2 | 44 |
-
-Select a DRUM-X track and open EDIT to adjust kit, individual sound controls and **LEVELS 1–3**, covering all twelve pads.
-
-### DRUM-LAB: electronic percussion engine
-
-**DRUM-LAB** also provides twelve individually editable synthesized pads, initially MIDI notes **36–47**. In EDIT, use:
-
-| Page | What you can edit |
-| --- | --- |
-| **STRIKE** | Kit-wide PITCH, SWEEP, BODY and SNAP |
-| **BODY** | Kit-wide NOISE, TONE, DRIVE and WIRES |
-| **SOUND 1–4** | Selected pad's synthesis parameters and type |
-| **LEVELS 1–3** | Individual levels for all twelve pads |
-
-Kit-wide multipliers scale individual pad settings without replacing them. At 100% they are neutral; reducing a multiplier scales that aspect of the sound.
-
-### DRUM-AC: acoustic-style 12-pad engine
-
-**DRUM-AC** is a third, separately synthesized drum engine (no samples). Its twelve pads use acoustic-style impact, tom-head and metallic-plate models. The DRUM-AC kit has three presets: **KRIPKE-1**, **KRIPKE-2** and **KRIPKE-3**.
-
-**Chromatic layout, repeating in every octave:** each note name plays the same pad in any octave. 
-
-| Key | Pad | Key | Pad |
-| --- | --- | --- | --- |
-| C (36) | Kick | F♯ (42) | Closed hi-hat |
-| C♯ (37) | Crash | G (43) | Low tom |
-| D (38) | Snare | G♯ (44) | Ride splash |
-| D♯ (39) | Clap | A (45) | Mid tom |
-| E (40) | Ride bell | A♯ (46) | Open hi-hat |
-| F (41) | Floor tom | B (47) | High tom |
-
-The MIDI numbers in parentheses are examples in the **36–47** octave. Every note 12 semitones above or below selects the same pad. A closed-hi-hat hit chokes an open-hi-hat tail even across octaves, but does not choke crash or ride. To reassign the notes for individual pads, use SEQ → MIDI MAP.
-
-**EDIT pages on a DRUM-AC track:**
-
-| Pages | Controls |
-| --- | --- |
-| **First two kit-wide EDIT pages** | **TONE, DAMP, BODY, ATTACK, BRIGHT, TEXTURE, RING, LEVEL**. Eight independent effects across all twelve drums, **0–200%**, with **100% neutral**. They do not modify individual pad values. |
-| **SOUND 1–3** | Turn **K1** to select a pad; use **K2–K4** for its own eight **0–127** parameters, spread over three pages: TUNE, DAMP, BODY, HIT, instrument-specific strike, BRIGHT, instrument-specific character, RING/DECAY/TAIL. |
-| **LEVELS 1–3** | Independent pad volumes **0–127** for all twelve instruments. |
-
-The per-pad labels depend on the chosen instrument: **BEATER** and **TEXTURE** (kick); **WIRES** and **TEXTURE** (snare); **SPLASH** and **METAL** (crash); **CHICK** and **DECAY** (hi-hats); **STICK** and **SHELL** (all four toms); **SNAP**, **TEXTURE** and **TAIL** (clap); **STRIKE** (ride bell); **SPLASH** (ride splash). Unlike the kit-wide controls, an individual field may have a different sonic function on different pads.
-
-**Tom tuning:** each tom is tuned separately. **TUNE = 0** disables pitched drumhead resonance (untuned thud); **1–127** introduces a clear head resonance that rises from low to high pitch, leaving the noise-based impact intact. **Crash/ride SPLASH** controls the noisy attack and cymbal wash.
-
-The twelve individual sounds, pad levels and eight kit-wide settings are retained with the project. DRUM-AC uses the same **dynamic polyphony** as the other engines, not an independent twelve-voice sampler. The cymbal sounds are synthesized acoustic approximations, not recorded cymbals.
-
-
-### DRUM-IND: non-tonal industrial percussion
-
-**DRUM-IND** is a fourth, independent, sample-free 12-pad engine, separate from the melodic **INDUSTRIAL** synthesizer. It uses noise excitation, moving resonant filters, rough transients and irregular mechanical pulses rather than tuned note oscillators. It is intended to layer with acoustic or electronic drum kits using the same incoming MIDI channel.
-
-**Default chromatic layout — repeats every octave:** the MIDI numbers below are examples from 36–47.
-
-| Key (MIDI) | Sound / character | Key (MIDI) | Sound / character |
-| --- | --- | --- | --- |
-| C (36) | **CLANG** — metal impact | F♯ (42) | **BUZZ** — abrasive electrical buzz |
-| C♯ (37) | **ANVIL** — heavy hammer | G (43) | **LIGHTNING** — crack and rolling noise |
-| D (38) | **METAL** — sheet-metal resonance | G♯ (44) | **ENGINE** — mechanical chug |
-| D♯ (39) | **SCRAPE** — metal friction | A (45) | **WHOOSH** — air sweep |
-| E (40) | **WHISTLE** — noisy jet whistle | A♯ (46) | **MOTOR** — rotary mechanical noise |
-| F (41) | **SCREECH** — unstable squeal | B (47) | **EXPLOSION** — blast and turbulent tail |
-
-**EDIT structure:** the first two pages control the whole kit: **TONE, DAMP, BODY, ATTACK, BRIGHT, TEXTURE, RING, LEVEL** (each **0–200%**, **100% neutral**). ATTACK changes roughly the first 80 ms of the hit; BRIGHT changes its high-frequency balance after the sound's limiting. The individual SOUND 1–3 pages use **K1** for pad selection and **K2–K4** for the eight **0–127** parameters **GRAIN, DECAY, WEIGHT, STRIKE, MOTION, AIR, CRUNCH, TAIL**. **LEVELS 1–3** offer twelve independent pad volumes (**0–127**). The same parameter may act differently on different models.
-
-Three presets: **BADIOU-1**, **BADIOU-2**, **BADIOU-3**. Pad edits, levels and independent kit-wide settings save with the project. DRUM-IND shares the firmware's **dynamic polyphony**. 
-
-
-### SEQ: drum MIDI mapping
-
-Press **SEQ** on a drum track. **ALGORITHM** selects the track, **SELECT** selects the pad, **OCT−/OCT+** switch pad banks.
-
-| Knob | Effect |
-| --- | --- |
-| **K1** | Pad MIDI note, 0–127 |
-| **K2** | Pad pan |
-| **K3** | Pad pitch offset, −24 to +24 semitones |
-| **K4** | Extra pad onset delay, 0–50 ms |
-
-**DEFAULT / CUSTOM — all four drum engines.** In **DEFAULT** mode DRUM-X, DRUM-LAB, DRUM-AC and DRUM-IND repeat all 12 pads across every octave: C at MIDI 36, 48, 60 and 72 triggers the same sound without transposing it. 
-
-Changing any pad's MIDI note using **K1** activates **CUSTOM mode for the selected track only**. All 12 pads then respond exclusively to their exact assigned MIDI notes (0–127). Unchanged pads keep their original notes in 36–47 but stop repeating in other octaves. Multiple pads can share a note and play simultaneously. **DEFAULT / CUSTOM** appears in the screen's upper right.
-
-To return to DEFAULT, hold the **physical SEL button** (not the rotary SELECT encoder) for about **0.7 seconds** to display **RESET MIDI MAP?**. Press **OCT− to cancel** or **OCT+ to reset only the selected track**. This restores octave repetition without altering sound parameters, pitch/pan offsets or other tracks. Returning MIDI note values manually to their defaults does not exit CUSTOM mode; use RESET. Custom maps are saved with projects. **K2 PAN** sets the selected pad's stereo position (L64–C–R64), and **K3 PITCH** adjusts its tuning by −24 to +24 semitones, on all four drum engines. On DRUM-AC and DRUM-IND, non-tonal sounds change spectral resonance/character rather than acquiring a melodic pitch. **K4 DLY** adds 0–50 ms to that pad's trigger. **GLO → MIX → TUNING → K3 DLY** applies another 0–50 ms to every drum pad on that track; both values are additive (for example 12 ms + 7 ms = 19 ms). They default to zero and are saved with the project. The track delay also applies to every melodic sound engine: for example, ANALOG at 0 ms, BRASS at 12 ms and ATMOS at 25 ms can be layered on one MIDI channel. Melodic Note On and Note Off are shifted by the same captured amount, preserving note duration; MIDI sustain ownership remains unchanged. Timing never plays early and does not buffer rendered audio. Existing FLAM behavior remains independent.
-
-
-### PLAY: drum performance
-
-Press **PLAY** on a drum track. Pad and bank selection work as on SEQ.
-
-| Knob | Effect |
-| --- | --- |
-| **K1** | Velocity curve: LIN / SOFT / HARD / FIX |
-| **K2** | Velocity response, 0–127 |
-| **K3** | Choke group: none or G1–G4 |
-| **K4** | OVR (overlap) / RST (restart) retrigger |
-
-Pads in a common choke group can silence each other. Use RST if you want each hit to restart its pad rather than overlap the previous hit.
+MASHINA is a melodic synthesizer. For drum kits and finger drumming, use [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw).
 
 ## 5. MIDI CC macros and MIDI Learn
 
@@ -271,7 +162,7 @@ Press **REC** to open MASHINA's project-specific macro table. A project can stor
 
 | REC control | Action |
 | --- | --- |
-| **SELECT** | Select a mapping, scrolling in four-row pages |
+| SELECT | Browse pages in the current section. |
 | **ALGORITHM** | Enable/disable selected mapping |
 | **K1** | RNG (continuous range) or TGL (two-value toggle) |
 | **K2/K3** | Set minimum/maximum or toggle A/B, 0–127 |
@@ -314,7 +205,11 @@ Open **GLO → MIX → EQ**:
 | HIGH | 10 kHz | −15 to +15 dB |
 | ON | EQ enable / bypass | — |
 
-This is a **shared EQ before effects**, not one EQ per track. Save the project to retain its settings. Use FX and the track sends to shape the rest of the signal.
+The three vertical gain bars adjust the **final mix including effects**. K1 LOW, K2 MID, K3 HIGH (±15 dB); K4 ON/OFF. Save the project to keep EQ settings.
+
+### FX QUALITY
+
+Open **GLO → MIX → FX QUALITY**. K1 DIST, K2 CHORUS, K3 DELAY, K4 REVERB each select **OFF / LITE / FULL**. OFF bypasses the effect globally, LITE uses a lighter sound, FULL gives the fullest effect. Track amounts remain adjustable on FX/SENDS; chorus, delay and reverb have mono returns, while track pan remains stereo. Changing quality can clear effect tails. Save the project to retain FX quality. For dense layers, try LITE on effects you use less.
 
 ### Saving and loading
 
@@ -350,7 +245,7 @@ Use **SAVE** for edited sounds, project slots and the library. A project stores 
 | USER | 001–032 | 0–31 | Edit and save sounds on FM1; replace, move or export them in Web Library |
 | LIBRARY | 033–128 | 32–127 | 96 factory-backed sounds; replace or revert to factory presets in Web Library |
 
-Open **SAVE → PRESETS**. K4 selects **BANK: ALL / USER / LIB**; K1 and the PRESETS encoder navigate positions; K2 selects an engine; K3 marks or unmarks the current favorite. USER positions stay numbered even when empty. LIBRARY sounds are loaded and played like USER sounds, but saving an edited sound requires a USER slot. The offline factory catalog contains 107 sounds, including complete FM6 voices and all four drum-kit types; choose any of them for a device slot. To keep edits to a sound, save the sound to USER first.
+Open **SAVE → PRESETS**. K4 selects **BANK: ALL / USER / LIB**; K1 and the PRESETS encoder navigate positions; K2 selects an engine; K3 marks or unmarks the current favorite. USER positions stay numbered even when empty. LIBRARY sounds are loaded and played like USER sounds, but saving an edited sound requires a USER slot. The offline factory collection contains 96 melodic sounds, including FM6. To keep edits to a sound, save the sound to USER first.
 
 ### Saving an edited preset on FM1
 
@@ -381,6 +276,8 @@ See the [Web Library guide](https://mishamashinamm.github.io/mashina-fm1-fw/web-
 
 Use the [installer](https://mishamashinamm.github.io/mashina-fm1-fw/webapp/installer/) and leave FM1 powered until it starts. Installing v1.0 over another firmware or an incompatible older MASHINA version (including v0.14) automatically clears presets, projects and settings. Save anything you want to keep beforehand. Compatible updates retain data. No separate initialization is necessary.
 
+Back up before updating. Old drum sounds cannot be played in this firmware; projects referencing replaced LIBRARY sounds may sound different. Restore compatible melodic sounds individually and check your projects.
+
 ## 8. Example live configurations
 
 **Two synths in unison:** T1 and T2 on RX 1, overlapping full-note zones; put a different engine on each. Adjust volume/pan on MIXER and use FINE to detune one layer.
@@ -391,7 +288,6 @@ Use the [installer](https://mishamashinamm.github.io/mashina-fm1-fw/webapp/insta
 
 **One knob, several sounds:** Add two or more REC macros with the same incoming CC/channel but different track destinations. Change range/reverse independently for each row.
 
-**External drum pads:** Assign a drum engine to a track, set its RX channel on MIXER, map incoming notes with SEQ and adjust curves, choke and retrigger in PLAY.
 
 ---
 

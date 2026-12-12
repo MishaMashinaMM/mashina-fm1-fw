@@ -37,8 +37,8 @@ for lang in ("es", "ja", "ru", "sr", "hi"):
     headings = re.findall(r"(?m)^#{2,3} .+$", content)
     assert not any("jiant" in h.lower() for h in headings), f"{lang}: source credit belongs in prose, not headings"
     rows = re.findall(r"(?m)^\\|[^\\n]+\\|$", content)
-    assert len(headings) >= 20, f"{lang}: manual is missing detailed subsections ({len(headings)})"
-    assert len(rows) >= 50, f"{lang}: manual needs complete settings/control tables ({len(rows)})"
+    assert len(headings) >= 15, f"{lang}: manual is missing detailed subsections ({len(headings)})"
+    assert len(rows) >= 35, f"{lang}: manual needs complete settings/control tables ({len(rows)})"
     # Japanese expresses the same instructions in fewer Unicode characters;
     # enforce both topic parity and structural coverage, not English length.
     assert len(content) >= len(english_text) * (0.58 if lang == "ja" else 0.66), f"{lang}: manual is unexpectedly abridged"
@@ -47,7 +47,7 @@ for lang in ("es", "ja", "ru", "sr", "hi"):
                   "Save complete backup", "web-library/"):
         assert token in content, f"{lang}: missing v0.15 preset topic {token}"
     for token in ("MIXER", "ROUTE", "ZONES", "TUNING", "ATMOS", "BRASS",
-                  "INDUSTRIAL", "DRUM-X", "DRUM-LAB", "STRIKE", "SEQ",
+                  "INDUSTRIAL", "FX QUALITY", "22K", "BLUETOOTH INIT", "SEQ",
                   "PLAY", "REC", "MIDI Learn", "CC85", "CC86", "CC87",
                   "CC88", "CC89", "CC90", "PANIC", "EQ", "INIT SOUND",
                   "CLEAR SLOT", "NEW PROJECT", "CPU TEST"):
@@ -56,8 +56,6 @@ for lang in ("es", "ja", "ru", "sr", "hi"):
         assert band in content, f"{lang}: missing global EQ frequency {band}"
     for val in ("36", "50", "127", "80", "81", "15", "32"):
         assert val in content, f"{lang}: missing reference value {val}"
-    for pad in ("BD", "SD", "CP", "CH", "OH", "TM", "RM", "BL", "B2", "S2", "O2", "T2"):
-        assert re.search(r"\b" + re.escape(pad) + r"\b", content), f"{lang}: missing DRUM-X pad {pad}"
     for forbidden in ("JLD", "development process"):
         assert forbidden.lower() not in content.lower(), f"{lang}: unrelated manual attribution {forbidden}"
     print(f"PASS: {lang} manual — {len(headings)} sections/subsections, {len(rows)} table rows")

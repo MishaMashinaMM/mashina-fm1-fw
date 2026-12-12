@@ -39,14 +39,14 @@ assert.match(workflow, /(?:sh|bash) web\/emu\/build\.sh/, 'site must build the M
 assert.doesNotMatch(workflow, /\bweb\/(?:STABLE|PREVIEW|CLASSIC)\b/, 'site must not publish pinned upstream firmware');
 const translations = read('web/mashina-translations.js');
 assert.match(home, /MASHINA performance features/, 'homepage should introduce MASHINA additions without a changelog');
-assert.match(home, /Four 12-sound drum engines/, 'homepage must describe all four drum engines');
+assert.match(home, /Flexible effect quality/, 'homepage must describe effect quality');
 assert.match(home, /data-i18n="projectTitle"/, 'homepage should cover live projects');
-for (const name of ['DRUM-X', 'DRUM-LAB', 'DRUM-AC', 'DRUM-IND']) {
-  assert.match(readme, new RegExp(name), 'README must name all drum engines');
+for (const name of ['ANALOG', 'ATMOS', 'FX QUALITY', '320 MHz']) {
+  assert.match(readme, new RegExp(name), 'README must name current features');
 }
 for (const lang of ['en', 'es', 'ja', 'ru', 'sr', 'hi']) {
   assert.match(translations, new RegExp('"'+lang+'"\\s*:\\s*\\{'), 'homepage missing '+lang+' translation');
 }
-assert.ok((translations.match(/DRUM-IND/g)||[]).length >= 6, 'homepage must describe DRUM-IND in all six languages');
+assert.ok((translations.match(/FX QUALITY/g)||[]).length >= 6, 'homepage must describe effect quality in all six languages');
 assert.doesNotMatch(readme, /New in v1\.0|EDIT screen fix|flicker-free|regression tests/i, 'README must describe features, not release history');
 console.log('PASS: MASHINA site pages, links, metadata and build source');

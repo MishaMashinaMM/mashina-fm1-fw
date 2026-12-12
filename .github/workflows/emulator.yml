@@ -42,8 +42,88 @@ jobs:
           node tests/emu_lib96_test.mjs
           node tests/emu_ble_test.mjs
           EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
-      - name: live-drum firmware regressions
-        run: bash tests/run_live_drum_tests.sh
+          # The previous build retains historical drum regressions only.
+          MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1 MASHINA_EMU_BLE=1 EMU_CFLAGS="-DMASHINA_SYNTH_ONLY=1" EMU_VERSION=v1.0 EMU_PREVIEW=0 sh web/emu/build.sh
+          MASHINA_SYNTH_ONLY=1 EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
+          node tests/synth_factory_catalog_test.mjs
+      - name: Host synthesis, MIDI, persistence and EQ regressions
+        run: |
+          # Run every independent gate and report all failures in one run.
+          # A failure still blocks the installer; no tests are waived.
+          failed=0
+          mkdir -p build/host
+          run_gate() {
+            local label="$1"; shift
+            echo "::group::$label"
+            if "$@"; then echo "PASS: $label"; else
+              echo "::error::$label failed"
+              failed=1
+            fi
+            echo "::endgroup::"
+          }
+          compile_run() {
+            local test="$1"; shift
+            cc -O1 -w -Ibuild/gen -Ifirmware/src "$@" -o "build/host/$test" "tests/$test.c" -lm &&
+              "build/host/$test"
+          }
+          render_equivalence() {
+            local original="$RUNNER_TEMP/mashina-render-baseline"
+            git worktree add --detach "$original" 45fdd369cfe470a2528932c59d47fa647007cb52 || return 1
+            cp tests/engine_render_equivalence.c "$original/tests/"
+            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -I"$PWD/build/gen" -I"$original/firmware/src" -o build/host/render_original "$original/tests/engine_render_equivalence.c" -lm &&
+            # Historical comparison uses identical slot geometry, including percussion allocation order.
+            # The separate split and weighted tests use the real expanded default.
+            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_VOICE_SLOTS=8 -Ibuild/gen -Ifirmware/src -o build/host/render_optimized tests/engine_render_equivalence.c -lm &&
+            build/host/render_original > build/host/render_original.txt &&
+            build/host/render_optimized > build/host/render_optimized.txt &&
+            diff -u build/host/render_original.txt build/host/render_optimized.txt
+          }
+          run_gate render_equivalence render_equivalence
+          run_gate render_experiment compile_run render_experiment_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
+          run_gate synth_only compile_run synth_only_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
+          run_gate synth_record_policy compile_run synth_record_policy_test
+          run_gate fx_quality_modes compile_run fx_quality_modes_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
+          run_gate synth_fx_navigation compile_run synth_fx_navigation_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
+          split_equivalence() {
+            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/voice_split_test tests/voice_split_test.c -lm &&
+              build/host/voice_split_test serial > build/host/voice_split_serial.txt &&
+              build/host/voice_split_test split > build/host/voice_split_parallel.txt &&
+              diff -u build/host/voice_split_serial.txt build/host/voice_split_parallel.txt &&
+              build/host/voice_split_test serial half > build/host/voice_half_serial.txt &&
+              build/host/voice_split_test split half > build/host/voice_half_parallel.txt &&
+              diff -u build/host/voice_half_serial.txt build/host/voice_half_parallel.txt
+          }
+          run_gate same_track_voice_split split_equivalence
+          run_gate weighted_polyphony compile_run weighted_polyphony_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
+          weighted_governor_gate() {
+            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/weighted_governor tests/audio_test.c -lm &&
+              build/host/weighted_governor weighted
+          }
+          run_gate weighted_governor weighted_governor_gate
+          run_gate settings_test compile_run settings_test
+          run_gate midi_rx_settings_test compile_run midi_rx_settings_test
+          audio_gates() {
+            cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/audio_test tests/audio_test.c -lm || return 1
+            local rc=0
+            for mode in boot mono rest; do
+              echo "Audio fixture: $mode"
+              build/host/audio_test "$mode" || rc=1
+            done
+            return "$rc"
+          }
+          run_gate audio_test audio_gates
+          run_gate project_refs_live_test compile_run project_refs_live_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
+          run_gate persistence_test compile_run persistence_test
+          run_gate cpu_safe_test compile_run cpu_safe_test
+          run_gate global_eq_tests sh tests/run_global_eq_tests.sh
+          run_gate master_eq_route compile_run master_eq_route_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
+          run_gate live_firmware bash tests/run_live_drum_tests.sh
+          eq_sanitized() {
+            cc -O1 -g -std=gnu99 -fsanitize=address,undefined -fno-sanitize-recover=all -I firmware/src tests/global_eq_test.c firmware/src/track_eq_dsp.c -lm -o build/host/mashina-eq &&
+              build/host/mashina-eq
+          }
+          run_gate global_eq_sanitized eq_sanitized
+          exit "$failed"
       # (JIANT) the installer and the web editor next to the emulator: the package needs JieLi's toolchain (downloaded)
       # and three files of their AC79 SDK (a partial clone: only those blobs). A firmware build failure stops deployment.
       - name: JieLi toolchain and SDK files (cached)
