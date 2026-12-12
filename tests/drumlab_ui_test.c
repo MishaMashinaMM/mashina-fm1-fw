@@ -175,10 +175,13 @@ int main(void)
                 !render_half(&trk[0]) && monitor_mode_notice==MON_MODE_FULL && host_big_fills==mode_fills);
             /* Monitor selection is independent of the normal editing track.
              * Exercise the real encoder path and both active-track limits. */
-            uint32_t saved_live=trk_live,saved_sel=song.sel;
+            uint8_t saved_prefs=ui_rec_prefs;
+            uint32_t saved_sel=song.sel;
             uint8_t saved_engine=trk[5].engine,saved_req=trk[5].eng_req;
             uint8_t saved_xf=trk[5].xf_on;
-            trk_live=6;
+            /* Set the real preference: rp_apply restores trk_live on UI frames. */
+            trks_put(1);
+            bad+=check("monitor fixture enables six tracks through settings",trk_live==6u);
             trk[5].engine=trk[5].eng_req=ENGI_WHEEL;
             trk[5].xf_on=0;
             for(uint32_t j=0;j<NVOICE;j++)trk[5].v[j].active=0;
@@ -194,12 +197,12 @@ int main(void)
             bad+=check("monitor K1 restores FULL on T6",!render_half(&trk[5]));
             for(uint32_t j=0;j<5u;j++)turn(EN_ALGO,-1);
             bad+=check("monitor ALGORITHM returns to T1",monitor_track==0u);
-            trk_live=4;
+            trks_put(0);
             for(uint32_t j=0;j<5u;j++)turn(EN_ALGO,1);
             bad+=check("monitor four-track configuration stops at T4",
                 monitor_track==3u && song.sel==saved_sel);
             for(uint32_t j=0;j<3u;j++)turn(EN_ALGO,-1);
-            trk_live=saved_live;
+            ui_rec_prefs=saved_prefs;rp_apply();
             trk[5].engine=saved_engine;trk[5].eng_req=saved_req;trk[5].xf_on=saved_xf;
             frames(300);
             bad+=check("monitor navigation does not clear the screen",host_big_fills==mode_fills);
