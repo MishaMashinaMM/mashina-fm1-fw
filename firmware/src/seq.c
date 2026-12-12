@@ -45,6 +45,7 @@ static uint8_t last_note = 60;
 static uint32_t last_note_serial; /* increments on each struck note, even repeated same pitch */
 static volatile uint8_t transport_req;   /* 1 start, 2 stop, 3 restart (from the UI) */
 static volatile uint8_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
+static volatile uint8_t mb_start_phase;  /* exclusive first BLE startup: audio ISR discards input */
 static volatile uint8_t panic_all_req;   /* GLO + OCT-: hard silence, including MIDI sustain and ownership */
 static uint8_t panic_mode_screen;         /* temporary monochrome UI overlay while GLO remains held */
 static volatile uint8_t midi_hint;       /* MIDI IN played track n - 1, which is not the selected one (the UI says so) */
@@ -2391,6 +2392,18 @@ static void events_block(uint32_t n)
             midi_ch[i].targets = 0;
         }
         panic_req = 0;
+    }
+    if (mb_start_phase) {
+        /* The panic above clears ownership, sustain, ARP and sounding voices.
+         * Do not replay MIDI or local keys pressed during the startup modal. */
+        mi_r = mi_w;
+        midi_in_overflow = 0;
+        kb_prev = fm1_in.notes;
+        memset(kb_note, KB_SILENT, sizeof kb_note);
+        memset(kb_on, 0, sizeof kb_on);
+        memset(kb_sn, 0, sizeof kb_sn);
+        transport_req = 0;
+        return;
     }
     pr = panic_req;
     panic_req = 0;

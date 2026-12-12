@@ -232,15 +232,20 @@ static int mel_ble_set(int on)
 {
     if(on&&!mb.cal)return 0;
     if(on&&!mb.started){
+        felucca_dbg.stage=0xB4u; /* first local address */
         if(!mb_saved.valid){
             for(uint32_t i=0;i<6u;i++)mb_saved.addr[i]=(uint8_t)fm1_ble_rng32();
             mb_saved.addr[5]|=0xC0u;mb_saved.valid=1;mb_dirty();
         }
         mel_ble_radio_start(&mb.trims);
-        for(uint32_t i=0;i<2u;i++){mashina_proto_select(i);ble_init(mb_saved.addr,1);}
+        for(uint32_t i=0;i<2u;i++){
+            felucca_dbg.stage=0xB5u+i;
+            mashina_proto_select(i);ble_init(mb_saved.addr,1);
+        }
         mashina_proto_select(0);mb.started=1;
     }
     if(!mb.started)return 1;
+    if(mb_start_phase)felucca_dbg.stage=0xB7u;
     mb_lock();
     if(!on){mb_scan_stop();mb_drop_peer(0,0);mb_drop_peer(1,0);}
     mb.on=!!on;
@@ -379,9 +384,67 @@ static void mb_peer_poll(uint32_t slot)
         p->relink=retry;p->relink_t=fm1_ms-4000u;
     }
 }
+/* First radio start is an exclusive foreground transaction. Radio and
+ * protocol init are synchronous; let audio acknowledge the panic first,
+ * then allow the initialized controller to settle before touching flash.
+ * A missing controller does not hold the UI hostage. Reconnect starts later. */
+static uint32_t mb_start_ms;
+static void mel_ble_startup_poll(void)
+{
+    uint32_t now=fm1_ms;
+    if(!mb_start_phase){
+        mb.start_req=0;
+        if(mb.started){mel_ble_set(1);return;}
+        if(!mb.cal||transport_busy())return;
+        mb_start_phase=1;
+        panic_all_req=1;
+        felucca_dbg.stage=0xB3u;
+        scr_wake_now();
+        lcd_fill(0,0,240,240,T_BG);
+        draw_text_line(0,90,240,&AF_L,"BLUETOOTH",T_THEME,T_BG,1);
+        draw_text_line(0,125,240,&AF_M,"STARTING...",T_TEXT,T_BG,1);
+        lcd_sync();
+        mb_start_ms=fm1_ms;
+        return;
+    }
+    /* Consume input rather than applying it after the modal disappears. */
+    (void)fm1_input_edges(0);(void)fm1_input_note_edges();
+    panel_enc(EN_ALGO);panel_enc(EN_SELECT);panel_enc(EN_PRESET);
+    for(uint32_t k=0;k<4u;k++)panel_enc(EN_K1+k);
+    if(mb_start_phase==1u){
+        if(now-mb_start_ms<30u)return;
+        if(panic_all_req){
+            if(now-mb_start_ms<250u)return;
+            ui_message("BT START ABORTED");
+        }else{
+            if(mel_ble_set(1)){
+                mb_start_phase=2;
+                mb_start_ms=fm1_ms;
+                felucca_dbg.stage=0xB8u;
+                return;
+            }
+            ui_message("BT START FAILED");
+        }
+    }else{
+        if(now-mb_start_ms<1000u)return;
+        /* No reconnect scan yet. The ordinary quiet check can defer a
+         * held key or flash failure to the existing settings retry path. */
+        felucca_dbg.stage=0xB9u;
+        settings_poll();
+    }
+    /* Release atomically with respect to the audio/TIMER5 ISR. */
+    uint32_t ie=fm1_icfg();fm1_irq_off();
+    mi_r=mi_w;
+    midi_in_overflow=0;
+    kb_prev=fm1_in.notes;
+    memset(kb_note,KB_SILENT,sizeof kb_note);
+    mb_start_phase=0;
+    fm1_icfg_set(ie);
+    ui.force=1;
+    lcd_fill(0,0,240,240,T_BG);
+}
 static void mel_ble_poll(void)
 {
-    if(mb.start_req){mb.start_req=0;mel_ble_set(1);ui.force=1;}
     if(!mb.started||!mb.on)return;
     mb_lock();mb_peer_poll(0);mb_peer_poll(1);mashina_proto_select(0);mb_unlock();
     uint8_t pdu[39];uint16_t rssi;uint32_t n;

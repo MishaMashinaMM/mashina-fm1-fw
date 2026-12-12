@@ -92,6 +92,7 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 #endif
     t1 = PRF_T();
     mix_block(out, n);
+    if (mb_start_phase) memset(out, 0, 2u * n * sizeof *out);
     t0 += PRF_T() - t1;                                 /* (0.9.14) PROFILE: USB and the output, the mix left out */
 #if FELUCCA_UAC
 #ifdef UAC_TAP8
@@ -105,7 +106,7 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
         usb_fixed_dac(out, n);                          /* (speaker, headphones) gets MASTER's (fx.c) */
     for (i = 1; i < n; i += 2u)                         /* the HOME scope: the music, before the click */
         scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)out[2u * i];
-    click_render(out, n);                               /* the metronome (click.c): the DAC only, not USB */
+    if (!mb_start_phase) click_render(out, n);                               /* the metronome (click.c): the DAC only, not USB */
     if (audio_out_mono)
         for (i=0; i<n; i++)
             out[2u*i]=out[2u*i+1u]=audio_mono_sample(out[2u*i],out[2u*i+1u]);

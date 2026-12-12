@@ -112,6 +112,7 @@ jobs:
           run_gate audio_test audio_gates
           run_gate project_refs_live_test compile_run project_refs_live_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
           run_gate persistence_test compile_run persistence_test
+          run_gate bt_start_midi compile_run midi_control_test
           run_gate global_eq_tests sh tests/run_global_eq_tests.sh
           run_gate master_eq_route compile_run master_eq_route_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
           run_gate live_firmware bash tests/run_live_drum_tests.sh

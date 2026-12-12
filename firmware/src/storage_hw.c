@@ -16,7 +16,8 @@ static uint8_t clean_layout_normal_writes;
  * a genuinely stuck LCD/SPI/core park still resets. Feed only at operation
  * boundaries, never in the wait loop while XIP is unavailable. */
 enum { DBG_FLASH_READ=0x21, DBG_FLASH_ERASE=0x22, DBG_FLASH_PROG=0x23,
-       DBG_MPR_ERASE=0x24, DBG_MPR_PROG=0x25, DBG_LIB_ERASE=0x26, DBG_LIB_PROG=0x27 };
+       DBG_MPR_ERASE=0x24, DBG_MPR_PROG=0x25, DBG_LIB_ERASE=0x26, DBG_LIB_PROG=0x27,
+       DBG_READ_PARK=0x28, DBG_READ_SPI=0x29, DBG_READ_RESTORE=0x2A };
 static uint32_t flash_checkpoint_begin(uint32_t stage)
 {
     uint32_t old=felucca_dbg.stage;
@@ -35,9 +36,13 @@ static int st_read(uint32_t off, void *dst, uint32_t n)   /* 256-byte IRQ-off wi
     uint32_t stage=flash_checkpoint_begin(DBG_FLASH_READ);
     lcd_sync(); /* Finish any outstanding display DMA before flash access. */
     while (n) {
-        uint32_t k = n > 256u ? 256u : n, f = irq_save();
+        uint32_t k = n > 256u ? 256u : n;
+        felucca_dbg.stage=DBG_READ_PARK;
+        uint32_t f=irq_save();
+        felucca_dbg.stage=DBG_READ_SPI;
         FL_LED_QUIET();
         int rc = FL_FAR(fl_read_ram)(off, d, k);
+        felucca_dbg.stage=DBG_READ_RESTORE;
         irq_restore(f);
         if (rc) {
             flash_checkpoint_end(stage);

@@ -339,6 +339,15 @@ static void fm1_main(void)
     for (;;) {
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
+#if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
+        if (mb.start_req || mb_start_phase) {
+            /* Exclusive foreground: no editor, controls, autosave or scan
+             * until the radio and its first persistence attempt settle. */
+            mel_ble_startup_poll();
+            fm1_delay_ms(1);
+            continue;
+        }
+#endif
         usb_retry(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;
@@ -413,6 +422,9 @@ static void fm1_main(void)
 #if FELUCCA_CDC
         cdc_task();
 #endif
+#if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
+        if (mb.start_req) continue;
+#endif
         felucca_dbg.ui_frames++;
         prf_cur.frames++;                               /* (0.9.14) PROFILE: UI FRAMES */
         felucca_dbg.page = ui.page;
@@ -420,6 +432,7 @@ static void fm1_main(void)
         felucca_dbg.stage = 1;
         ui_input();
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
+        if (mb.start_req) continue;
         mel_ble_poll();
 #endif
         settings_poll();                              /* queued settings save: only while stopped */
@@ -432,6 +445,9 @@ static void fm1_main(void)
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
             ui_input();
+#if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
+            if (mb.start_req) break;
+#endif
 #if FELUCCA_OTA
             ed_service();                       /* editor replies without waiting for the next frame */
 #endif

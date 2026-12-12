@@ -28,6 +28,28 @@ static int gate_note(const track_t *t, uint32_t note)
     for (uint32_t i = 0; i < NVOICE; i++) if (t->v[i].active && t->v[i].gate && t->v[i].note == note) return 1;
     return 0;
 }
+static int bt_start_guard_test(void)
+{
+    int bad=0; midi_test_reset();
+    track_t *t=&trk[0];
+    queued(0x90,60,100,1);
+    bad+=check("BT guard fixture has a sounding note",gate_note(t,60));
+    mb_start_phase=1;panic_all_req=1;
+    fm1_in.notes=1u<<7;
+    queued(0x90,64,100,2);
+    bad+=check("BT startup clears MIDI owners and swallows local and TRS notes",
+               !panic_all_req&&!midi_owners[0]&&!gate_note(t,60)&&!gate_note(t,64)&&kb_note[7]==KB_SILENT&&mi_r==mi_w);
+    queued(0x90,65,100,1);
+    bad+=check("BT startup drops incoming USB MIDI",!gate_note(t,65)&&mi_r==mi_w);
+    mb_start_phase=0;
+    events_block(CTL);
+    bad+=check("key held across BT startup does not replay",kb_note[7]==KB_SILENT);
+    fm1_in.notes=0;events_block(CTL);
+    queued(0x90,67,100,1);
+    bad+=check("normal MIDI resumes after BT startup",gate_note(t,67));
+    queued(0x80,67,0,1);
+    return bad;
+}
 static int controls_test(void)
 {
     int bad = 0; midi_test_reset(); track_t *t = &trk[0];
@@ -451,7 +473,7 @@ int main(void)
 #else
 int main(void)
 {
-    int bad = transpose_test() + controls_test() + sustain_test() + ownership_test() + clock_test(1) + clock_test(2) + clock_arp_and_boundaries() +
+    int bad = bt_start_guard_test() + transpose_test() + controls_test() + sustain_test() + ownership_test() + clock_test(1) + clock_test(2) + clock_arp_and_boundaries() +
               arp_ext_stop_test() + usb_burst_test() + route_test() + cc_map_test();
     printf("%s\n", bad ? "MIDI CONTROL/CLOCK TEST FAILED" : "MIDI control/clock integration tests passed"); return bad != 0;
 }
