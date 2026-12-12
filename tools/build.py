@@ -241,7 +241,7 @@ def build_app():
                  "FELUCCA_FLASH_DIAG", "FELUCCA_LIB32", "FELUCCA_LIB32_WRITE", "FELUCCA_LIB96",
                  "FELUCCA_PROJECT_REFS", "FELUCCA_PROJECT_REFS_WRITE",
                  "FELUCCA_PROJECT_REFS_FORMAT", "FELUCCA_CLEAN_INSTALL_LAYOUT",
-                 "FELUCCA_INITIALIZED_UPDATE", "FELUCCA_PUBLIC_LAYOUT", "MASHINA_BLE_EXPERIMENT"):
+                 "FELUCCA_INITIALIZED_UPDATE", "FELUCCA_PUBLIC_LAYOUT", "MASHINA_BLE_EXPERIMENT", "MASHINA_CLEAN_PREVIEW"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
@@ -589,8 +589,14 @@ def main():
         print("ONE DEVICE CLEAN-START TRIAL: explicit manually dispatched branch-only authorization.")
         print("DESTRUCTIVE DATA FORMAT is possible via separate confirmed WebMIDI commands 101/102.")
         print("Never install on both FM1 devices; user data will be erased during the later formatter.")
-    pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY,
-        fm1pkg_make.LIB96_LAYOUT_TAG if (lib96_trial or public96 or ble_trial) else None), ota, PRODUCT)
+    clean_preview = os.environ.get("MASHINA_CLEAN_PREVIEW") == "1"
+    if clean_preview and a.release != "1.0":
+        raise SystemExit("Clean diagnostic package requires the v1.0 LIB96 layout")
+    layout_tag = (fm1pkg_make.LIB96_CLEAN_TEST_TAG if clean_preview else
+                  fm1pkg_make.LIB96_LAYOUT_TAG if (lib96_trial or public96 or ble_trial) else None)
+    if clean_preview:
+        print("DESTRUCTIVE CLEAN DIAGNOSTIC PACKAGE: every installation resets owned user storage on first boot")
+    pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY, layout_tag), ota, PRODUCT)
     (OUT / name).write_bytes(pkg)
     print(f"app      {OUT / 'felucca.bin'}  {len(img)} B")
     print(f"loader   {LDR / 'ota.bin'}  {len(ota)} B")

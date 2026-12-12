@@ -1753,6 +1753,22 @@ static int library_slot_apply(uint32_t slot)
 static void power_on_reference_presets(void)
 {
     uint32_t selected = song.sel;
+#if defined(MASHINA_CLEAN_PREVIEW) && MASHINA_CLEAN_PREVIEW
+    /* Slot 033 is THALES in the compiled 96-preset synth catalog.
+     * Unassigned tracks have valid internal engine defaults but no source
+     * reference and are muted, exactly like an empty MPR track. */
+    for(uint32_t track=0;track<NTRK;track++){
+        trk[track].user=0;
+        trk[track].p[P_MUTE]=1;
+    }
+    song.sel=0;
+    if(library_slot_apply(0u))ui_message("STARTUP PRESET ERROR");
+    else{
+        trk[0].p[P_MUTE]=0;
+        mpr_capture_source(&trk[0]);
+    }
+    song.sel=(uint8_t)selected;
+#else
     for (uint32_t track = 0; track < 4u && track < NTRK; track++) {
         song.sel = (uint8_t)track;
         /* Never invent a reference if flash is damaged or unreadable.
@@ -1768,6 +1784,7 @@ static void power_on_reference_presets(void)
         if (trk[track].user >= 1u && trk[track].user <= UP_SLOTS + LIB_FACTORY_SLOTS)
             mpr_capture_source(&trk[track]);
     song.sel = (uint8_t)selected;
+#endif
 }
 #endif
 

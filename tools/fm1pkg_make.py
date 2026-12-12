@@ -109,6 +109,7 @@ def sdk_file(rel):
 
 
 LIB96_LAYOUT_TAG = b"MASHINA-FM1-LIB96-MPS2-ABI-0001".ljust(32, b"\x00")
+LIB96_CLEAN_TEST_TAG = b"MASHINA-FM1-LIB96-CLEAN-TEST-01".ljust(32, b"\x00")
 
 def flash_image(app, key, layout_tag=None):
     spl = sdk_file("uboot.boot")                         # SDK SPL, BANKCB-encoded as in the SDK

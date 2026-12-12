@@ -117,12 +117,16 @@ static int ldr_check(uint32_t fl_off, uint32_t fl_size, uint32_t want, uint16_t 
 static int ldr_layout_transition(uint8_t layout[32],uint32_t key,uint8_t *scratch)
 {
     static const uint8_t abi[32]="MASHINA-FM1-LIB96-MPS2-ABI-0001";
+    static const uint8_t clean[32]="MASHINA-FM1-LIB96-CLEAN-TEST-01";
     uint8_t previous[32];
     ldr_sfc(layout,32u,LDR_LAYOUT_OFF-LDR_APP_LO,key);
-    if(!ota_memeq(layout,abi,32u))return 0;
+    int force=ota_memeq(layout,clean,32u);
+    if(!force && !ota_memeq(layout,abi,32u))return 0;
     if(ldr_fread(LDR_LAYOUT_OFF,previous,32u))return -8;
     ldr_sfc(previous,32u,LDR_LAYOUT_OFF-LDR_APP_LO,key);
-    if(ota_memeq(previous,abi,32u))return 0;
+    /* Explicit diagnostic package resets on each INSTALL, not each boot.
+     * Normal packages from this loader version treat both tags as compatible. */
+    if(!force && (ota_memeq(previous,abi,32u)||ota_memeq(previous,clean,32u)))return 0;
     for(uint32_t off=LDR_LAYOUT_BANK0;off<LDR_LAYOUT_BANK0+8192u;off+=4096u){
         if(ldr_fread(off,scratch,4096u))return -8;
         uint32_t i;

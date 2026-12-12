@@ -3307,7 +3307,7 @@ static void persist_boot(void)                    /* before settings_init / pane
             persist_saved = p;
             settings_jiant_once(&p);               /* (0.6.81: the saved copy without the mark: saved again later) */
         } else {
-#if MASHINA_LIBRARY_SLOTS == 96u
+#if MASHINA_LIBRARY_SLOTS == 96u && !(defined(MASHINA_CLEAN_PREVIEW) && MASHINA_CLEAN_PREVIEW)
             if(!MASHINA_FACTORY_UNPACK(1,&p) && settings_import(&p,sizeof p)){persist_saved=p;settings_jiant_once(&p);}
             else settings_fresh();
 #else
@@ -3696,7 +3696,7 @@ static int autosave_boot(int allowed)
 #else
     (void)allowed;
 #endif
-#if MASHINA_LIBRARY_SLOTS == 96u
+#if MASHINA_LIBRARY_SLOTS == 96u && !(defined(MASHINA_CLEAN_PREVIEW) && MASHINA_CLEAN_PREVIEW)
     if (!rc && !MASHINA_FACTORY_UNPACK(0,proj_wire_u.raw) && !mpr_restore_unsaved(proj_wire_u.raw))
         rc=1;
 #endif

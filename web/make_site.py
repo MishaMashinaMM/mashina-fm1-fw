@@ -188,6 +188,17 @@ def main(pkg, version, out, prev=None):
         needle = "await runInstall({ up, image, product, ui, state });"
         assert installer_html.count(needle) == 1
         installer_html = installer_html.replace(needle, 'await runInstall({ up, image, product, ui, state, cleanLib96Trial:true, confirmTrialBackup:()=>confirm(t("firstText")) });')
+    if os.getenv("MASHINA_CLEAN_PREVIEW") == "1":
+        warning = ("CLEAN INSTALL TEST — EVERY FLASH deletes all USER presets, projects, session, "
+                   "device settings and LIBRARY overrides. Only the 96 compiled factory LIBRARY presets remain. "
+                   "Back up all data first. Keep the FM1 powered until initialization finishes.")
+        old_confirm = 'confirmTrialBackup:()=>confirm(t("firstText"))'
+        assert installer_html.count(old_confirm) == 1
+        installer_html = installer_html.replace(old_confirm, "confirmTrialBackup:()=>confirm(" + json.dumps(warning) + ")")
+        installer_html = re.sub(r'(<body\\b[^>]*>)', lambda m: m.group(1) +
+            '<p style="border:2px solid #f90;padding:14px;font-weight:bold">' + warning + '</p>',
+            installer_html, count=1)
+        assert warning in installer_html
     (inst / "index.html").write_text(installer_html, encoding="utf-8")
     # New permanent URL gives browsers a fresh document even when the older installer URL was cached.
     fresh = out / "webapp" / ("installer-orange-v" + version.replace(".", ""))

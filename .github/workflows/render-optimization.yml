@@ -41,8 +41,8 @@ jobs:
           node tests/emu_ble_test.mjs
           EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
           # The previous build retains historical drum regressions only.
-          MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1 MASHINA_EMU_BLE=1 EMU_CFLAGS=-DMASHINA_SYNTH_ONLY=1 EMU_VERSION=render-optimization EMU_PREVIEW=1 sh web/emu/build.sh
-          MASHINA_SYNTH_ONLY=1 EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
+          MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1 MASHINA_EMU_BLE=1 EMU_CFLAGS="-DMASHINA_SYNTH_ONLY=1 -DMASHINA_CLEAN_PREVIEW=1" EMU_VERSION=render-optimization EMU_PREVIEW=1 sh web/emu/build.sh
+          MASHINA_SYNTH_ONLY=1 MASHINA_CLEAN_PREVIEW=1 EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
           node tests/synth_factory_catalog_test.mjs
       - name: Host synthesis, MIDI, persistence and EQ regressions
         run: |
@@ -150,6 +150,7 @@ jobs:
         env:
           AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+          MASHINA_CLEAN_PREVIEW: "1"
         run: |
           set -o pipefail
           python3 tools/build.py --release 1.0 2>&1 | tee build-firmware.log
@@ -165,6 +166,10 @@ jobs:
           node tests/performance_backup_test.mjs
           node tests/web_library_manager_test.mjs
           node tests/lib96_clean_trial_test.mjs
+          cc -O1 -w -DFELUCCA_LIB96=1 -DFELUCCA_PUBLIC_LAYOUT=1 -o build/host/lib96_clean_format_test tests/lib96_clean_format_test.c
+          build/host/lib96_clean_format_test
+          grep -q 'CLEAN INSTALL TEST' build/site/webapp/installer/index.html
+          grep -q 'EVERY FLASH deletes all USER presets' build/site/webapp/installer/index.html
           python3 - <<'PY'
           import sys
           from pathlib import Path
@@ -175,7 +180,7 @@ jobs:
           PY
           cc -O2 tests/ldr_test.c -o build/host/ldr_test
           build/host/ldr_test build/untagged.fwsc build/felucca-1.0.fwsc 584336 clean
-          build/host/ldr_test build/felucca-1.0.fwsc build/felucca-1.0.fwsc 584336
+          build/host/ldr_test build/felucca-1.0.fwsc build/felucca-1.0.fwsc 584336 clean-repeat
           test -s build/site/web-library/factory-drum-records.json
           printf '%s\n' "$GITHUB_SHA" > build/site/firmware/SOURCE_COMMIT
           (cd build/site/firmware && sha256sum felucca-*.fwsc > SHA256SUMS)
@@ -202,11 +207,11 @@ jobs:
           cp -r build/site/. build/performance-preview/
           cp -r build/emu/. build/performance-preview/emu/
           printf '%s\n' "$GITHUB_SHA" > build/performance-preview/SOURCE_COMMIT
-          printf '%s\n' 'Unmerged development preview. Serve over local HTTP, not file://. Back up before flashing.' > build/performance-preview/READ-ME-FIRST.txt
+          printf '%s\n' 'DESTRUCTIVE CLEAN INSTALL TEST: every flash resets USER, projects, settings, session and LIBRARY overrides. Factory LIBRARY remains. Back up before flashing, keep power on through initialization. Serve over local HTTP, not file://.' > build/performance-preview/READ-ME-FIRST.txt
       - name: Upload development emulator, installer and Web Library
         uses: actions/upload-artifact@v4
         with:
-          name: mashina-render-optimization-preview
+          name: mashina-clean-install-preview
           path: build/performance-preview/
           if-no-files-found: error
           retention-days: 14

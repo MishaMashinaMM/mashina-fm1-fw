@@ -418,6 +418,8 @@ EXPORT uint32_t web_lib_factory_index(uint32_t slot)
 { uint32_t k; library_factory_at(slot,&k); return k; }
 EXPORT uint32_t web_mpr_ref(uint32_t track)
 { return track < NTRK ? trk[track].user : 0u; }
+EXPORT uint32_t web_mpr_muted(uint32_t track)
+{ return track < NTRK ? !!trk[track].p[P_MUTE] : 2u; }
 EXPORT uint32_t web_mpr_dirty(uint32_t track)
 { return track < NTRK ? (uint32_t)mpr_source_modified(&trk[track]) : 2u; }
 /* Investigation probes: distinguish source-fingerprint capture problems

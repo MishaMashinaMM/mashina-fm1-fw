@@ -22,8 +22,17 @@ for(let i=0;i<96;i++){
   const p=e.web_factory_record(i);assert.ok(p);
   assert.deepEqual(Array.from(new Uint8Array(e.memory.buffer,p,304)),archive.libraryPresets[i],"exact slot "+(i+33));
 }
-assert.deepEqual([0,1,2,3].map(i=>e.web_mpr_ref(i)),[95,117,39,119]);
-assert.equal(e.web_mpr_test_used(),0);
+if(process.env.MASHINA_CLEAN_PREVIEW==="1"){
+  assert.equal(String.fromCharCode(...archive.libraryPresets[0].slice(4,10)),"THALES");
+  assert.deepEqual([0,1,2,3,4,5].map(i=>e.web_mpr_ref(i)),[33,0,0,0,0,0]);
+  assert.deepEqual([0,1,2,3,4,5].map(i=>e.web_mpr_muted(i)),[0,1,1,1,1,1]);
+  assert.equal(e.web_mpr_test_used(),0);
+  assert.equal(e.web_mpr_test_save(),0,"T1-only performance can be saved");
+  assert.equal(e.web_mpr_test_used(),1,"first user-created project persists");
+}else{
+  assert.deepEqual([0,1,2,3].map(i=>e.web_mpr_ref(i)),[95,117,39,119]);
+  assert.equal(e.web_mpr_test_used(),0);
+}
 for(let i=0;i<180;i++)e.web_render(1024);
 for(let i=0;i<96;i++){assert.equal(e.web_mpr_assign(0,i+32),0,"playable slot "+(i+33));}
 assert.equal(e.web_mpr_ref(0),128);

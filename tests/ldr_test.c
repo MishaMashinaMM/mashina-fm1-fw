@@ -182,7 +182,7 @@ int main(int argc, char **argv)
     uint32_t ofo, nfo, i;
     int bad = 0, rc;
     if (argc < 3) { printf("usage: ldr_test OLD.fwsc NEW.fwsc [APP_SLOT]\n"); return 2; }
-    allow_layout_reset=argc>4 && !strcmp(argv[4],"clean");
+    allow_layout_reset=argc>4 && (!strcmp(argv[4],"clean")||!strcmp(argv[4],"clean-repeat"));
     old = load_logical(argv[1], &olen);
     logical = load_logical(argv[2], &logical_len);
     ofo = flash_off(old);
@@ -282,6 +282,19 @@ int main(int argc, char **argv)
     erases = 0; requests = 0;
     rc = ldr_session();
     bad += check("re-run with the same package erases nothing", rc == 0 && erases == 0);
+    /* For an explicit clean diagnostic package the same installed tag must
+     * not suppress a later requested clean reinstallation. Simulate a bank
+     * committed by the running firmware between installations. */
+    if(argc>4 && !strcmp(argv[4],"clean-repeat")){
+        allow_layout_reset=1;
+        memset(nor+0xA0000u,0x31,8192u);
+        erases=0;
+        rc=ldr_session();
+        uint32_t blank=1;
+        for(i=0;i<8192u;i++)if(nor[0xA0000u+i]!=255u)blank=0;
+        bad+=check("same clean package invalidates both committed marker copies",rc==0 && erases==2 && blank);
+        bad+=check("clean reinstall touches no other user data before first boot",!memcmp(nor+0x93000u,store,sizeof store));
+    }
     /* a package for another chip key is refused before any erase */
     {
         uint8_t save = logical[nfo + 0x4000 + 5];
