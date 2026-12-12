@@ -130,8 +130,8 @@ int main(void)
         frames(800);
         bad += check("PLAY hold opens diagnostic only, preserves physical state",
                      ui.perf_monitor && !ui.drum_perf_open && !ui.drum_map_open && (fm1_in.buttons & play_bit));
-        bad += check("monitor enables existing profile and uses four visible tracks",
-                     prf_on && MON_TRACKS==4u && monitor_window_pct(PRF_BLK*40u,100u)==40u &&
+        bad += check("monitor enables existing profile and uses six visible tracks",
+                     prf_on && MON_TRACKS==6u && monitor_window_pct(PRF_BLK*40u,100u)==40u &&
                      monitor_window_pct(PRF_BLK*65u,100u)==65u);
         /* Supply a known full profiling window to the UI-only fixture. */
         prf_win[0].blocks=100u;
@@ -173,6 +173,36 @@ int main(void)
             frames(300);
             bad+=check("monitor K1 left restores full rendering without screen clear",
                 !render_half(&trk[0]) && monitor_mode_notice==MON_MODE_FULL && host_big_fills==mode_fills);
+            /* Monitor selection is independent of the normal editing track.
+             * Exercise the real encoder path and both active-track limits. */
+            uint32_t saved_live=trk_live,saved_sel=song.sel;
+            uint8_t saved_engine=trk[5].engine,saved_req=trk[5].eng_req;
+            uint8_t saved_xf=trk[5].xf_on;
+            trk_live=6;
+            trk[5].engine=trk[5].eng_req=ENGI_WHEEL;
+            trk[5].xf_on=0;
+            for(uint32_t j=0;j<NVOICE;j++)trk[5].v[j].active=0;
+            for(uint32_t j=0;j<5u;j++)turn(EN_ALGO,1);
+            bad+=check("monitor ALGORITHM reaches T6 without changing editing track",
+                monitor_track==5u && song.sel==saved_sel);
+            turn(EN_ALGO,1);
+            bad+=check("monitor ALGORITHM clamps at T6",monitor_track==5u);
+            turn(EN_K1,1);
+            bad+=check("monitor K1 selects 22K on T6 only",
+                render_half(&trk[5]) && !render_half(&trk[0]) && monitor_mode_notice==MON_MODE_HALF);
+            turn(EN_K1,-1);
+            bad+=check("monitor K1 restores FULL on T6",!render_half(&trk[5]));
+            for(uint32_t j=0;j<5u;j++)turn(EN_ALGO,-1);
+            bad+=check("monitor ALGORITHM returns to T1",monitor_track==0u);
+            trk_live=4;
+            for(uint32_t j=0;j<5u;j++)turn(EN_ALGO,1);
+            bad+=check("monitor four-track configuration stops at T4",
+                monitor_track==3u && song.sel==saved_sel);
+            for(uint32_t j=0;j<3u;j++)turn(EN_ALGO,-1);
+            trk_live=saved_live;
+            trk[5].engine=saved_engine;trk[5].eng_req=saved_req;trk[5].xf_on=saved_xf;
+            frames(300);
+            bad+=check("monitor navigation does not clear the screen",host_big_fills==mode_fills);
             set_engine_of(&trk[0],ENGI_DRUMLAB);trk[0].engine=trk[0].eng_req;
             trk[0].xf_on=0;
         }
