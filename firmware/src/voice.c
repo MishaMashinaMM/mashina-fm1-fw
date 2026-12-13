@@ -417,7 +417,7 @@ static __attribute__((noinline)) uint32_t voice_weight(const track_t *t)
     return 3u;
 }
 /* Last completed render is evidence, unlike a requested track policy.
- * The existing vjit byte is unused by the five half-rate engines; no pool growth.
+ * Use vjit for the six non-VOICE engines, dedicated proof for VOICE.
  * Fresh/retriggered notes and crossfades pay the original cost. */
 #if MASHINA_RENDER_EXPERIMENT
 static inline int voice_half_discount(const track_t *t)
@@ -433,7 +433,7 @@ static uint32_t voice_actual_weight(const track_t *t,const voice_t *v)
 {
     uint32_t w=voice_weight(t);
 #if MASHINA_RENDER_EXPERIMENT
-    if(voice_half_discount(t) && v->vjit==1)w=voice_discount_weight(w);
+    if(voice_half_discount(t) && render_half_actual(t,v))w=voice_discount_weight(w);
 #else
     (void)v;
 #endif
@@ -456,7 +456,7 @@ static voice_work_t voice_work(const voice_t *exclude)
             ++work;
             if(v->stage!=4u)++live;
 #if MASHINA_RENDER_EXPERIMENT
-            if(discount && v->vjit==1){++hw;if(v->stage!=4u)++hl;}
+            if(discount && render_half_actual(t,v)){++hw;if(v->stage!=4u)++hl;}
 #endif
         }
         if(work){
@@ -829,7 +829,10 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     }                                                   /* sounding: the attack starts from the current level */
     e->note_on(t, v);
 #if MASHINA_RENDER_EXPERIMENT
-    if(render_half(t))v->vjit=0; /* new note must prove its actual rate */
+    if(t->engine==ENGI_VOICE){
+        if(!sounding){*fmt_half_flag(t,v)=0;*fmt_half_history(t,v)=0;}
+        else render_half_clear_actual(t,v);
+    }else if(render_half(t))render_half_clear_actual(t,v); /* fresh note must prove actual rate */
 #endif
     if (sounding && !e->sampled) {                     /* retrigger / steal: keep phases and filter */
         v->ph[0] = ph0;                                 /* states (resetting them clicks) */
@@ -880,7 +883,7 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
         } else {                                            /* legato: new pitch, same envelope */
             v->note = (uint8_t)note;
 #if MASHINA_RENDER_EXPERIMENT
-            if(render_half(t))v->vjit=0;
+            if(render_half(t))render_half_clear_actual(t,v);
 #endif
             glide_from_trk(t, v);
             v->pitch16 = ((int32_t)note + trk_trans(t)) * 16 + t->pfx_rpit;
@@ -1487,11 +1490,14 @@ static int render_half_set(uint32_t k,int enabled)
 {
     if(k>=NPART)return 0;
     track_t *t=&trk[k];
-    if(enabled && !render_half_supported(t->engine))return 0;
+    if(enabled && !render_half_available(t))return 0;
     if(render_half_request[k]==!!enabled)return 1;
     if(t->xf_on || t->eng_req!=t->engine)return 0;
     for(uint32_t i=0;i<NVOICE;i++)if(t->v[i].active)return 0;
-    if(render_half_supported(t->engine))
+    if(t->engine==ENGI_VOICE){
+        memset(fmt_half_flags[k],0,sizeof fmt_half_flags[k]);
+        memset(fmt_half_last[k],0,sizeof fmt_half_last[k]);
+    }else if(render_half_supported(t->engine))
         for(uint32_t i=0;i<NVOICE;i++){t->v[i].s[7]=0;t->v[i].vjit=0;}
     render_half_request[k]=(uint8_t)!!enabled;
     return 1;
@@ -1617,7 +1623,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         }
         if (!env && !m.amp0 && v->stage == 2 && !e->sampled) {
 #if MASHINA_RENDER_EXPERIMENT
-            if(render_half(t))v->vjit=0;
+            if(render_half(t))render_half_clear_actual(t,v);
 #endif
             continue;
         }                                   /* held at a silent sustain (SUS 0): nothing to render */

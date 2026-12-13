@@ -2322,7 +2322,7 @@ static void ui_input_frame(void)
                 if(delta && monitor_track<trk_live){
                     uint32_t target=monitor_track;
                     fm1_irq_off();
-                    uint32_t supported=render_half_supported(trk[target].engine);
+                    uint32_t supported=render_half_available(&trk[target]);
                     int ok=render_half_set(target,delta>0);
                     fm1_irq_on();
                     monitor_mode_track=(uint8_t)target;

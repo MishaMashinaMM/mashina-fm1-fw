@@ -425,6 +425,186 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     v->s[6] = lp;
 }
 
+#if MASHINA_RENDER_EXPERIMENT
+/* Klatt resonator at 22.05 kHz. Q29 leaves headroom for a coefficient
+ * above 2.0 at bright formants, unlike the original Q30 path.
+ * f16/bw16 are physical Hz*16, exactly the original vocal resonances. */
+static __attribute__((noinline)) void fres_coef_half_q29(fres_t *r,uint32_t f16,uint32_t bw16)
+{
+    int32_t s=sine_i(f16*6088u),x=(int32_t)(bw16*9562u);
+    int32_t x2=(int32_t)(((int64_t)x*x)>>30),x3=(int32_t)(((int64_t)x2*x)>>30);
+    int32_t x4=(int32_t)(((int64_t)x3*x)>>30);
+    int32_t e=(1<<30)-x+(x2>>1)-(int32_t)(((int64_t)x3*178956971)>>30)
+               +(int32_t)(((int64_t)x4*44739243)>>30);
+    int32_t cs=(1<<30)-2*s*s;
+    r->b=(int32_t)(((int64_t)e*cs)>>30);
+    r->c=-(int32_t)(((int64_t)e*e)>>31);
+    r->a=(1<<29)-r->b-r->c;
+}
+static inline int32_t fmt_half_older(int32_t current,int32_t old)
+{
+    int64_t a=(int64_t)current*2-old;
+    return a> (1<<28)?(1<<28):a<-(1<<28)?-(1<<28):(int32_t)a;
+}
+static void formant_full_fallback(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)
+{
+    uint8_t *flags=fmt_half_flag(t,v);
+    if(*flags&FMT_HALF_RATE){
+        /* Half-rate delay pairs span two output samples: restore a
+         * one-sample delay using their midpoint before the full renderer. */
+        v->s[1]=(int32_t)(((int64_t)v->s[0]+v->s[1])>>1);
+        v->s[3]=(int32_t)(((int64_t)v->s[2]+v->s[3])>>1);
+        v->s[5]=(int32_t)(((int64_t)v->s[4]+v->s[5])>>1);
+        v->ph[2]=(uint32_t)(((int64_t)(int32_t)v->ph[1]+(int32_t)v->ph[2])>>1);
+    }
+    *flags=0;
+    if(n){
+        int32_t before=out[n-1u];formant_render(t,v,out,n,m);
+        *fmt_half_history(t,v)=out[n-1u]-before;
+    }else formant_render(t,v,out,n,m);
+}
+static __attribute__((noinline)) void formant_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    const int16_t *p = t->p;
+    fres_t r1, r2, r3, r4;
+    int32_t fa[3], ba[3], fb[3], bb[3], k, j, buzz, oq, tilt, gv, gn, og, ogk;
+    uint32_t inc = m->inc, i, te, tp, rp, rn, ratio, bws, f0;
+    uint32_t ph = v->ph[0];
+    int32_t y1 = v->s[0], y2 = v->s[1], y3 = v->s[2], y4 = v->s[3], y5 = v->s[4], y6 = v->s[5];
+    int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2], lp = v->s[6], nst = formant_nz;
+
+    if (v->pitch_cur != v->pitch16) {
+        int32_t p16;
+        inc = fmt_sung(v,m,&p16);
+    }
+    if(inc>HALF_INC_MAX/2u){formant_full_fallback(t,v,out,n,m);return;}
+    uint8_t *flags=fmt_half_flag(t,v);
+    int32_t *hist=fmt_half_history(t,v),last=*hist;
+    if(!(*flags&FMT_HALF_RATE)){
+        /* Previous sample delay changes from one output sample to two.
+         * Bounded extrapolation preserves the approximate filter slope. */
+        y2=fmt_half_older(y1,y2);y4=fmt_half_older(y3,y4);
+        y6=fmt_half_older(y5,y6);y8=fmt_half_older(y7,y8);
+    }
+    /* vowel: VOWEL -> VOWL2 over TALK after note-on; ENV / LFO -> FLT move both */
+    k = 0;
+    if (p[P_E2]) {
+        uint32_t g = ((uint32_t)v->s[7] & FMT_TALK_MASK) + ENV_LIN[p[P_E2] & 127];
+        g = g > (1u << 24) ? 1u << 24 : g;
+        v->s[7] = (int32_t)(((uint32_t)v->s[7] & ~(uint32_t)FMT_TALK_MASK) | g);
+        k = (int32_t)(g >> 9);                          /* Q15 */
+        k = (k * (65536 - k)) >> 15;                    /* ease out: the mouth opens fast, then settles */
+    }
+    {   /* RAND: both vowels move towards this note's random vowel (0 = off, 127 = fully random) */
+        int32_t rv = (int32_t)(((uint32_t)v->s[7] >> 25) << 8), v0 = p[P_E0] << 8, v1 = p[P_E1] << 8;
+        v0 += ((rv - v0) * p[P_E7] * 258) >> 15;
+        v1 += ((rv - v1) * p[P_E7] * 258) >> 15;
+        vowel_at(v0 + m->cutoff, fa, ba);
+        if(k)vowel_at(v1+m->cutoff,fb,bb);
+    }
+    /* SHIFT (semitones) and FOLOW (key tracking around C4, fixed), one ratio for all four */
+    ratio = fmt_ratio(p[P_E3] * 16 + ((FMT_FOLOW * (v->pitch_cur - 60 * 16) * 516) >> 16));   /* FOLOW / 127 */
+    bws = fmt_ratio((64 - p[P_E6]) * 4);                /* Q: bandwidth x2.5 .. x0.4 */
+    f0 = (uint32_t)(((uint64_t)inc * 705600u) >> 32);   /* F0 in Hz * 16 */
+    for (j = 0; j < 3; j++) {
+        int32_t f=fa[j],b=ba[j];
+        if(k){
+            f+=((fb[j]-f)*k)>>15;
+            b+=((bb[j]-b)*k)>>15;
+        }
+        f = (int32_t)(((int64_t)f * ratio) >> 16);
+        b = (int32_t)(((((int64_t)b * ratio) >> 16) * bws) >> 16);
+        if (j == 0 && (uint32_t)f < f0 + (f0 >> 4) && f > 0) {   /* sung high: F1 follows F0 (sopranos do), */
+            b = (int32_t)(((int64_t)b * (int32_t)(f0 + (f0 >> 4))) / f);   /* same Q: no boom on the fundamental */
+            f = (int32_t)(f0 + (f0 >> 4));
+        }
+        fa[j] = clamp(f, 60 * 16, 7000 * 16);
+        ba[j] = clamp(b, 20 * 16, 1500 * 16);
+    }
+    fres_coef_half_q29(&r1, (uint32_t)fa[0], (uint32_t)ba[0]);
+    fres_coef_half_q29(&r2, (uint32_t)fa[1], (uint32_t)ba[1]);
+    fres_coef_half_q29(&r3, (uint32_t)fa[2], (uint32_t)ba[2]);
+    fres_coef_half_q29(&r4, (uint32_t)clamp((int32_t)((3300u * 16u * (uint64_t)ratio) >> 16), 60 * 16, 7000 * 16),
+              (uint32_t)clamp((int32_t)((((250u * 16u * (uint64_t)ratio) >> 16) * bws) >> 16), 20 * 16, 1500 * 16));
+
+    /* source: BUZZ (+ SHP modulation, + velocity) -> open quotient and tilt */
+    buzz = clamp((p[P_E4] << 8) + m->shape - (64 << 8) + (v->vel - 96) * 40, 0, 127 << 8);
+    oq = 58982 - ((buzz * 284) >> 8);                   /* Q16: 0.90 .. 0.35 */
+    tilt = 2500 + ((buzz * 109) >> 8);                  /* one-pole coefficient Q14: dark .. open */
+    te = (uint32_t)oq << 16;                            /* closure (end of the open phase) */
+    tp = (te >> 8) * 166u;                              /* opening: 65 % of it, closing 35 % */
+    rp = (1u << 30) / ((tp >> 16) | 1u);
+    rn = (1u << 30) / (((te - tp) >> 16) | 1u);
+    gv = 32767 - p[P_E5] * p[P_E5] * 2;                 /* BREATH: voicing fades at the top */
+    gn = p[P_E5] * 258;                                 /* noise: Q15, up to 1.0 */
+    og = 13000 - ((p[P_E6] - 64) * 50);                 /* output: narrower bands ring louder */
+    og = (int32_t)(((int64_t)og * fmt_ratio((60 * 16 - v->pitch_cur) / 4)) >> 16);   /* 1.5 dB / oct: low notes are sparse pulses */
+    ogk = (og >> 2) * (4 + (buzz >> 10));               /* presence k = 1 .. 4.9 */
+
+    /* Two one-pole steps at the same target preserve physical time. */
+    inc*=2u;
+    ogk/=2; /* difference is now over two output samples */
+    for (i = 0; i < n; i+=2u) {
+        int32_t e, x, a, s;
+        if (ph < tp)                                    /* opening: + sin(pi u) * Tn / Tp */
+            e = (sine_i(((ph >> 16) * rp) << 1) * 17644) >> 15;
+        else if (ph < te)                               /* closing: - sin(pi / 2 u) */
+            e = -sine_i(((ph - tp) >> 16) * rn);
+        else
+            e = 0;
+        e += blep(ph - te, inc) >> 1;                   /* the closure step, band-limited */
+        lp += ((e - lp) * tilt) >> 14;
+        lp += ((e - lp) * tilt) >> 14;
+        x = (lp * gv) >> 15;
+        if (gn) {
+            int32_t nz = (((int32_t)(noise32(&nst) >> 16) - 32768) * gn) >> 15;
+            x += ph < te ? nz : nz >> 1;                /* aspiration follows the glottal opening */
+        }
+        /* F1 -> F2 -> F3 -> F4, Q30, rounded; the signal x 64 inside: the rounding
+         * dead band of F1 (+-0.5 / A, ~340 at 270 Hz) stays below 6 LSB */
+        a = (int32_t)(((int64_t)r1.a * (x * 64) + (int64_t)r1.b * y1 + (int64_t)r1.c * y2 + (1 << 28)) >> 29);
+        y2 = y1;
+        y1 = a=clamp(a,-(1<<28),1<<28);
+        a = (int32_t)(((int64_t)r2.a * a + (int64_t)r2.b * y3 + (int64_t)r2.c * y4 + (1 << 28)) >> 29);
+        y4 = y3;
+        y3 = a=clamp(a,-(1<<28),1<<28);
+        a = (int32_t)(((int64_t)r3.a * a + (int64_t)r3.b * y5 + (int64_t)r3.c * y6 + (1 << 28)) >> 29);
+        y6 = y5;
+        y5 = a=clamp(a,-(1<<28),1<<28);
+        a = (int32_t)(((int64_t)r4.a * a + (int64_t)r4.b * y7 + (int64_t)r4.c * y8 + (1 << 28)) >> 29);
+        y8 = y7;
+        y7 = clamp(a, -(1 << 28), 1 << 28);             /* int32 state stays far from overflow */
+        s = soft_knee(clamp((int32_t)(((int64_t)y7 * og + (int64_t)(y7 - y8) * ogk) >> 21), -200000, 200000), 24000);
+        ph += inc;
+        half_emit(out,i,voice_amp(s,m,i)*2,&last);
+    }
+    v->ph[0] = ph;
+    v->ph[1] = (uint32_t)y7;
+    v->ph[2] = (uint32_t)y8;
+    formant_nz = nst;
+    v->s[0] = y1;
+    v->s[1] = y2;
+    v->s[2] = y3;
+    v->s[3] = y4;
+    v->s[4] = y5;
+    v->s[5] = y6;
+    v->s[6] = lp;
+    *hist=last;*flags=FMT_HALF_RATE|FMT_HALF_ACTUAL;
+}
+
+static void formant_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)
+{
+    if(render_half(t)&&n==CTL){formant_render_half(t,v,out,n,m);return;}
+    /* WORDS stays FULL even if a vowel patch on this track requested 22K. */
+    if(render_half_request[t-trk] || (*fmt_half_flag(t,v)&FMT_HALF_RATE)){
+        formant_full_fallback(t,v,out,n,m);return;
+    }
+    formant_render(t,v,out,n,m);
+}
+#else
+#define formant_dispatch formant_render
+#endif
+
 static const preset_t FORMANT_PRESETS[] = {
     /* Complete replacement with 5 VOICE patches from user bank (2026-11-22). */
     {"AQUINAS", {80, 100, 50, 0, 55, 25, 55, 0}, {70, 90, 115, 95}, 0, TAG(NONE), FX(0, 0, 25, 26), PAT(0)},
@@ -454,7 +634,7 @@ static const engine_t ENG_FORMANT = {
     .presets = FORMANT_PRESETS,
     .npresets = NELEM(FORMANT_PRESETS),
     .note_on = formant_note_on,
-    .render = formant_render,
+    .render = formant_dispatch,
     .knob = {P_E0, P_E4, P_E5, P_E2},
     .poly = 4,
     .desc = formant_desc,

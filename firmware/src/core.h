@@ -342,7 +342,7 @@ typedef struct {
     uint8_t mvel;                /* mod.c: the note-on velocity (before UNISON scaling) and RAND of the note */
     uint8_t gacc;                /* (0.6.82) the glide's fraction of a 1/16 st carried (gstep Q8) */
     int8_t henv;                 /* (0.6.92) HUMAN: this note's DEC and REL moved (steps of the knobs; voice.c env_tick) */
-    int8_t vjit;                 /* VOICE: glottal jitter; experimental ANALOG/ATMOS: last render was HALF (1). */
+    int8_t vjit;                 /* VOICE: glottal jitter; other 22K engines: actual half-rate render (1). */
     int16_t mrnd;
     int16_t gfrom;               /* (0.9.8) where the glide set out from (1/16 st; VOICE sings it as an S-curve: voice.c
                                   * glide_sung; in the struct's padding, its size as before) */

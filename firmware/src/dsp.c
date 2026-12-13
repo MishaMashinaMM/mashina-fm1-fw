@@ -146,12 +146,40 @@ static uint8_t render_half_request[NPART];
 static inline int render_half_supported(uint32_t e)
 {
     return e==ENGI_ANALOG || e==ENGI_ATMOS || e==ENGI_INDUSTRIAL ||
-           e==ENGI_BRASS || e==ENGI_WHEEL;
+           e==ENGI_BRASS || e==ENGI_WHEEL || e==ENGI_PHASE || e==ENGI_VOICE;
+}
+static inline int render_half_available(const track_t *t)
+{
+    return render_half_supported(t->engine) && (t->engine!=ENGI_VOICE || !t->p[P_VLANG]);
 }
 static inline int render_half(const track_t *t)
 {
     uint32_t k=(uint32_t)(t-trk);
-    return k<NPART && render_half_request[k] && render_half_supported(t->engine);
+    return k<NPART && render_half_request[k] && render_half_available(t);
+}
+/* VOICE owns all generic state slots and uses vjit for WORDS. Keep
+ * interpolation history and proof of actual rate separate (no voice ABI
+ * or persisted data change). RATE persists across a silent/legato block;
+ * ACTUAL is evidence for this block's allocator discount only. */
+enum { FMT_HALF_RATE=1u, FMT_HALF_ACTUAL=2u };
+static uint8_t fmt_half_flags[NPART][NVOICE];
+static int32_t fmt_half_last[NPART][NVOICE];
+static inline uint8_t *fmt_half_flag(const track_t *t,const voice_t *v)
+{
+    return &fmt_half_flags[t-trk][v-t->v];
+}
+static inline int32_t *fmt_half_history(const track_t *t,const voice_t *v)
+{
+    return &fmt_half_last[t-trk][v-t->v];
+}
+static inline int render_half_actual(const track_t *t,const voice_t *v)
+{
+    return t->engine==ENGI_VOICE ? !!(*fmt_half_flag(t,v)&FMT_HALF_ACTUAL) : v->vjit==1;
+}
+static inline void render_half_clear_actual(const track_t *t,voice_t *v)
+{
+    if(t->engine==ENGI_VOICE)*fmt_half_flag(t,v)&=(uint8_t)~FMT_HALF_ACTUAL;
+    else v->vjit=0;
 }
 #define HALF_INC_MAX 0x39999999u /* 0.225*full Fs, 0.45*half Fs */
 /* Evaluate at even full-rate indices and emit the interpolated preceding

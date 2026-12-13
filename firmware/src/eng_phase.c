@@ -144,6 +144,9 @@ static void phase_note_on(track_t *t, voice_t *v)
     v->s[0] = 0;                 /* WAVE / WAVE2 toggle, line 1 */
     v->s[1] = 0;                 /* line 2 */
     v->s[2] = v->s[3] = 0;       /* (FB) line 1's last two samples */
+#if MASHINA_RENDER_EXPERIMENT
+    if(render_half(t)&&!v->env_out)v->s[7]=0;
+#endif
 }
 
 static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -231,6 +234,135 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     v->s[4] = p[P_E7] << 8;
 }
 
+#if MASHINA_RENDER_EXPERIMENT
+/* Maximum normalized phase slope (Q16); only relevant in 22K. */
+static uint32_t pd_half_slope(const pd_t *b)
+{
+    if(b->w>=5u)return 65536u+7u*b->rez;
+    if(b->w==2u)return b->k0>65536u?b->k0:65536u;
+    uint32_t k=b->k0>b->k1?b->k0:b->k1;
+    return k>65536u?k:65536u;
+}
+static __attribute__((noinline)) void phase_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    const int16_t *p = t->p;
+    uint32_t w1 = (uint32_t)p[P_E0] & 7u, w2 = (uint32_t)p[P_E1], i;
+    int32_t depth = (p[P_E2] << 8) + m->cutoff + mulq15(m->envq15, p[P_E3] * 256);
+    uint32_t dcw, inc = m->inc, inc2;
+    int32_t det = p[P_E4], line2 = det != 0 || p[P_E5], ring = p[P_E5], sub = p[P_E6] * 200;
+    int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100;   /* (cents_inc(), written out: the host
+                                                                 * compiler makes the loop slower with it) */
+    uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
+    int32_t tg0 = v->s[0], tg1 = v->s[1];                    /* WAVE / WAVE2 toggles */
+    int32_t fb = v->s[4], f1 = v->s[2], f2 = v->s[3];        /* (JIANT 0.4) FB and its two samples; (0.6.81) FB
+                                                              * ramped across the block to the knob's (Q8: a step of the
+                                                              * knob jumped the phase: a click, louder the higher it was) */
+    int32_t dfb = ((p[P_E7] << 8) - fb) / (int32_t)(n ? n : 1u);
+    pd_t b1, b2, bm;
+    int32_t mf = 0, dmf = 0;                                 /* (0.6.45) MORPH: line 1 towards the next WAVEs; (0.6.50)
+                                                              * its blend ramped across the block, Q8 */
+    depth = clamp(depth + (m->shape - (64 << 8)), 0, 127 << 8);
+    dcw = (uint32_t)depth * 65535u / (127u << 8);
+    dcw = (dcw * 56000u) >> 16;                              /* the classic range of the bend */
+    inc2=0;
+    if(line2){
+        inc2 = pitch_inc(clamp(m->pitch16 + d16, 0, 2047));
+        inc2 = fine_pitch_inc(inc2, (rem * 2367 / 16000) + m->fine);
+    }
+    if (t->mo_cur || t->mo_prev) {
+        int32_t pos = (int32_t)w1 * 256 + t->mo_cur * 3 / 127, p0 = (int32_t)w1 * 256 + t->mo_prev * 3 / 127;   /* (x 768 / (127 << 8)) */
+        w1 = ((uint32_t)pos >> 8) & 7u;
+        mf = (pos & 255) << 8;
+        dmf = (p0 >> 8) == (pos >> 8) ? (mf - ((p0 & 255) << 8)) / (int32_t)(n ? n : 1u) : 0;   /* (a wave crossed: no ramp) */
+        mf -= dmf * (int32_t)n;                              /* (from the last block's) */
+        pd_setup_cached(&bm, (w1 + 1u) & 7u, dcw);
+    }
+    pd_setup_cached(&b1, w1, dcw);
+    const pd_t *alt=&b1;
+    if(w2 && w2-1u!=w1){
+        pd_setup_cached(&b2,w2-1u,dcw);
+        alt=&b2;
+    }
+    /* Steep phase bends multiply the instantaneous oscillator frequency.
+     * Account for alternating wave and morph too; ring adds both spectra.
+     * Strong feedback has no reliable spectral bound, keep it FULL. */
+    uint32_t slope=pd_half_slope(&b1),alt_slope=pd_half_slope(alt);
+    if(alt_slope>slope)slope=alt_slope;
+    uint32_t slope2=slope;
+    if(t->mo_cur || t->mo_prev){
+        uint32_t sm=pd_half_slope(&bm);if(sm>slope)slope=sm;
+    }
+    uint64_t lim=(uint64_t)HALF_INC_MAX<<16;
+    uint64_t f1max=(uint64_t)inc*slope,f2max=(uint64_t)inc2*slope2;
+    if(inc>HALF_INC_MAX || inc2>HALF_INC_MAX || f1max>lim || f2max>lim ||
+       (ring && f1max+f2max>lim) || fb>(96<<8) || p[P_E7]>96){
+        int32_t before=out[n-1u];phase_render(t,v,out,n,m);
+        v->s[7]=out[n-1u]-before;return;
+    }
+    uint32_t substep=(inc>>1)*2u;
+    inc*=2u;inc2*=2u;
+    int32_t last=v->s[7];
+    const int feedback=fb||dfb;
+    for (i = 0; i < n; i+=2u) {
+        uint32_t old = ph0;
+        int32_t s;
+        {
+            uint32_t pp=ph0>>16;
+            if(feedback){
+                pp=(pp+(uint32_t)((((f1+f2)>>1)*(fb>>8))>>8))&0xffffu;
+                fb+=dfb*2;
+            }
+            s = pd_wave(tg0 ? alt : &b1, pp);
+            if (mf && !tg0)
+                s += ((pd_wave(&bm, pp) - s) * (mf >> 8)) >> 8;
+            mf += dmf*2;
+        }
+        f2 = f1;
+        f1 = s;
+        ph0 += inc;
+        if (ph0 < old)
+            tg0 ^= 1;
+        if (line2) {
+            uint32_t old2 = ph1;
+            int32_t s2 = pd_wave(tg1 ? alt : &b1, ph1 >> 16);
+            ph1 += inc2;
+            if (ph1 < old2)
+                tg1 ^= 1;
+            s = ring ? mulq15(s, s2) : (s + s2) >> 1;     /* both within +-32767 */
+        }
+        if (sub) {
+            ph2 += substep;
+            s += mulq15(osc_sine(ph2), sub);
+        }
+        half_emit(out,i,voice_amp(s,m,i)*2,&last);
+    }
+    v->ph[0] = ph0;
+    v->ph[1] = ph1;
+    v->ph[2] = ph2;
+    v->s[0] = tg0;
+    v->s[1] = tg1;
+    v->s[2] = f1;
+    v->s[3] = f2;
+    v->s[4] = p[P_E7] << 8;
+    v->s[7]=last;v->vjit=1;
+}
+
+static void phase_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)
+{
+    if(render_half(t)){
+        v->vjit=0;
+        if(n==CTL){phase_render_half(t,v,out,n,m);return;}
+        if(n){
+            int32_t before=out[n-1u];phase_render(t,v,out,n,m);
+            v->s[7]=out[n-1u]-before;return;
+        }
+    }
+    phase_render(t,v,out,n,m);
+}
+#else
+#define phase_dispatch phase_render
+#endif
+
 static const preset_t PHASE_PRESETS[] = {
     /* Full replacement: 10 user-bank PHASE sounds; no legacy PHASE factory presets. */
     {"PSEUDO-DIONY", {0, 3, 0, 63, 3, 0, 32, 0}, {8, 70, 90, 40}, 0, TAG(NONE), FX(0, 0, 0, 0), PAT(0)},
@@ -265,6 +397,6 @@ static const engine_t ENG_PHASE = {
     .presets = PHASE_PRESETS,
     .npresets = NELEM(PHASE_PRESETS),
     .note_on = phase_note_on,
-    .render = phase_render,
+    .render = phase_dispatch,
     .knob = {P_E2, P_E3, P_E4, P_REL},
 };

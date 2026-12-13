@@ -2516,7 +2516,7 @@ static uint32_t mc_cost(const track_t *t)               /* a part's share of the
     uint32_t half=0;
     int discount=voice_half_discount(t);
     for(k=0;k<NVOICE;k++)if(t->v[k].active){
-        ++v;if(discount && t->v[k].vjit==1)++half;
+        ++v;if(discount && render_half_actual(t,&t->v[k]))++half;
     }
     return v ? 1u+v*w-half*(w-voice_discount_weight(w)) : 0u;
 #else

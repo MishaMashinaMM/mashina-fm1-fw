@@ -118,6 +118,61 @@ static void expanded_half_test(void)
     }
     memset(render_half_request,0,sizeof render_half_request);
 }
+static void phase_voice_modes(void)
+{
+    const uint32_t engines[]={ENGI_PHASE,ENGI_VOICE};
+    for(uint32_t k=0;k<2;k++)for(uint32_t patch=0;patch<ENGINES[engines[k]]->npresets;patch++){
+        memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
+        memset(render_half_request,0,sizeof render_half_request);
+        memset(fmt_half_flags,0,sizeof fmt_half_flags);memset(fmt_half_last,0,sizeof fmt_half_last);
+        host_tracks_init();track_t *t=&trk[5];uint32_t eng=engines[k];host_preset(t,eng,patch);
+        t->p[P_VLANG]=0;t->p[P_VOICE]=V_POLY;t->p[P_ATK]=0;t->p[P_SUS]=127;
+        t->p[P_AMODE]=0;t->p[P_HVEL]=0;t->p[P_MUTE]=0;
+        t->p[P_TRANS]=t->p[P_GLIDE]=t->p[P_LD_PIT]=t->p[P_ED_PIT]=0;
+        sys_load=LOAD_FULL;gov_cap=24;gov_lite=load_tight=0;mc_off=0;mc_host_v12=1;
+        CHECK(render_half_set(5,1));trk_note_on(t,48,100);CHECK(!render_half_set(5,0));
+        voice_t *v=&t->v[0];int64_t energy=0;uint32_t half_blocks=0;
+        for(uint32_t block=0;block<120;block++){
+            int32_t out[CTL];track_render(t,out,CTL);
+            for(uint32_t i=0;i<CTL;i++){CHECK(out[i]>=-1000000&&out[i]<=1000000);energy+=(int64_t)out[i]*out[i];}
+            half_blocks+=render_half_actual(t,v);
+        }
+        CHECK(energy>0);
+        if(eng==ENGI_VOICE || t->p[P_E7]<=96)CHECK(half_blocks>0);
+        if(eng==ENGI_PHASE && t->p[P_E7]>96)CHECK(!half_blocks);
+        /* Controlled direct block at middle C. Phase increments and TALK
+         * must retain full-rate real-time behavior. */
+        vmod_t mod={0};mod.pitch16=60*16;mod.inc=pitch_inc(mod.pitch16);
+        mod.amp0=mod.amp1=16000;mod.shape=64<<8;
+        v->pitch16=v->pitch_cur=mod.pitch16;
+        if(eng==ENGI_PHASE){t->p[P_E7]=0;v->s[4]=0;t->p[P_E2]=0;t->p[P_E3]=0;t->mo_cur=t->mo_prev=0;}
+        int32_t out[CTL]={0};uint32_t ph=v->ph[0];int8_t jitter=v->vjit;
+        ENGINES[eng]->render(t,v,out,CTL,&mod);
+        CHECK(render_half_actual(t,v));CHECK(v->ph[0]==ph+mod.inc*CTL);
+        for(uint32_t i=2;i<CTL;i+=2)CHECK(out[i]==((out[i-1]+out[i+1])>>1));
+        if(eng==ENGI_VOICE)CHECK(v->vjit==jitter);
+        CHECK(voice_actual_weight(t,v)==voice_discount_weight(voice_weight(t)));
+        mod.pitch16=127*16;mod.inc=pitch_inc(mod.pitch16);v->pitch16=v->pitch_cur=mod.pitch16;
+        memset(out,0,sizeof out);ENGINES[eng]->render(t,v,out,CTL,&mod);
+        CHECK(!render_half_actual(t,v));CHECK(voice_actual_weight(t,v)==voice_weight(t));
+        if(eng==ENGI_VOICE){
+            t->p[P_VLANG]=1;CHECK(!render_half(t));CHECK(!render_half_set(5,1));
+            memset(out,0,sizeof out);ENGINES[eng]->render(t,v,out,CTL,&mod);
+            CHECK(!render_half_actual(t,v));CHECK(voice_actual_weight(t,v)==voice_weight(t));
+            t->p[P_VLANG]=0;
+        }
+        for(uint32_t i=0;i<NVOICE;i++)t->v[i].active=0;
+        CHECK(render_half_set(5,0));CHECK(!render_half(t));
+    }
+    memset(render_half_request,0,sizeof render_half_request);
+    /* Q29 coefficient stability over the complete vowel formant range. */
+    for(uint32_t f=60;f<=7000;f+=113)for(uint32_t bw=20;bw<=1500;bw+=79){
+        fres_t r;fres_coef_half_q29(&r,f*16,bw*16);
+        CHECK(r.c<0 && r.c>-(1<<29));CHECK(r.a>0);
+        CHECK((int64_t)(1<<29)+r.b-r.c>0);
+        CHECK((int64_t)r.a+r.b+r.c==(1<<29));
+    }
+}
 static void half_coeff(void)
 {
     tsvf_t a,b,c;
@@ -239,7 +294,7 @@ int main(void)
     for(uint32_t p=0;p<ENG_ANALOG.npresets;p++)half_test(ENGI_ANALOG,p);
     for(uint32_t p=0;p<ENG_ATMOS.npresets;p++)half_test(ENGI_ATMOS,p);
     host_preset(&trk[0],ENGI_FM6,0);CHECK(!render_half_set(0,1));
-    expanded_half_test();fx_quality_test();dist_quality_test();
+    expanded_half_test();phase_voice_modes();fx_quality_test();dist_quality_test();
     printf("render experiment: %d failures\n",failures);
     return failures?1:0;
 }

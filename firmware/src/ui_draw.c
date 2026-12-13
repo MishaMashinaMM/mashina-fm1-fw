@@ -3317,7 +3317,7 @@ static void draw_perf_monitor(int full)
     if(monitor_mode_notice && now-monitor_mode_ms<2200u){
         str_cpy(b,"T",sizeof b);fmt_int(b+1,monitor_mode_track+1);
         str_cpy(b+str_len(b),monitor_mode_notice==MON_MODE_BUSY?": RELEASE ALL NOTES":
-            monitor_mode_notice==MON_MODE_UNSUPPORTED?": ENGINE FULL ONLY":
+            monitor_mode_notice==MON_MODE_UNSUPPORTED?": FULL ONLY":
             monitor_mode_notice==MON_MODE_HALF?": HALF RATE":": FULL",sizeof b-str_len(b));
         cv_text(5,30,&AF_S,b,monitor_mode_notice>=MON_MODE_BUSY?T_ACCENT:T_VALUE);
     }else{
