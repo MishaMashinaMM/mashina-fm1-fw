@@ -235,14 +235,6 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 }
 
 #if MASHINA_RENDER_EXPERIMENT
-/* Maximum normalized phase slope (Q16); only relevant in 22K. */
-static uint32_t pd_half_slope(const pd_t *b)
-{
-    if(b->w>=5u)return 65536u+7u*b->rez;
-    if(b->w==2u)return b->k0>65536u?b->k0:65536u;
-    uint32_t k=b->k0>b->k1?b->k0:b->k1;
-    return k>65536u?k:65536u;
-}
 static __attribute__((noinline)) void phase_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -283,22 +275,10 @@ static __attribute__((noinline)) void phase_render_half(track_t *t, voice_t *v, 
         pd_setup_cached(&b2,w2-1u,dcw);
         alt=&b2;
     }
-    /* Steep phase bends multiply the instantaneous oscillator frequency.
-     * Account for alternating wave and morph too; ring adds both spectra.
-     * Strong feedback has no reliable spectral bound, keep it FULL. */
-    uint32_t slope=pd_half_slope(&b1),alt_slope=pd_half_slope(alt);
-    if(alt_slope>slope)slope=alt_slope;
-    uint32_t slope2=slope;
-    if(t->mo_cur || t->mo_prev){
-        uint32_t sm=pd_half_slope(&bm);if(sm>slope)slope=sm;
-    }
-    uint64_t lim=(uint64_t)HALF_INC_MAX<<16;
-    uint64_t f1max=(uint64_t)inc*slope,f2max=(uint64_t)inc2*slope2;
-    if(inc>HALF_INC_MAX || inc2>HALF_INC_MAX || f1max>lim || f2max>lim ||
-       (ring && f1max+f2max>lim) || fb>(96<<8) || p[P_E7]>96){
-        int32_t before=out[n-1u];phase_render(t,v,out,n,m);
-        v->s[7]=out[n-1u]-before;return;
-    }
+    /* 22K is deliberately bandwidth-limited: keep half rate even with
+     * bright waves, ring, feedback and extreme pitches. Preserve parity
+     * of the two original phase wraps if a doubled increment overflows. */
+    uint32_t wrap0=inc>>31,wrap1=inc2>>31;
     uint32_t substep=(inc>>1)*2u;
     inc*=2u;inc2*=2u;
     int32_t last=v->s[7];
@@ -320,14 +300,12 @@ static __attribute__((noinline)) void phase_render_half(track_t *t, voice_t *v, 
         f2 = f1;
         f1 = s;
         ph0 += inc;
-        if (ph0 < old)
-            tg0 ^= 1;
+        tg0 ^= (ph0 < old)^wrap0;
         if (line2) {
             uint32_t old2 = ph1;
             int32_t s2 = pd_wave(tg1 ? alt : &b1, ph1 >> 16);
             ph1 += inc2;
-            if (ph1 < old2)
-                tg1 ^= 1;
+            tg1 ^= (ph1 < old2)^wrap1;
             s = ring ? mulq15(s, s2) : (s + s2) >> 1;     /* both within +-32767 */
         }
         if (sub) {

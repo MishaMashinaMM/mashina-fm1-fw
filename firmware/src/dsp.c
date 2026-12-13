@@ -150,7 +150,7 @@ static inline int render_half_supported(uint32_t e)
 }
 static inline int render_half_available(const track_t *t)
 {
-    return render_half_supported(t->engine) && (t->engine!=ENGI_VOICE || !t->p[P_VLANG]);
+    return render_half_supported(t->engine);
 }
 static inline int render_half(const track_t *t)
 {

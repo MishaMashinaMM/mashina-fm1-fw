@@ -138,14 +138,13 @@ static void phase_voice_modes(void)
             half_blocks+=render_half_actual(t,v);
         }
         CHECK(energy>0);
-        if(eng==ENGI_VOICE || t->p[P_E7]<=96)CHECK(half_blocks>0);
-        if(eng==ENGI_PHASE && t->p[P_E7]>96)CHECK(!half_blocks);
+        CHECK(half_blocks>0);
         /* Controlled direct block at middle C. Phase increments and TALK
          * must retain full-rate real-time behavior. */
         vmod_t mod={0};mod.pitch16=60*16;mod.inc=pitch_inc(mod.pitch16);
         mod.amp0=mod.amp1=16000;mod.shape=64<<8;
         v->pitch16=v->pitch_cur=mod.pitch16;
-        if(eng==ENGI_PHASE){t->p[P_E7]=0;v->s[4]=0;t->p[P_E2]=0;t->p[P_E3]=0;t->mo_cur=t->mo_prev=0;}
+        if(eng==ENGI_PHASE){t->p[P_E7]=127;v->s[4]=127<<8;t->p[P_E2]=127;t->p[P_E3]=127;t->mo_cur=t->mo_prev=127<<8;}
         int32_t out[CTL]={0};uint32_t ph=v->ph[0];int8_t jitter=v->vjit;
         ENGINES[eng]->render(t,v,out,CTL,&mod);
         CHECK(render_half_actual(t,v));CHECK(v->ph[0]==ph+mod.inc*CTL);
@@ -154,27 +153,44 @@ static void phase_voice_modes(void)
         CHECK(voice_actual_weight(t,v)==voice_discount_weight(voice_weight(t)));
         mod.pitch16=127*16;mod.inc=pitch_inc(mod.pitch16);v->pitch16=v->pitch_cur=mod.pitch16;
         memset(out,0,sizeof out);ENGINES[eng]->render(t,v,out,CTL,&mod);
-        CHECK(!render_half_actual(t,v));CHECK(voice_actual_weight(t,v)==voice_weight(t));
-        /* Return from high-note fallback to the half-rate path before
-         * exercising a WORDS switch from an actually half-rate state. */
+        if(eng==ENGI_PHASE){
+            CHECK(render_half_actual(t,v));CHECK(voice_actual_weight(t,v)==voice_discount_weight(voice_weight(t)));
+        }else{
+            CHECK(!render_half_actual(t,v));CHECK(voice_actual_weight(t,v)==voice_weight(t));
+        }
+        /* Return to low notes and exercise WORDS from a half-rate state. */
         mod.pitch16=48*16;mod.inc=pitch_inc(mod.pitch16);v->pitch16=v->pitch_cur=mod.pitch16;
         memset(out,0,sizeof out);ENGINES[eng]->render(t,v,out,CTL,&mod);
         CHECK(render_half_actual(t,v));
         if(eng==ENGI_VOICE){
-            t->p[P_VLANG]=1;CHECK(!render_half(t));CHECK(!render_half_set(5,1));
-            /* Initialize the real articulation state before rendering WORDS. */
-            sing_note(t);formant_block(t);
-            memset(out,0,sizeof out);ENGINES[eng]->render(t,v,out,CTL,&mod);
-            CHECK(!render_half_actual(t,v));CHECK(!(*fmt_half_flag(t,v)&FMT_HALF_RATE));
-            CHECK(voice_actual_weight(t,v)==voice_weight(t));
+            for(uint32_t lang=1;lang<LG_N;lang++){
+                t->p[P_VLANG]=lang;CHECK(render_half(t));CHECK(render_half_set(5,1));
+                sing_note(t);formant_block(t);
+                memset(out,0,sizeof out);ENGINES[eng]->render(t,v,out,CTL,&mod);
+                CHECK(render_half_actual(t,v));CHECK(*fmt_half_flag(t,v)&FMT_HALF_RATE);
+                CHECK(voice_actual_weight(t,v)==voice_discount_weight(voice_weight(t)));
+                for(uint32_t i=2;i<CTL;i+=2)CHECK(out[i]==((out[i-1]+out[i+1])>>1));
+                int64_t word_energy=0;
+                for(uint32_t block=0;block<800;block++){
+                    if(block==600)trk_note_off(t,48);
+                    track_render(t,out,CTL);
+                    for(uint32_t i=0;i<CTL;i++){
+                        CHECK(out[i]>=-1000000&&out[i]<=1000000);
+                        word_energy+=(int64_t)out[i]*out[i];
+                    }
+                }
+                CHECK(word_energy>0);
+                /* Re-trigger for the next language. */
+                trk_note_on(t,48,100);
+            }
             t->p[P_VLANG]=0;
         }
         for(uint32_t i=0;i<NVOICE;i++)t->v[i].active=0;
         CHECK(render_half_set(5,0));CHECK(!render_half(t));
     }
     memset(render_half_request,0,sizeof render_half_request);
-    /* Q29 coefficient stability over the complete vowel formant range. */
-    for(uint32_t f=60;f<=7000;f+=113)for(uint32_t bw=20;bw<=1500;bw+=79){
+    /* Q29 coefficient stability including broad WORDS frication bands. */
+    for(uint32_t f=60;f<=7600;f+=113)for(uint32_t bw=20;bw<=5000;bw+=79){
         fres_t r;fres_coef_half_q29(&r,f*16,bw*16);
         CHECK(r.c<0 && r.c>-(1<<29));CHECK(r.a>0);
         CHECK((int64_t)(1<<29)+r.b-r.c>0);
