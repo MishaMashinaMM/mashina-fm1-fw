@@ -596,7 +596,8 @@ static void formant_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const
 {
     if(render_half(t)&&n==CTL){formant_render_half(t,v,out,n,m);return;}
     /* WORDS stays FULL even if a vowel patch on this track requested 22K. */
-    if(render_half_request[t-trk] || (*fmt_half_flag(t,v)&FMT_HALF_RATE)){
+    uint32_t k=(uint32_t)(t-trk);
+    if(k<NPART && render_half_request[k]){
         formant_full_fallback(t,v,out,n,m);return;
     }
     formant_render(t,v,out,n,m);

@@ -155,10 +155,18 @@ static void phase_voice_modes(void)
         mod.pitch16=127*16;mod.inc=pitch_inc(mod.pitch16);v->pitch16=v->pitch_cur=mod.pitch16;
         memset(out,0,sizeof out);ENGINES[eng]->render(t,v,out,CTL,&mod);
         CHECK(!render_half_actual(t,v));CHECK(voice_actual_weight(t,v)==voice_weight(t));
+        /* Return from high-note fallback to the half-rate path before
+         * exercising a WORDS switch from an actually half-rate state. */
+        mod.pitch16=48*16;mod.inc=pitch_inc(mod.pitch16);v->pitch16=v->pitch_cur=mod.pitch16;
+        memset(out,0,sizeof out);ENGINES[eng]->render(t,v,out,CTL,&mod);
+        CHECK(render_half_actual(t,v));
         if(eng==ENGI_VOICE){
             t->p[P_VLANG]=1;CHECK(!render_half(t));CHECK(!render_half_set(5,1));
+            /* Initialize the real articulation state before rendering WORDS. */
+            sing_note(t);formant_block(t);
             memset(out,0,sizeof out);ENGINES[eng]->render(t,v,out,CTL,&mod);
-            CHECK(!render_half_actual(t,v));CHECK(voice_actual_weight(t,v)==voice_weight(t));
+            CHECK(!render_half_actual(t,v));CHECK(!(*fmt_half_flag(t,v)&FMT_HALF_RATE));
+            CHECK(voice_actual_weight(t,v)==voice_weight(t));
             t->p[P_VLANG]=0;
         }
         for(uint32_t i=0;i<NVOICE;i++)t->v[i].active=0;
