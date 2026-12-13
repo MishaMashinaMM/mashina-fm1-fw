@@ -546,6 +546,63 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
     }
 }
 
+#if MASHINA_RENDER_EXPERIMENT
+static __attribute__((noinline)) void fm6_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t len, const vmod_t *m)
+{
+    fm6_note_t *n = fm6_note_of(t, v);
+    uint32_t tr = (uint32_t)(t - trk), i;
+    const uint8_t *p;
+    int32_t bus[FM6_N/2], lf, fb, lvl, k, a, da, pk = 0;
+    uint32_t tb;
+    v->vjit=0;
+    if (!n || !n->live || len != FM6_N)
+        return;
+    p = fm6_eff[tr].p;
+    if (!v->gate && n->down)
+        fm6_note_key(n, p, 0);
+    lf = fm6_note_logfreq(m->pitch16 + (p[FP_TRNSP] - 24) * 16, m->fine);
+    fb = clamp(fm6_eff[tr].fb + ((m->shape - (64 << 8)) >> 11), 0, 7);
+    lvl = clamp(t->p[P_E2], -64, 63) * 24 + clamp(m->cutoff >> 8, -150, 150) * 16 +   /* microsteps */
+          clamp((m->shape - (64 << 8)) >> 8, -150, 150) * 16;   /* (0.6.81) SHAPE: the modulators' depth too (the
+                                                         * feedback alone was silent where its operator is quiet) */
+    if (!fm6_note_compute_half(n, p, bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt, lvl * 65536))
+        {v->s[7]=0;return;}                              /* every carrier below the threshold */
+    /* the voice's amplitude ramp x VOICE_FS (one carrier at full: VOICE_FS / 2), six voices in unison ~ one */
+    k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 2 / 5 : VOICE_FS;
+    for (i = 0; i < FM6_N/2; i++) {                       /* the block's peak first: its trim from this block on */
+        int32_t x = bus[i] - n->dc, ax = x < 0 ? -x : x;   /* (as it goes out: past the DC blocker) */
+        pk = ax > pk ? ax : pk;
+    }
+    pk >>= 10;                                            /* (2^26 >> 10 = 2^16: the products fit 32 bits) */
+    if ((uint32_t)pk * (256u - fm6_trim[tr]) > (uint32_t)(FM6_TRIM_REF >> 10) << 8) {   /* over: down to there */
+        uint32_t g = ((uint32_t)(FM6_TRIM_REF >> 10) << 8) / (uint32_t)pk;   /* the gain that would sit there */
+        fm6_trim[tr] = (uint8_t)(256u - (g < 8u ? 8u : g));   /* (-30 dB at most) */
+    }
+    if (n->trim == 255u)                                /* (255: never a trim, -30 dB is 248) */
+        n->trim = fm6_trim[tr];
+    tb = 256u - fm6_trim[tr];                           /* the trim from the note's last block to the track's now */
+    a = (mulq15(m->amp0, k) * (int32_t)(256u - n->trim)) >> 8;
+    da = (((mulq15(m->amp1, k) * (int32_t)tb) >> 8) - a) >> (FM6_LG_N-1);
+    n->trim = fm6_trim[tr];
+    int32_t last=v->s[7];
+    for (i = 0; i < FM6_N/2; i++) {
+        int32_t x = bus[i] - n->dc;
+        n->dc += x >> 9;                                 /* a one-pole high-pass, ~7 Hz: FM puts sidebands at 0 Hz */
+        a += da;
+        half_emit(out,i*2u,(int32_t)(((int64_t)x*a)>>26),&last);
+    }
+    v->s[7]=last;v->vjit=1;
+}
+
+static void fm6_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)
+{
+    if(render_half(t)){fm6_render_half(t,v,out,n,m);return;}
+    fm6_render(t,v,out,n,m);
+}
+#else
+#define fm6_dispatch fm6_render
+#endif
+
 /* --------------------------------------------------------- the engine --- */
 static const char *const N_FM6_ALG[] = {"PAT", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                         "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25",
@@ -591,7 +648,7 @@ static const engine_t ENG_FM6 = {
     .presets = FM6_PRESETS,
     .npresets = NELEM(FM6_PRESETS),
     .note_on = fm6_note_on,
-    .render = fm6_render,
+    .render = fm6_dispatch,
     .knob = {P_E2, P_E3, P_E4, P_E7},
     .poly = FM6_POLY,
     .block = fm6_block,

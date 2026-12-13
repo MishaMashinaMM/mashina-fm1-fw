@@ -405,6 +405,84 @@ static int fm6_core_render(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb
     return has[0];
 }
 
+#if MASHINA_RENDER_EXPERIMENT
+/* Operator buses contain 16 samples for the same 32-sample control tick. */
+#define FM6_OP_HALF_LOOP(PH, STORE)                                                    \
+    for (i = 0; i < (FM6_N/2); i++) {                                               \
+        g += dg;                                                                \
+        out[i] STORE (int32_t)(((int64_t)fm6_sin(PH) * g) >> 15);               \
+        phase = (int32_t)((uint32_t)phase + (uint32_t)freq);                    \
+    }
+static __attribute__((noinline)) void fm6_op_run_half(int32_t *out, const int32_t *in, int32_t phase, int32_t freq,
+                                                 int32_t g1, int32_t g2, int add)
+{
+    int32_t dg = (g2 - g1 + ((FM6_N/2) >> 1)) >> (FM6_LG_N-1), g = g1;
+    uint32_t i;
+    freq=(int32_t)((uint32_t)freq*2u);
+    if (in && add)
+        FM6_OP_HALF_LOOP((int32_t)((uint32_t)phase+(uint32_t)in[i]), +=)
+    else if (in)
+        FM6_OP_HALF_LOOP((int32_t)((uint32_t)phase+(uint32_t)in[i]), =)
+    else if (add)
+        FM6_OP_HALF_LOOP(phase, +=)
+    else
+        FM6_OP_HALF_LOOP(phase, =)
+}
+
+
+#undef FM6_OP_HALF_LOOP
+static __attribute__((noinline)) void fm6_op_fb_half(int32_t *out, int32_t phase, int32_t freq, int32_t g1, int32_t g2,
+                                                int32_t *fb, int32_t shift, int add)
+{
+    int32_t dg = (g2 - g1 + ((FM6_N/2) >> 1)) >> (FM6_LG_N-1), g = g1, y0 = fb[0], y = fb[1];
+    uint32_t i;
+    freq=(int32_t)((uint32_t)freq*2u);
+    for (i = 0; i < (FM6_N/2); i++) {
+        int32_t s = (y0 + y) >> (shift + 1);
+        g += dg;
+        y0 = y;
+        y = (int32_t)(((int64_t)fm6_sin((int32_t)((uint32_t)phase+(uint32_t)s)) * g) >> 15);
+        out[i] = add ? out[i] + y : y;
+        phase = (int32_t)((uint32_t)phase + (uint32_t)freq);
+    }
+    fb[0] = y0;
+    fb[1] = y;
+}
+
+static int fm6_core_render_half(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb, int32_t fb_shift)
+{
+    int32_t (*fm6_bus)[FM6_N] = fm6_bus_c[MC_CPU() & 1u];
+    const uint8_t *a = FM6_ALG[alg & 31u];
+    uint8_t has[3] = {0, 0, 0};
+    uint32_t k;
+    for (k = 0; k < 6u; k++) {
+        uint32_t f = a[k], inbus = (f >> 4) & 3u, outbus = f & 3u;
+        int add = (f & FM6_OADD) != 0;
+        int32_t *o = outbus ? fm6_bus[outbus - 1u] : out;
+        int32_t g1 = op[k].gain_out, g2 = fm6_exp2(op[k].level_in - (14 << 24));
+        op[k].gain_out = g2;
+        if (g1 >= FM6_THRESH || g2 >= FM6_THRESH) {
+            if (!has[outbus])
+                add = 0;
+            if (inbus == 0u || !has[inbus]) {
+                if ((f & 0xc0u) == 0xc0u && fb_shift < 16)
+                    fm6_op_fb_half(o, op[k].phase, op[k].freq, g1, g2, fb, fb_shift, add);
+                else
+                    fm6_op_run_half(o, 0, op[k].phase, op[k].freq, g1, g2, add);
+            } else {
+                fm6_op_run_half(o, fm6_bus[inbus - 1u], op[k].phase, op[k].freq, g1, g2, add);
+            }
+            has[outbus] = 1;
+        } else if (!add) {
+            has[outbus] = 0;
+        }
+        op[k].phase = (int32_t)((uint32_t)op[k].phase + ((uint32_t)op[k].freq << FM6_LG_N));
+    }
+    return has[0];
+}
+
+#endif
+
 /* ------------------------------------------------------------ the note --- */
 typedef struct {                 /* a sounding note (msfa's note): 244 bytes */
     fm6_env_t env[6];
@@ -543,6 +621,38 @@ static int fm6_note_compute(fm6_note_t *n, const uint8_t *p, int32_t *out, int32
     }
     return fm6_core_render(out, n->op, alg, n->fb, fb ? 8 - fb : 16);
 }
+
+#if MASHINA_RENDER_EXPERIMENT
+static int fm6_note_compute_half(fm6_note_t *n, const uint8_t *p, int32_t *out, int32_t lfo_val, int32_t lfo_delay,
+                             int32_t logfreq, uint32_t alg, int32_t fb, const int32_t *dt, int32_t modlvl)
+{
+    uint32_t pmd = (uint32_t)((p[FP_LPMD] % 100u) * 165u >> 6) * (uint32_t)lfo_delay;   /* Q32 */
+    int32_t senslfo = FM6_PMS[p[FP_LPMS] & 7u] * (lfo_val - (1 << 23));
+    int32_t pmod = (int32_t)(((int64_t)pmd * senslfo) >> 39), pitch_mod;
+    uint32_t amd = (uint32_t)((p[FP_LAMD] % 100u) * 165u >> 6), amod, car = fm6_carriers(alg), k;
+    pmod = pmod < 0 ? -pmod : pmod;
+    pitch_mod = fm6_penv_get(&n->penv, p) + (senslfo < 0 ? -pmod : pmod);
+    amod = (uint32_t)(((int64_t)amd * lfo_delay) >> 8);                 /* Q24 */
+    amod = (uint32_t)(((int64_t)amod * ((1 << 24) - lfo_val)) >> 24);
+    for (k = 0; k < 6u; k++) {
+        const uint8_t *op = p + k * FP_OP;
+        int32_t level = fm6_env_get(&n->env[k], op);
+        uint32_t ams = FM6_AMSENS[op[FP_AMS] & 3u];
+        n->op[k].freq = fm6_freq((n->fixed >> k) & 1u ? n->base[k] : logfreq + n->base[k] + pitch_mod + dt[k]);
+        if (ams) {                                 /* msfa: pt = exp(sensamp / 262144 * 0.07 + 12.2) */
+            uint32_t sensamp = (uint32_t)(((uint64_t)amod * ams) >> 24);
+            int32_t lg = FM6_AMS_C0 + (int32_t)(((uint64_t)sensamp * FM6_AMS_K) >> 10);
+            uint32_t pt = fm6_mant(lg) << ((lg >> 24) - 16);   /* (2^17.6 .. 2^24.1: shift 1..8) */
+            level -= (int32_t)(((uint64_t)(uint32_t)level * ((uint64_t)pt << 4)) >> 28);
+        }
+        if (!((car >> k) & 1u))
+            level += modlvl;
+        n->op[k].level_in = level < 0 ? 0 : level > (17 << 24) ? 17 << 24 : level;
+    }
+    return fm6_core_render_half(out, n->op, alg, n->fb, fb ? 8 - fb : 16);
+}
+
+#endif
 
 /* the note can be dropped: every carrier silent for good (released and done, or held at a silent
  * sustain whose release can only fall) */

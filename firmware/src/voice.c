@@ -832,7 +832,13 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     if(t->engine==ENGI_VOICE){
         if(!sounding){*fmt_half_flag(t,v)=0;*fmt_half_history(t,v)=0;}
         else render_half_clear_actual(t,v);
-    }else if(render_half(t))render_half_clear_actual(t,v); /* fresh note must prove actual rate */
+    }else if(render_half(t)){
+        render_half_clear_actual(t,v);
+        if(!sounding){
+            if(t->engine==ENGI_LOFI || t->engine==ENGI_NOISE)*fmt_half_history(t,v)=0;
+            else if(t->engine==ENGI_FM6)v->s[7]=0;
+        }
+    } /* fresh note must prove actual rate */
 #endif
     if (sounding && !e->sampled) {                     /* retrigger / steal: keep phases and filter */
         v->ph[0] = ph0;                                 /* states (resetting them clicks) */
@@ -1497,6 +1503,9 @@ static int render_half_set(uint32_t k,int enabled)
     if(t->engine==ENGI_VOICE){
         memset(fmt_half_flags[k],0,sizeof fmt_half_flags[k]);
         memset(fmt_half_last[k],0,sizeof fmt_half_last[k]);
+    }else if(t->engine==ENGI_LOFI || t->engine==ENGI_NOISE){
+        memset(fmt_half_last[k],0,sizeof fmt_half_last[k]);
+        for(uint32_t i=0;i<NVOICE;i++)t->v[i].vjit=0;
     }else if(render_half_supported(t->engine))
         for(uint32_t i=0;i<NVOICE;i++){t->v[i].s[7]=0;t->v[i].vjit=0;}
     render_half_request[k]=(uint8_t)!!enabled;

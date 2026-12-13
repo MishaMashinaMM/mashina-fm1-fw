@@ -146,7 +146,8 @@ static uint8_t render_half_request[NPART];
 static inline int render_half_supported(uint32_t e)
 {
     return e==ENGI_ANALOG || e==ENGI_ATMOS || e==ENGI_INDUSTRIAL ||
-           e==ENGI_BRASS || e==ENGI_WHEEL || e==ENGI_PHASE || e==ENGI_VOICE;
+           e==ENGI_BRASS || e==ENGI_WHEEL || e==ENGI_PHASE || e==ENGI_VOICE ||
+           e==ENGI_FM6 || e==ENGI_LOFI || e==ENGI_NOISE;
 }
 static inline int render_half_available(const track_t *t)
 {

@@ -197,6 +197,58 @@ static void phase_voice_modes(void)
         CHECK((int64_t)r.a+r.b+r.c==(1<<29));
     }
 }
+/* All three remaining engines, every preset and explicitly all source
+ * modes / FM algorithms. Half-rate interpolation and phase timing are
+ * checked in addition to the historical FULL equivalence fixture. */
+static void final_half_test(void)
+{
+    const uint32_t engines[]={ENGI_FM6,ENGI_LOFI,ENGI_NOISE};
+    for(uint32_t k=0;k<3u;k++)for(uint32_t patch=0;patch<ENGINES[engines[k]]->npresets;patch++){
+        memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
+        memset(render_half_request,0,sizeof render_half_request);
+        host_tracks_init();track_t *t=&trk[0];uint32_t eng=engines[k];host_preset(t,eng,patch);
+        t->p[P_VOICE]=V_POLY;t->p[P_ATK]=0;t->p[P_SUS]=127;
+        t->p[P_AMODE]=0;t->p[P_HVEL]=0;t->p[P_MUTE]=0;
+        sys_load=LOAD_FULL;gov_cap=24;gov_lite=load_tight=0;mc_off=0;mc_host_v12=1;
+        CHECK(render_half_set(0,1));trk_note_on(t,48,100);
+        int64_t energy=0;uint32_t half_blocks=0;
+        for(uint32_t block=0;block<240;block++){
+            int32_t out[CTL];track_render(t,out,CTL);
+            for(uint32_t i=0;i<CTL;i++){CHECK(out[i]>=-1000000&&out[i]<=1000000);energy+=(int64_t)out[i]*out[i];}
+            half_blocks+=render_half_actual(t,&t->v[0]);
+        }
+        CHECK(energy>0);CHECK(half_blocks>0);
+        voice_t *v=&t->v[0];vmod_t mod={0};mod.pitch16=60*16;mod.inc=pitch_inc(mod.pitch16);
+        mod.amp0=mod.amp1=16000;mod.shape=64<<8;
+        if(eng!=ENGI_FM6){
+            for(uint32_t mode=0;mode<(eng==ENGI_LOFI?7u:4u);mode++){
+                if(eng==ENGI_LOFI)t->p[P_E1]=mode;else t->p[P_E0]=mode;
+                ENGINES[eng]->note_on(t,v);
+                for(uint32_t j=0;j<8;j++){
+                    int32_t out[CTL]={0};ENGINES[eng]->render(t,v,out,CTL,&mod);
+                    CHECK(render_half_actual(t,v));
+                    for(uint32_t i=2;i<CTL;i+=2)CHECK(out[i]==((out[i-1]+out[i+1])>>1));
+                }
+            }
+        }else{
+            fm6_note_t *fn=fm6_note_of(t,v);
+            CHECK(fn!=0);
+            if(fn && fn->live){
+                for(uint32_t alg=0;alg<32;alg++){
+                    t->p[P_E0]=alg+1;fm6_block(t);
+                    int32_t out[CTL]={0};uint32_t ph=(uint32_t)fn->op[0].phase;
+                    ENGINES[eng]->render(t,v,out,CTL,&mod);
+                    CHECK((uint32_t)fn->op[0].phase==ph+(uint32_t)fn->op[0].freq*CTL);
+                    if(render_half_actual(t,v))
+                        for(uint32_t i=2;i<CTL;i+=2)CHECK(out[i]==((out[i-1]+out[i+1])>>1));
+                }
+            }
+        }
+        for(uint32_t i=0;i<NVOICE;i++)t->v[i].active=0;
+        CHECK(render_half_set(0,0));CHECK(!render_half(t));
+    }
+    memset(render_half_request,0,sizeof render_half_request);
+}
 static void half_coeff(void)
 {
     tsvf_t a,b,c;
@@ -317,8 +369,8 @@ int main(void)
     caches();half_coeff();phase_test(ENGI_ANALOG);phase_test(ENGI_ATMOS);
     for(uint32_t p=0;p<ENG_ANALOG.npresets;p++)half_test(ENGI_ANALOG,p);
     for(uint32_t p=0;p<ENG_ATMOS.npresets;p++)half_test(ENGI_ATMOS,p);
-    host_preset(&trk[0],ENGI_FM6,0);CHECK(!render_half_set(0,1));
-    expanded_half_test();phase_voice_modes();fx_quality_test();dist_quality_test();
+    host_preset(&trk[0],ENGI_FM6,0);CHECK(render_half_set(0,1));CHECK(render_half_set(0,0));
+    expanded_half_test();phase_voice_modes();final_half_test();fx_quality_test();dist_quality_test();
     printf("render experiment: %d failures\n",failures);
     return failures?1:0;
 }

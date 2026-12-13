@@ -240,6 +240,170 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     v->ph[2] = (uint32_t)drift;
 }
 
+#if MASHINA_RENDER_EXPERIMENT
+static __attribute__((noinline)) void noise_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    const int16_t *p = t->p;
+    uint32_t mode = (uint32_t)p[P_E0] & 3u, sel = ((uint32_t)p[P_E5] >> 4) & 7u, i;
+    int32_t res = p[P_E3], drft = p[P_E6], crsh = mode < NZ_LFSR ? p[P_E7] : 0;
+    int32_t ic1 = v->s[0], ic2 = v->s[1], rng = v->s[2], b0 = v->s[4], b1 = v->s[5], b2 = v->s[6], br = v->s[7];
+    uint32_t ph = v->ph[0], reg = v->ph[1];         /* state in locals: out[] may alias v->s[] */
+    int32_t drift = (int32_t)v->ph[2], d16 = 0, gain = 32767, gq, colr, cut, k, a1, a2, a3, g, bpg, mix, cf, thr = 0;
+    uint32_t inc = 0, taps = NOISE_TAPS[sel];
+    /* drift: a new random target every 0.7..3 s, followed with a 0.7 s lag */
+    if (drft) {
+        int32_t tg = v->s[3] >> 16, cnt = v->s[3] & 0xFFFF;
+        if (--cnt <= 0) {
+            uint32_t r = noise32(&rng);
+            tg = (int32_t)(r >> 16) - 32768;
+            cnt = 1024 + (int32_t)(r & 3071u);
+        }
+        v->s[3] = (int32_t)((uint32_t)tg << 16 | (uint32_t)cnt);
+        drift += ((tg << 4) - drift) >> 10;           /* Q19 */
+        d16 = ((drift >> 11) * drft * drft) >> 14;    /* up to about +-16 semitones */
+        gain = 32767 - ((((32767 - (drift >> 4)) >> 1) * drft) >> 8);   /* down to -6 dB as it falls */
+    }
+    /* COLR (+ SHP), 0..127 << 8: white -> pink -> brown */
+    colr = clamp((p[P_E1] << 8) + m->shape - (64 << 8), 0, 127 << 8);
+    cf = colr <= (64 << 8) ? colr << 1 : ((colr - (64 << 8)) * 520) >> 8;   /* the crossfade, Q15 */
+    /* FREQ (+ FLT), key-tracked by TRK around C4, the drift: SVF cutoff units (256 an index, 0.86 st) */
+    cut = (p[P_E2] << 8) + m->cutoff + (((m->pitch16 - 60 * 16) * p[P_E4] * 151) >> 10) + ((d16 * 4785) >> 8);
+    cut = clamp(cut, 0, 127 << 8);
+    tsvf_t coef;tsvf_coef_half(&coef,cut,res);
+    k=8192-res*7600/127;
+    a1=coef.a1;a2=coef.a2;a3=coef.a3;
+    bpg = (int32_t)isqrt32((uint32_t)k << 12);        /* band-pass x 1.5 sqrt(damping): its level holds with the Q */
+    mix = res * 258;                                  /* low-pass -> band-pass, Q15 */
+    {   /* level: make up most of what the filter takes from white noise (less for pink and brown), +12 dB for
+         * the sparse DUST, the drift's level; Q12, mk in 1/256 octave: 2^(mk / 256), at most x 16 */
+        int32_t wf = 32767 - ((colr * 230) >> 8), mk = (((((127 << 8) - cut) >> 8) * 7) * wf) >> 15;
+        mk += 214 + (mode == NZ_DUST ? 512 : 0);
+        if (mk > 1279)
+            mk = 1279;
+        gq = (4096 + ((mk & 255) << 4)) << (mk >> 8);
+        gq = (gq * (gain >> 3)) >> 12;
+        if (gq > 65535)
+            gq = 65535;
+    }
+    if (mode <= NZ_DUST && (p[P_E5] || mode == NZ_DUST)) {   /* impulses: 1 .. 2000 a second */
+        uint32_t dn = p[P_E5] ? (uint32_t)p[P_E5] : 48u;          /* (0.6.46) DUST is nothing but them: at DENS 0
+                                                                   * some still (~16 a second), never silence */
+        uint32_t e = dn * 22u, r = 1u << (e >> 8);    /* 2^(DENS * 11 / 127), Q8 fraction */
+        r += (r * (e & 255u)) >> 8;
+        thr = (int32_t)((r * 97391u) >> 16);          /* per 2^16 of a sample: rate * 65536 / FS, Q16 */
+    }
+    if (mode == NZ_LFSR) {
+        uint32_t mask = taps;                         /* the register's own bits (MODE / LEN changes) */
+        inc = fine_pitch_inc(noise_inc(m->pitch16 + p[P_E7] * 16 + d16), m->fine);
+        mask |= mask >> 1;
+        mask |= mask >> 2;
+        mask |= mask >> 4;
+        mask |= mask >> 8;
+        mask |= mask >> 16;
+        if (!(reg & mask))                            /* a new note: the register from the note's seed */
+            reg = (uint32_t)rng | 1u;
+        reg &= mask;
+    } else if (mode == NZ_META) {
+        inc = p[P_E7] || d16 ? fine_pitch_inc(noise_inc(m->pitch16 + p[P_E7] * 16 + d16), m->fine) : m->inc;
+    }
+    int32_t last=*fmt_half_history(t,v);
+    thr=clamp(thr*2,0,65535);
+    for (i = 0; i < n; i+=2u) {
+        int32_t w, x, v1, v2, v3, y;
+        switch (mode) {
+        case NZ_DUST:
+        case NZ_ANLG: {
+            uint32_t r = noise32(&rng);
+            w = mode == NZ_ANLG ? (int32_t)(r >> 17) - 16384 : 0;
+            if ((int32_t)(r & 0xFFFFu) < thr) {       /* an impulse, random size and sign */
+                int32_t a = 8192 + (int32_t)((r >> 18) & 0x7FFFu);
+                w += (r & 0x20000u) ? a : -a;
+            }
+            break;
+        }
+        case NZ_LFSR: {
+            uint32_t o = ph;
+            ph += inc;
+            if(ph<o)reg=(reg>>1)^(-(reg&1u)&taps);
+            o=ph;ph+=inc;
+            if(ph<o)reg=(reg>>1)^(-(reg&1u)&taps);
+            w = (reg & 1u) ? 12000 : -12000;
+            break;
+        }
+        default: {
+            uint32_t j = ((ph >> 16) * NOISE_SEQ[sel].len) >> 16;
+            ph += inc*2u;
+            w = (NOISE_SEQ[sel].w[j >> 5] >> (j & 31u)) & 1u ? NOISE_SEQ[sel].hi : NOISE_SEQ[sel].lo;
+            break;
+        }
+        }
+        x = w;
+        if (colr) {                                   /* pink: three leaky poles (Kellet), brown: a leaky integrator */
+            int32_t pk;
+            /* Squared decay poles preserve time constants; cap state to
+             * avoid signed multiply overflow even after live COLOR edits. */
+            b0=clamp(((clamp(b0,-60000,60000)*32612)>>15)+((w*6482)>>15),-60000,60000);
+            b1=clamp(((clamp(b1,-60000,60000)*30387)>>15)+((w*19072)>>15),-60000,60000);
+            b2=clamp(((clamp(b2,-60000,60000)*10646)>>15)+((w*27078)>>14),-60000,60000);
+            pk = (b0 + b1 + b2 + ((w * 6055) >> 15)) >> 2;
+            if (colr <= (64 << 8)) {
+                x = w + mulq15(pk - w, cf);
+            } else {
+                br=clamp(((clamp(br,-60000,60000)*32393)>>15)+((w*6940)>>15),-60000,60000);
+                x = pk + mulq15(br - pk, cf);
+            }
+        }
+        /* the SVF (dsp.c tsvf_lp, with the band-pass), rounded: at low cutoffs the floor of the shifts
+         * walked the integrators off zero (DC) */
+        v3 = x - ic2;
+        v1 = (a1 * ic1 + a2 * v3 + 4096) >> 13;
+        v2 = ic2 + ((a2 * ic1 + a3 * v3 + 4096) >> 13);
+        ic1 = clamp(2 * v1 - ic1, -150000, 150000);
+        ic2 = clamp(2 * v2 - ic2, -150000, 150000);
+        v1 = (v1 * bpg * 3) >> 13;
+        y = v2 + (((v1 - v2) * (mix >> 3)) >> 12);
+        y = soft_knee(((y >> 4) * gq) >> 8, 24000);
+        if (mode == NZ_META) {                        /* the knee bends a lopsided tone: a DC blocker, ~14 Hz */
+            reg += (uint32_t)(((y * 256) - (int32_t)reg) >> 8);
+            y -= (int32_t)reg >> 8;
+        }
+        if (crsh) {                                   /* hold 1..16 samples, 16 .. 4 bits */
+            ph-=2u;
+            if ((int32_t)ph <= 0 || ph > 16u) {
+                ph = 1u + (uint32_t)crsh / 8u;
+                if(ph<2u)ph=2u;
+                reg = (uint32_t)(y >> (crsh / 11) << (crsh / 11));
+            }
+            y = (int32_t)reg;
+        }
+        half_emit(out,i,voice_amp(y,m,i),&last);
+    }
+    v->s[0] = ic1;
+    v->s[1] = ic2;
+    v->s[2] = rng;
+    v->s[4] = b0;
+    v->s[5] = b1;
+    v->s[6] = b2;
+    v->s[7] = br;
+    v->ph[0] = ph;
+    v->ph[1] = reg;
+    v->ph[2] = (uint32_t)drift;
+    *fmt_half_history(t,v)=last;v->vjit=1;
+}
+
+static void noise_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)
+{
+    if(render_half(t)){
+        v->vjit=0;
+        if(n==CTL){noise_render_half(t,v,out,n,m);return;}
+        if(n){int32_t before=out[n-1u];noise_render(t,v,out,n,m);*fmt_half_history(t,v)=out[n-1u]-before;return;}
+    }
+    noise_render(t,v,out,n,m);
+}
+#else
+#define noise_dispatch noise_render
+#endif
+
 /* {MODE, COLR, FREQ, RES, TRK, DENS, DRFT, CRSH / CLK} */
 static const preset_t NOISE_PRESETS[] = {
     /* Full replacement with four NOISE sounds from uploaded user bank. */
@@ -269,7 +433,7 @@ static const engine_t ENG_NOISE = {
     .presets = NOISE_PRESETS,
     .npresets = NELEM(NOISE_PRESETS),
     .note_on = noise_note_on,
-    .render = noise_render,
+    .render = noise_dispatch,
     .knob = {P_E2, P_E3, P_E1, P_REL},
     .keep = 0xF3,                /* the filter, the colour poles */
     .desc = noise_desc,
