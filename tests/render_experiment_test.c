@@ -206,7 +206,25 @@ static void final_half_test(void)
     for(uint32_t k=0;k<3u;k++)for(uint32_t patch=0;patch<ENGINES[engines[k]]->npresets;patch++){
         memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
         memset(render_half_request,0,sizeof render_half_request);
-        host_tracks_init();track_t *t=&trk[0];uint32_t eng=engines[k];host_preset(t,eng,patch);
+        host_tracks_init();track_t *t=&trk[0];uint32_t eng=engines[k];
+        if(eng==ENGI_FM6){
+            /* host_preset only loads the legacy SLOT field. The ten current
+             * sounds need their imported operator patch, as apply_preset_to
+             * does on the device. Start with a clean voice pool each case. */
+            memset(fm6_note,0,sizeof fm6_note);
+            memset(fm6_pool_owner,0,sizeof fm6_pool_owner);
+            memset(fm6_pool_map,0,sizeof fm6_pool_map);
+            memset(fm6_eff,0,sizeof fm6_eff);
+            memset(fm6_lfo,0,sizeof fm6_lfo);
+            fm6_init();
+        }
+        host_preset(t,eng,patch);
+        if(eng==ENGI_FM6){
+            uint8_t unpacked[FP_SIZE+1u];
+            CHECK(patch<FM6_IMPORT_N);
+            fm6_unpack(FM6_IMPORT_PATCH[patch],unpacked);
+            fm6_set_patch(0,unpacked);fm6_adopt(0);
+        }
         t->p[P_VOICE]=V_POLY;t->p[P_ATK]=0;t->p[P_SUS]=127;
         t->p[P_AMODE]=0;t->p[P_HVEL]=0;t->p[P_MUTE]=0;
         sys_load=LOAD_FULL;gov_cap=24;gov_lite=load_tight=0;mc_off=0;mc_host_v12=1;
@@ -217,6 +235,7 @@ static void final_half_test(void)
             for(uint32_t i=0;i<CTL;i++){CHECK(out[i]>=-1000000&&out[i]<=1000000);energy+=(int64_t)out[i]*out[i];}
             half_blocks+=render_half_actual(t,&t->v[0]);
         }
+        if(!energy||!half_blocks)printf("22K fixture %s/%s: energy=%lld, half blocks=%u\n",ENGINES[eng]->name,ENGINES[eng]->presets[patch].name,(long long)energy,(unsigned)half_blocks);
         CHECK(energy>0);CHECK(half_blocks>0);
         voice_t *v=&t->v[0];vmod_t mod={0};mod.pitch16=60*16;mod.inc=pitch_inc(mod.pitch16);
         mod.amp0=mod.amp1=16000;mod.shape=64<<8;
