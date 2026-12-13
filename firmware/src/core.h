@@ -243,6 +243,7 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define ENGI_VOICE 5u            /* eng_formant.c ENG_FORMANT */
 #define ENGI_WHEEL 7u
 #define ENGI_NOISE 11u
+#define ENGI_FM6 12u             /* six-operator FM; stable engine index */
 #define ENGI_TRIO 6u             /* (JIANT 0.4) folded into ANALOG (analog_from_trio) */
 /* (JIANT) the retired engines: PHYS, and the sample engines SAMPLE GRAIN SLICE (their 123 KB of samples and GRAIN's
  * 27 KB of RAM went to DRUM-X and the effects; ANIMAL is now retired). Their numbers stay reserved (engines.c ENG_GONE), never offered; a sound
