@@ -21,7 +21,7 @@ Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan 
 | **Keyboard splits and velocity layers** | Independent note and velocity zones per track; fixed velocity OFF or 1–127, transpose ±36 semitones, fine tuning ±50 cents and note delay 0–50 ms. |
 | **Sound shaping** | Engine-specific EDIT, envelopes, LFO, modulation, scales, chords and arpeggios. |
 | **Effects and EQ** | Distortion, chorus, delay and reverb with independent global OFF / LITE / FULL quality settings and individual track sends. Three-band EQ shapes the complete mix, including effects; a master DJ Filter is available on MIXER. Track pan and stereo/mono analog output remain available. |
-| **Performance monitor** | Hold PLAY to view voice activity and CPU load. For ANALOG and ATMOS on T1–T4, choose FULL or 22K with K1–K4 while the track is silent. 22K trades some high-frequency detail for more playing headroom. |
+| **Performance monitor** | Hold PLAY to view all six tracks, voice activity and CPU load. Select a track with ALGORITHM; turn K1 left for FULL or right for 22K when the track is silent. Available for ANALOG, ATMOS, INDUSTRIAL, BRASS and WHEEL. 22K trades some high-frequency detail for more playing headroom. |
 | **Hands-on MIDI control** | 32 project-specific CC macros, MIDI Learn, sound variation/reset and live channel switching for T1–T3. |
 | **128 replaceable presets** | 32 USER (001–032) and 96 LIBRARY (033–128), with a complete melodic factory bank. MIDI Program Change 0–127. |
 | **8 projects × 4 sections (A–D)** | Each section references up to six preset slots and saves its independent performance settings. Recall A–D with REC + FX / SEL / ENV / LFO. |

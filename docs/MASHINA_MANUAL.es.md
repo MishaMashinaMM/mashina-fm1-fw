@@ -185,7 +185,7 @@ Estos motores siguen disponibles junto a los nuevos. Elegí un preset para escuc
 
 ### Monitor de interpretación
 
-Mantené **PLAY** para abrir el monitor de voces y carga. K1–K4 corresponden a T1–T4: derecha **22K**, izquierda **FULL**. Solo ANALOG y ATMOS admiten 22K; los demás motores quedan en FULL. Soltá las notas y esperá a que terminen sus colas antes de cambiar. 22K reduce detalle en agudos y permite más capas; FULL es el valor inicial. Pulsá otra sección para salir.
+Mantené **PLAY** para abrir el monitor de interpretación. Se ven las seis pistas con su preset, motor, calidad, voces mantenidas/activas (H/V) y carga de CPU. Las pistas 5 y 6 muestran OFF si solo hay cuatro habilitadas. Girá **ALGORITHM** para elegir una pista habilitada; la marca naranja indica la selección. No cambia la pista que estabas editando antes de abrir el monitor. Girá **K1** a la izquierda para **FULL**, a la derecha para **22K**. ANALOG, ATMOS, INDUSTRIAL, BRASS y WHEEL admiten ambos modos; los demás motores permanecen en FULL. Soltá todas las notas y esperá a que se apague el sonido antes de cambiar. 22K facilita las capas densas a cambio de algo de detalle en los agudos. El ajuste es independiente por pista, dura durante la sesión y vuelve a FULL al reiniciar. Pulsá PLAY u otro botón de sección para salir.
 
 MASHINA se centra en síntesis melódica. Para baterías y percusión usá [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw).
 

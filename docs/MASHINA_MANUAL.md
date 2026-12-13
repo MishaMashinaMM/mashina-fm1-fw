@@ -144,7 +144,7 @@ The 96 factory LIBRARY sounds cover all ten melodic engines. Many presets are na
 
 ## 4. Performance monitor and sound quality
 
-Hold **PLAY** to open the performance monitor. It displays current voices and CPU load. K1–K4 correspond to T1–T4: turn right for **22K**, left for **FULL**. This option is available for ANALOG and ATMOS; other engines stay FULL. Release all notes and let their tails finish before changing mode. 22K reduces high-frequency detail and can allow more layered notes. FULL is the default. Press another section button to leave the monitor.
+Hold **PLAY** to open the performance monitor. All six tracks are visible, with their preset, engine, quality mode, held/active voices (H/V) and CPU load. Tracks 5 and 6 show OFF when only four tracks are enabled. Turn **ALGORITHM** to select an enabled track; the orange marker identifies your selection. This selection does not change the track you were editing before opening the monitor. Turn **K1** left for **FULL**, right for **22K**. ANALOG, ATMOS, INDUSTRIAL, BRASS and WHEEL support both modes; other engines remain FULL. Release all notes and wait for their sound to fade before changing mode. 22K can make dense layers easier to play at the cost of some high-frequency detail. The setting is independent for each track, lasts for the current session and defaults to FULL after restarting. Tap PLAY or another section button to leave the monitor.
 
 MASHINA is a melodic synthesizer. For drum kits and finger drumming, use [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw).
 

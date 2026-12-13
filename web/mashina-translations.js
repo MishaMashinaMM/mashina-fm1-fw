@@ -4,7 +4,7 @@
   const dictionary = {
   "en": {
     "polyTitle": "Dynamic polyphony",
-    "poly": "Dynamic polyphony adapts to sounds and layers. Two cores at 320 MHz by default.",
+    "poly": "Dynamic polyphony adapts to sounds and layers. Hold PLAY to monitor all six tracks; select a track with ALGORITHM and choose FULL or 22K with K1 for ANALOG, ATMOS, INDUSTRIAL, BRASS or WHEEL. Two cores at 320 MHz by default.",
     "timingTitle": "Per-track live timing",
     "timing": "Delay any track by 0–50 ms using GLO → MIX → TUNING K3.",
     "intro": "Turn the M-VAVE FM1 into a six-track sound module for external MIDI keyboards, pad controllers and live performance.",
@@ -43,7 +43,7 @@
   },
   "es": {
     "polyTitle": "Polifonía dinámica",
-    "poly": "La polifonía se adapta a sonidos y capas. Dos núcleos a 320 MHz de fábrica.",
+    "poly": "La polifonía se adapta a sonidos y capas. Mantené PLAY para ver las seis pistas; elegí con ALGORITHM y ajustá FULL o 22K con K1 en ANALOG, ATMOS, INDUSTRIAL, BRASS o WHEEL. Dos núcleos a 320 MHz de fábrica.",
     "timingTitle": "Tiempo por pista",
     "timing": "Retrasá cada pista 0–50 ms con GLO → MIX → TUNING K3.",
     "intro": "Convertí el M-VAVE FM1 en un módulo de sonido de seis pistas para teclados MIDI, pads y actuaciones en vivo.",
@@ -82,7 +82,7 @@
   },
   "ja": {
     "polyTitle": "動的なポリフォニー",
-    "poly": "音色やレイヤーに応じた発音数。初期設定は2コア・320 MHz。",
+    "poly": "音色やレイヤーに応じた発音数。PLAY長押しで6トラックを確認し、ALGORITHMで選択、K1でFULL/22Kを設定（ANALOG、ATMOS、INDUSTRIAL、BRASS、WHEEL）。初期設定は2コア・320 MHz。",
     "timingTitle": "トラック別タイミング",
     "timing": "GLO → MIX → TUNING K3で各トラックを0–50 ms遅延。",
     "intro": "M-VAVE FM1 を外部 MIDI キーボードやパッドで演奏できる 6 トラックのライブ音源にします。",
@@ -121,7 +121,7 @@
   },
   "ru": {
     "polyTitle": "Динамическая полифония",
-    "poly": "Полифония зависит от звуков и слоёв. Заводские два ядра и 320 МГц.",
+    "poly": "Полифония зависит от звуков и слоёв. Удерживайте PLAY для просмотра шести дорожек; ALGORITHM выбирает дорожку, K1 — FULL или 22K для ANALOG, ATMOS, INDUSTRIAL, BRASS и WHEEL. Заводские два ядра и 320 МГц.",
     "timingTitle": "Задержка дорожки",
     "timing": "GLO → MIX → TUNING K3: задержка каждой дорожки 0–50 мс.",
     "intro": "Превратите M-VAVE FM1 в шестидорожечный звуковой модуль для MIDI-клавиатур, пэдов и живых выступлений.",
@@ -160,7 +160,7 @@
   },
   "sr": {
     "polyTitle": "Динамичка полифонија",
-    "poly": "Полифонија зависи од звукова и слојева. Фабрички два језгра на 320 MHz.",
+    "poly": "Полифонија зависи од звукова и слојева. Држите PLAY за приказ шест трака; ALGORITHM бира траку, K1 бира FULL или 22K за ANALOG, ATMOS, INDUSTRIAL, BRASS и WHEEL. Фабрички два језгра на 320 MHz.",
     "timingTitle": "Кашњење по траци",
     "timing": "GLO → MIX → TUNING K3: кашњење сваке траке 0–50 ms.",
     "intro": "Претворите M-VAVE FM1 у шестоканални звучни модул за спољне MIDI клавијатуре, пад контролере и наступе уживо.",
@@ -199,7 +199,7 @@
   },
   "hi": {
     "polyTitle": "डायनैमिक पॉलीफोनी",
-    "poly": "पॉलीफोनी ध्वनियों और लेयर पर निर्भर है। फ़ैक्टरी दो कोर, 320 MHz।",
+    "poly": "पॉलीफोनी ध्वनियों और लेयर पर निर्भर है। PLAY दबाकर छह ट्रैक देखें; ALGORITHM से ट्रैक चुनें, K1 से ANALOG, ATMOS, INDUSTRIAL, BRASS और WHEEL के लिए FULL या 22K चुनें। फ़ैक्टरी दो कोर, 320 MHz।",
     "timingTitle": "प्रति-ट्रैक टाइमिंग",
     "timing": "GLO → MIX → TUNING K3 से ट्रैक में 0–50 ms देरी।",
     "intro": "M-VAVE FM1 को बाहरी MIDI कीबोर्ड, पैड कंट्रोलर और लाइव प्रदर्शन के लिए छह-ट्रैक साउंड मॉड्यूल बनाएं।",
