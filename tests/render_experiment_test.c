@@ -320,6 +320,66 @@ static void half_weight_test(void)
     voice_kill(v);CHECK(voice_work(0).live==49u && voice_work(0).work==53u);
     memset(render_half_request,0,sizeof render_half_request);
 }
+static void admission_22k_test(void)
+{
+    const uint32_t engines[]={ENGI_LOFI,ENGI_NOISE,ENGI_PHASE};
+    for(uint32_t k=0;k<3;k++){
+        memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
+        memset(render_half_request,0,sizeof render_half_request);
+        host_tracks_init();sys_load=LOAD_FULL;gov_lite=load_tight=0;
+        gov_cap=VOICE_BASELINE;mc_off=0;mc_host_v12=1;
+        for(uint32_t i=0;i<4;i++){
+            track_t *t=&trk[i];host_preset(t,engines[k],0);
+            t->p[P_VOICE]=V_POLY;t->p[P_MUTE]=0;t->p[P_AMODE]=0;t->p[P_HVEL]=0;
+            t->p[P_ATK]=0;t->p[P_SUS]=127;t->p[P_TRANS]=0;
+            CHECK(render_half_set(i,1));CHECK(voice_admission_weight(t)==(k==2?3u:2u));
+        }
+        uint32_t notes=k==2?4u:6u;
+        /* Entire chord burst before ANY renderer executes. */
+        for(uint32_t note=48;note<48+notes;note++)
+            for(uint32_t i=0;i<4;i++)trk_note_on(&trk[i],note,100);
+        CHECK(voices_busy()==notes*4u);
+        CHECK(voice_work(0).live==48u);
+        for(uint32_t i=0;i<4;i++){
+            track_t *t=&trk[i];
+            for(uint32_t j=0;j<notes;j++){
+                CHECK(t->v[j].vjit==2);CHECK(!render_half_actual(t,&t->v[j]));
+            }
+            int32_t out[CTL];track_render(t,out,CTL);
+            CHECK(mc_cost(t)==1u+notes*(k==2?3u:2u));
+        }
+        CHECK(voice_work(0).live==48u);
+        /* A partial render must replace the reservation with FULL cost. */
+        track_t *t=&trk[0];voice_t *v=&t->v[0];vmod_t mod={0};mod.pitch16=48*16;mod.inc=pitch_inc(mod.pitch16);
+        mod.amp0=mod.amp1=16000;mod.shape=64<<8;int32_t out[CTL]={0};
+        ENGINES[t->engine]->render(t,v,out,CTL-2,&mod);
+        CHECK(!render_half_actual(t,v));CHECK(voice_actual_weight(t,v)==voice_weight(t));
+        CHECK(voice_work(0).live==49u);
+        voice_reduce_budget();CHECK(voice_work(0).live<=48u);
+        memset(render_half_request,0,sizeof render_half_request);
+    }
+    /* Explicit actual FM operator count: one carrier vs all six.
+     * No count guessed from patch names, and no credit before rendering. */
+    memset(trk,0,sizeof trk);memset(&song,0,sizeof song);
+    memset(fm6_note,0,sizeof fm6_note);memset(fm6_pool_owner,0,sizeof fm6_pool_owner);
+    memset(fm6_pool_map,0,sizeof fm6_pool_map);memset(fm6_eff,0,sizeof fm6_eff);
+    host_tracks_init();fm6_init();track_t *t=&trk[0];host_preset(t,ENGI_FM6,0);
+    fm6_init_voice(t);t->p[P_E0]=32;t->p[P_E1]=0;t->p[P_E2]=0;
+    t->p[P_E3]=t->p[P_E4]=t->p[P_E5]=t->p[P_E6]=0;
+    t->p[P_VOICE]=V_POLY;t->p[P_ATK]=t->p[P_DEC]=0;t->p[P_SUS]=127;
+    t->p[P_AMODE]=t->p[P_HVEL]=t->p[P_MUTE]=0;
+    gov_cap=24;CHECK(render_half_set(0,1));trk_note_on(t,60,100);
+    voice_t *v=&t->v[0];CHECK(voice_actual_weight(t,v)==5u);
+    for(uint32_t b=0;b<128;b++){int32_t out[CTL];track_render(t,out,CTL);}
+    CHECK(render_half_actual(t,v));CHECK(*fmt_half_flag(t,v)>0 && *fmt_half_flag(t,v)<=4u);
+    CHECK(voice_actual_weight(t,v)==4u);CHECK(voice_work(0).live==4u);CHECK(mc_cost(t)==5u);
+    t->p[P_E0]=31;CHECK(voice_actual_weight(t,v)==5u);
+    /* Direct core work counter test with all six gains above threshold. */
+    fm6_op_t op[6]={0};int32_t bus[FM6_N/2]={0},fb[2]={0};uint8_t ops=0;
+    for(uint32_t i=0;i<6;i++){op[i].level_in=16<<24;op[i].gain_out=FM6_THRESH;}
+    CHECK(fm6_core_render_half(bus,op,31,fb,16,&ops));CHECK(ops==6u);
+    memset(render_half_request,0,sizeof render_half_request);
+}
 static void fx_quality_test(void)
 {
     int32_t in[CTL],out[CTL];
@@ -389,7 +449,7 @@ int main(void)
     for(uint32_t p=0;p<ENG_ANALOG.npresets;p++)half_test(ENGI_ANALOG,p);
     for(uint32_t p=0;p<ENG_ATMOS.npresets;p++)half_test(ENGI_ATMOS,p);
     host_preset(&trk[0],ENGI_FM6,0);CHECK(render_half_set(0,1));CHECK(render_half_set(0,0));
-    expanded_half_test();phase_voice_modes();final_half_test();fx_quality_test();dist_quality_test();
+    expanded_half_test();phase_voice_modes();final_half_test();admission_22k_test();fx_quality_test();dist_quality_test();
     printf("render experiment: %d failures\n",failures);
     return failures?1:0;
 }

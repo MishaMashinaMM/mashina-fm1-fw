@@ -416,9 +416,10 @@ static __attribute__((noinline)) uint32_t voice_weight(const track_t *t)
             return VOICE_REF_COST;
     return 3u;
 }
-/* Last completed render is evidence, unlike a requested track policy.
- * Use vjit for the six non-VOICE engines, dedicated proof for VOICE.
- * Fresh/retriggered notes and crossfades pay the original cost. */
+/* Completed render is evidence. Only the four engines with unconditional
+ * CTL half-rate paths can reserve their rate discount before rendering.
+ * FM6's operator discount is independent and requires completed work.
+ * Crossfades and pitch-dependent fallbacks retain the original cost. */
 #if MASHINA_RENDER_EXPERIMENT
 static inline int voice_half_discount(const track_t *t)
 {
@@ -428,12 +429,53 @@ static inline uint32_t voice_discount_weight(uint32_t base)
 {
     return base>3u?base-1u:base;
 }
+static inline uint32_t voice_half_weight(const track_t *t,uint32_t base)
+{
+    /* LOFI and NOISE already have the lowest FULL weight. Give their
+     * actual half-rate work one additional unit of headroom. */
+    if(t->engine==ENGI_LOFI || t->engine==ENGI_NOISE)return 2u;
+    return voice_discount_weight(base);
+}
+static inline int voice_half_guaranteed(const track_t *t)
+{
+    return t->engine==ENGI_PHASE || t->engine==ENGI_FM6 ||
+           t->engine==ENGI_LOFI || t->engine==ENGI_NOISE;
+}
+static inline int voice_budget_half(const track_t *t,const voice_t *v)
+{
+    /* vjit=2 is a pending reservation, not proof of actual rendering.
+     * Dispatchers replace it with 1 on completion or 0 on fallback. */
+    return render_half_actual(t,v) || (voice_half_guaranteed(t) && v->vjit==2);
+}
+static inline uint32_t voice_fm6_half_weight(const track_t *t,const voice_t *v,uint32_t base)
+{
+    uint32_t w=voice_half_weight(t,base);
+    uint32_t ti=(uint32_t)(t-trk);
+    /* Share the existing per-slot VOICE flags byte, never concurrently:
+     * FM6 stores active operators+1, 0 = no valid completed count.
+     * Don't trust a count across a patch/algorithm change. */
+    if(v->vjit==1 && ti<NPART && fm6_eff[ti].ok &&
+       fm6_eff[ti].gen==fm6_pgen[ti] && fm6_eff[ti].e[0]==t->p[P_E0]){
+        uint32_t ops=*fmt_half_flag(t,v);
+        if(ops && ops<=4u && w>3u)--w;
+    }
+    return w;
+}
 #endif
+static uint32_t voice_admission_weight(const track_t *t)
+{
+    uint32_t w=voice_weight(t);
+#if MASHINA_RENDER_EXPERIMENT
+    if(voice_half_discount(t) && voice_half_guaranteed(t))w=voice_half_weight(t,w);
+#endif
+    return w;
+}
 static uint32_t voice_actual_weight(const track_t *t,const voice_t *v)
 {
     uint32_t w=voice_weight(t);
 #if MASHINA_RENDER_EXPERIMENT
-    if(voice_half_discount(t) && render_half_actual(t,v))w=voice_discount_weight(w);
+    if(voice_half_discount(t) && voice_budget_half(t,v))
+        w=t->engine==ENGI_FM6?voice_fm6_half_weight(t,v,w):voice_half_weight(t,w);
 #else
     (void)v;
 #endif
@@ -447,8 +489,8 @@ static voice_work_t voice_work(const voice_t *exclude)
         const track_t *t=&trk[p];
         uint32_t live=0,work=0;
 #if MASHINA_RENDER_EXPERIMENT
-        uint32_t hl=0,hw=0;
-        int discount=voice_half_discount(t);
+        uint32_t hl=0,hw=0,fl=0,fw=0;
+        int discount=voice_half_discount(t),fm=discount && t->engine==ENGI_FM6;
 #endif
         for(uint32_t i=0;i<NVOICE;i++){
             const voice_t *v=&t->v[i];
@@ -456,15 +498,21 @@ static voice_work_t voice_work(const voice_t *exclude)
             ++work;
             if(v->stage!=4u)++live;
 #if MASHINA_RENDER_EXPERIMENT
-            if(discount && render_half_actual(t,v)){++hw;if(v->stage!=4u)++hl;}
+            if(discount && voice_budget_half(t,v)){
+                ++hw;if(v->stage!=4u)++hl;
+                if(fm){
+                    uint32_t saving=voice_half_weight(t,6u)-voice_fm6_half_weight(t,v,6u);
+                    fw+=saving;if(v->stage!=4u)fl+=saving;
+                }
+            }
 #endif
         }
         if(work){
             uint32_t w=voice_weight(t);
             r.work+=work*w;r.live+=live*w;r.count+=live;
 #if MASHINA_RENDER_EXPERIMENT
-            uint32_t saving=w-voice_discount_weight(w);
-            r.work-=hw*saving;r.live-=hl*saving;
+            uint32_t saving=w-voice_half_weight(t,w);
+            r.work-=hw*saving+fw;r.live-=hl*saving+fl;
 #endif
         }
     }
@@ -583,7 +631,7 @@ static int voice_drop_fade(int emergency,const voice_t *exclude)
 static int voice_admit(track_t *t,voice_t *target,int soft)
 {
     if(target->active&&target->stage!=4u)return 1;
-    uint32_t incoming=voice_weight(t),limit=voice_work_limit();
+    uint32_t incoming=voice_admission_weight(t),limit=voice_work_limit();
     uint32_t ceiling=voice_cap(),total=limit+(load_tight?0u:VOICE_FADE_RESERVE);
     voice_work_t r=voice_work(target);
     if(incoming>limit)return 0;
@@ -708,8 +756,9 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
 #if MASHINA_WEIGHTED_POLY
     if(nfree){
         voice_work_t r=voice_work(0);
-        if(r.count>=voice_cap()||r.live+voice_weight(t)>voice_work_limit()||
-           r.work+voice_weight(t)>voice_work_limit()+(load_tight?0u:VOICE_FADE_RESERVE)){
+        uint32_t incoming=voice_admission_weight(t);
+        if(r.count>=voice_cap()||r.live+incoming>voice_work_limit()||
+           r.work+incoming>voice_work_limit()+(load_tight?0u:VOICE_FADE_RESERVE)){
             track_t *vp=0;uint32_t k=voice_victim(t,0,&vp);
             if(k<np&&vp==t)return &t->v[k]; /* in-place, no extra work */
         }
@@ -834,6 +883,10 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         else render_half_clear_actual(t,v);
     }else if(render_half(t)){
         render_half_clear_actual(t,v);
+#if MASHINA_WEIGHTED_POLY
+        if(voice_half_discount(t) && voice_half_guaranteed(t))v->vjit=2;
+#endif
+        if(t->engine==ENGI_FM6)*fmt_half_flag(t,v)=0;
         if(!sounding){
             if(t->engine==ENGI_LOFI || t->engine==ENGI_NOISE)*fmt_half_history(t,v)=0;
             else if(t->engine==ENGI_FM6)v->s[7]=0;

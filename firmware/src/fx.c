@@ -2513,12 +2513,15 @@ static uint32_t mc_cost(const track_t *t)               /* a part's share of the
     w=voice_weight(t);
 #endif
 #if MASHINA_WEIGHTED_POLY && MASHINA_RENDER_EXPERIMENT
-    uint32_t half=0;
+    uint32_t work=0;
     int discount=voice_half_discount(t);
     for(k=0;k<NVOICE;k++)if(t->v[k].active){
-        ++v;if(discount && render_half_actual(t,&t->v[k]))++half;
+        ++v;
+        if(discount && voice_budget_half(t,&t->v[k]))
+            work+=t->engine==ENGI_FM6?voice_fm6_half_weight(t,&t->v[k],w):voice_half_weight(t,w);
+        else work+=w;
     }
-    return v ? 1u+v*w-half*(w-voice_discount_weight(w)) : 0u;
+    return v ? 1u+work : 0u;
 #else
     for (k = 0; k < NVOICE; k++)
         v += t->v[k].active;

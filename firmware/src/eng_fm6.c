@@ -554,6 +554,8 @@ static __attribute__((noinline)) void fm6_render_half(track_t *t, voice_t *v, in
     int32_t bus[FM6_N/2], lf, fb, lvl, k, a, da, pk = 0;
     uint32_t tb;
     v->vjit=0;
+    uint8_t *count=fmt_half_flag(t,v),ops=0;
+    *count=0;
     if (!n || !n->live || len != FM6_N)
         return;
     p = fm6_eff[tr].p;
@@ -564,8 +566,9 @@ static __attribute__((noinline)) void fm6_render_half(track_t *t, voice_t *v, in
     lvl = clamp(t->p[P_E2], -64, 63) * 24 + clamp(m->cutoff >> 8, -150, 150) * 16 +   /* microsteps */
           clamp((m->shape - (64 << 8)) >> 8, -150, 150) * 16;   /* (0.6.81) SHAPE: the modulators' depth too (the
                                                          * feedback alone was silent where its operator is quiet) */
-    if (!fm6_note_compute_half(n, p, bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt, lvl * 65536))
-        {v->s[7]=0;return;}                              /* every carrier below the threshold */
+    int sounding=fm6_note_compute_half(n,p,bus,fm6_lfo_v[tr],fm6_lfo_d[tr],lf,fm6_eff[tr].alg,fb,fm6_eff[tr].dt,lvl*65536,&ops);
+    *count=ops+1u;v->vjit=1; /* even a silent carrier block used the 22K core */
+    if(!sounding){v->s[7]=0;return;}
     /* the voice's amplitude ramp x VOICE_FS (one carrier at full: VOICE_FS / 2), six voices in unison ~ one */
     k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 2 / 5 : VOICE_FS;
     for (i = 0; i < FM6_N/2; i++) {                       /* the block's peak first: its trim from this block on */

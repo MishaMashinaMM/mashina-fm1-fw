@@ -449,12 +449,13 @@ static __attribute__((noinline)) void fm6_op_fb_half(int32_t *out, int32_t phase
     fb[1] = y;
 }
 
-static int fm6_core_render_half(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb, int32_t fb_shift)
+static int fm6_core_render_half(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb, int32_t fb_shift,uint8_t *ops)
 {
     int32_t (*fm6_bus)[FM6_N] = fm6_bus_c[MC_CPU() & 1u];
     const uint8_t *a = FM6_ALG[alg & 31u];
     uint8_t has[3] = {0, 0, 0};
     uint32_t k;
+    *ops=0;
     for (k = 0; k < 6u; k++) {
         uint32_t f = a[k], inbus = (f >> 4) & 3u, outbus = f & 3u;
         int add = (f & FM6_OADD) != 0;
@@ -462,6 +463,7 @@ static int fm6_core_render_half(int32_t *out, fm6_op_t *op, uint32_t alg, int32_
         int32_t g1 = op[k].gain_out, g2 = fm6_exp2(op[k].level_in - (14 << 24));
         op[k].gain_out = g2;
         if (g1 >= FM6_THRESH || g2 >= FM6_THRESH) {
+            ++*ops;
             if (!has[outbus])
                 add = 0;
             if (inbus == 0u || !has[inbus]) {
@@ -624,7 +626,7 @@ static int fm6_note_compute(fm6_note_t *n, const uint8_t *p, int32_t *out, int32
 
 #if MASHINA_RENDER_EXPERIMENT
 static int fm6_note_compute_half(fm6_note_t *n, const uint8_t *p, int32_t *out, int32_t lfo_val, int32_t lfo_delay,
-                             int32_t logfreq, uint32_t alg, int32_t fb, const int32_t *dt, int32_t modlvl)
+                             int32_t logfreq, uint32_t alg, int32_t fb, const int32_t *dt, int32_t modlvl,uint8_t *ops)
 {
     uint32_t pmd = (uint32_t)((p[FP_LPMD] % 100u) * 165u >> 6) * (uint32_t)lfo_delay;   /* Q32 */
     int32_t senslfo = FM6_PMS[p[FP_LPMS] & 7u] * (lfo_val - (1 << 23));
@@ -649,7 +651,7 @@ static int fm6_note_compute_half(fm6_note_t *n, const uint8_t *p, int32_t *out, 
             level += modlvl;
         n->op[k].level_in = level < 0 ? 0 : level > (17 << 24) ? 17 << 24 : level;
     }
-    return fm6_core_render_half(out, n->op, alg, n->fb, fb ? 8 - fb : 16);
+    return fm6_core_render_half(out, n->op, alg, n->fb, fb ? 8 - fb : 16,ops);
 }
 
 #endif
