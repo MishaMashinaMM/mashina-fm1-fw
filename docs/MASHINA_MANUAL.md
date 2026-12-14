@@ -135,7 +135,7 @@ These engines are available alongside MASHINA's additions. Each has its own fact
 
 **INDUSTRIAL — powerful melodic basses and leads.** **WAVE** chooses the main oscillator; **FAT** thickens it, **GRIND/METAL/CRUSH** add increasingly hard-edged color, and **FEED** introduces additional grit. **CUT/RES** shape the filter. On the third EDIT page **WAVE2**, **MIX**, **SUB** and **MODE** combine a second oscillator and low-end weight. For tight bass begin with **PASCAL** or **NEWTON**; for sharp leads try **CAVENDISH** or **LOCKE**.
 
-**Dynamic polyphony:** All tracks share the available voices. The number depends on sounds, layers, effects and releases. BRASS supports up to four voices per track. Use the factory default of two cores at 320 MHz for dense layers; shorten releases or reduce layers if notes are cut off.
+**Dynamic polyphony:** All tracks share the available voices. The number depends on sounds, layers, effects and releases. Even presets within the same engine can have different polyphony. POLY and UNISON also have different voice limits. Use the factory default of two cores at 320 MHz for dense layers; shorten releases or reduce layers if notes are cut off.
 
 ### Factory sounds in v1.0
 

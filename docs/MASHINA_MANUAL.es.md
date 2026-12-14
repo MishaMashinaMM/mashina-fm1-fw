@@ -149,7 +149,7 @@ EDIT 3 introduce desafinación, distorsión y coloración digital. Dejá esos co
 
 WAVE/MIX mezclan osciladores; CUT/RES modelan el filtro; GRIND/METAL/CRUSH producen texturas más agresivas.
 
-**Polifonía dinámica:** Todas las pistas comparten las voces disponibles. La cantidad depende de los sonidos, capas, efectos y tiempos de release. BRASS admite hasta cuatro voces por pista. Para capas densas usá la configuración de fábrica de dos núcleos a 320 MHz; reducí capas o release si se cortan notas.
+**Polifonía dinámica:** Todas las pistas comparten las voces disponibles. La cantidad depende de los sonidos, capas, efectos y tiempos de release. Incluso los presets de un mismo motor pueden tener distinta polifonía. POLY y UNISON también tienen límites de voces diferentes. Para capas densas usá la configuración de fábrica de dos núcleos a 320 MHz; reducí capas o release si se cortan notas.
 
 ### Sonidos de fábrica en v1.0
 

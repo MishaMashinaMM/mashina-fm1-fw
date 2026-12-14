@@ -16,7 +16,7 @@ Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan 
 | --- | --- |
 | **10 melodic sound engines** | ANALOG, PHASE (phase distortion), LOFI, VOICE, WHEEL (tonewheel organ), NOISE, FM6 (six-operator FM), INDUSTRIAL, BRASS and ATMOS. |
 | **Six-track MIDI performance** | Assign MIDI receive channels 1–16 independently; share channels to layer sounds. Choose four or six active tracks and route MIDI to tracks 1–4, 1–6 or the selected track. |
-| **Dynamic polyphony** | Available voices adapt to the selected sounds, layers, effects and processing load. Two cores at 320 MHz are the factory default. |
+| **Dynamic polyphony** | Available voices adapt to the selected sounds, quality modes, layers, effects and processing load, making better use of lighter sounds in layered performances. Two cores at 320 MHz are the factory default. |
 | **Bluetooth MIDI** | Connect up to two compatible controllers alongside wired TRS MIDI. Bluetooth prepares itself during startup; RADIO ON/OFF and SCAN are controlled in GLO → SYSTEM → BLUETOOTH. Remembered controllers reconnect automatically when RADIO is ON. |
 | **Keyboard splits and velocity layers** | Independent note and velocity zones per track; fixed velocity OFF or 1–127, transpose ±36 semitones, fine tuning ±50 cents and note delay 0–50 ms. |
 | **Sound shaping** | Engine-specific EDIT, envelopes, LFO, modulation, scales, chords and arpeggios. |
