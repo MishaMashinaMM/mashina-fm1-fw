@@ -882,7 +882,9 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         card_arm_next = card_free_next = 0;
         card_curve_next = 0;
 #if MASHINA_SYNTH_ONLY
-        if(PAGES[ui.page].fam==FAM_GLO && str_eq(PAGES[ui.page].title,"EQ"))
+        /* HOME remembers ui.page for return navigation, but does not
+         * inherit that page's renderer. Only actual GLO EQ uses bars. */
+        if(!ui.home && PAGES[ui.page].fam==FAM_GLO && str_eq(PAGES[ui.page].title,"EQ"))
             draw_eq_vertical_cell(c,label,val,unit,vc,ratio,hot,named,0);
         else
 #endif
@@ -2481,8 +2483,19 @@ static void dlg_crumb(const char *a, const char *b)     /* "SAVE . NOTICE . CONF
     cv_blit(0, LZ_FOOT_Y);
 }
 /* (0.8.9) a dialog's card: COLORS rounded, its top THEME; BOTTOM / HUD none (a THEME line over it) */
+static int dlg_save_overwrite(void)
+{
+    return ui.confirm==CF_OVR_PROJ || ui.confirm==CF_OVR_USER;
+}
 static uint16_t dlg_card(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t under)
 {
+    /* SAVE confirmation and NAME use a precleared black canvas. Avoid two
+     * large overlapping rounded fills: device PC-limit crash trace pointed
+     * at cv_rect called by cv_rrect while drawing a SAVE dialog. */
+    if(name_on() || dlg_save_overwrite()){
+        cv_frame(x,y,w,h,RGB(255,255,255));
+        return RGB(0,0,0);
+    }
     /* White one-pixel outline, black interior, 5px outer radius. */
     cv_rrect(x, y, w, h, 5, RGB(255,255,255), under);
     cv_rrect(x+1, y+1, w-2, h-2, 4, RGB(0,0,0), RGB(255,255,255));
@@ -2503,7 +2516,10 @@ static void draw_confirm(void)
     const aafont_t *tf = &AF_M;
     int dk = ui.confirm >= CF_DICE_SOUND && ui.confirm <= CF_DICE_FX;
     confirm_text(a, b);
-    if (dk)
+    if(dlg_save_overwrite()){
+        felucca_dbg.stage=0x31u; /* SAVE overwrite drawing, not storage */
+        lcd_fill(0,H_HEAD,240,240-H_HEAD,T_BG);
+    }else if(dk)
         lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);   /* (DICE: BEFORE / NOW fill the screen, its box) */
     /* (0.9.5) NOTICE: its tabs, its card and the breadcrumb alone, the page live round them (ui_draw_page, dlg_holes; 0.9.0
      * .. 0.9.4: BG round them, the page gone) */
@@ -2531,7 +2547,7 @@ static void draw_confirm(void)
         dlg_crumb("DICE", drum_track(TSEL) && pk == 0u ? "KIT" : PART[pk]);
         return;
     }
-    cv_begin(212, 140, T_BG);                         /* NOTICE: the card */
+    cv_begin(212, 140, dlg_save_overwrite()?RGB(0,0,0):T_BG); /* NOTICE: the card */
     {
     uint16_t cb = dlg_card(0, 0, 212, 140, T_BG);
     cv_text_on(12, 12 - AF_M_CAP_Y, &AF_M, "?", T_ACCENT, cb);
@@ -2625,7 +2641,9 @@ static uint8_t dlg_behind;                              /* (0.9.5) the page bein
  * as before) */
 static int dlg_notice(void)
 {
-    return dlg_on() && !(ui.confirm >= CF_DICE_SOUND && ui.confirm <= CF_DICE_FX) && !ui.uboot && !ui.menu && !name_on();
+    /* Static overwrite confirmation: no simultaneous page rendering or
+     * clipped LCD transfers underneath the modal. */
+    return dlg_on() && !dlg_save_overwrite() && !(ui.confirm >= CF_DICE_SOUND && ui.confirm <= CF_DICE_FX) && !ui.uboot && !ui.menu && !name_on();
 }
 static void ui_draw_body(uint32_t counting);
 static void ui_draw_page(uint32_t counting)

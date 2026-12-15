@@ -257,6 +257,7 @@ static void name_ok(void)
         /* MPR1 refuses active tracks without preset references and any
          * edited-but-unsaved sound. Do not dismiss the NAME editor after a
          * rejected save: the slot is still EMPTY and the user must see why. */
+        felucca_dbg.stage=0x34u; /* project SAVE, before flash checkpoints */
         if (project_save_as(nm.slot, b)) {
             ui.force = 1;
             return;
@@ -377,7 +378,8 @@ static void nm_draw_panel(void)
     static const char *const FN[5] = {"F#", "G#", "A#", "C#", "D#"};
     uint32_t i, empty = nm.len == 0u, w0 = nm.cur > NM_LEN - 1u ? nm.cur - (NM_LEN - 1u) : 0u;   /* (a lyric: the window) */
     char b[24];
-    cv_begin(240, NM_GRAPH_H, T_BG);
+    felucca_dbg.stage=0x33u; /* NAME panel */
+    cv_begin(240, NM_GRAPH_H, RGB(0,0,0));
     dlg_card(4, 0, 232, NM_GRAPH_H, T_BG);
     cv_bg = RGB(0,0,0);
     nm_title(b);
@@ -460,6 +462,7 @@ static void nm_draw_foot(void)
 }
 static void name_draw(void)
 {
+    felucca_dbg.stage=0x32u; /* NAME header and control cards */
     uint8_t st[7] = {nm.kind, nm.slot, nm.len, nm.cur, nm.num, nm.key, nm.tap};
     uint32_t sig = fnv(fnv(2166136261u, st, sizeof st), nm.s, sizeof nm.s) + ux.gen * 7919u +
                    (uint32_t)transport_busy() * 104729u;
