@@ -286,6 +286,21 @@ int main(void)
         project_live_sounds(1)==0 && trk_live==6 && render_half_request[0] &&
         fx_quality_pack()==0x85u && global_eq_gain[0]==-7 &&
         trk[1].p[P_MUTE] && midi_live_rx[0]==2);
+    {
+        static uint8_t settings[MPR_MAX_SETTINGS];
+        uint8_t refs[NTRK],name[PROJ_NAME_LEN];
+        bad+=check("decode stored v5 section",mpr_cached(1u,refs,name,&proj_scratch));
+        proj_scratch.performance=0; /* encode a genuine prior v4 record */
+        uint32_t n=mpr_project_settings_encode(&proj_scratch,settings,sizeof settings);
+        memset(&proj_scratch,0,sizeof proj_scratch);
+        int legacy=n && settings[0]==4u && mpr_project_settings_decode(&proj_scratch,settings,n);
+        if(legacy)mpr_apply_project_settings(&proj_scratch,refs);
+        bad+=check("legacy settings retain FX/EQ/mute and default FULL with no RX override",
+            legacy && trk_live==6 && !render_half_request[0] && !render_half_request[2] &&
+            !midi_live_rx[0] && !midi_live_rx[1] && fx_quality_pack()==0x85u &&
+            global_eq_gain[0]==-7 && trk[1].p[P_MUTE]);
+        bad+=check("reload v5 after legacy record",project_live_sounds(1)==0 && render_half_request[0] && midi_live_rx[0]==2);
+    }
 #endif
     bad+=check("changed preset updates all referenced project tracks",
                trk[0].p[P_ATK]==70 &&
