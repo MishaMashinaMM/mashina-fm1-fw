@@ -139,6 +139,14 @@ int main(void)
             n>0u && n<=MPR_MAX_SETTINGS &&
             mpr_project_settings_decode(&dst,buf,n) &&
             !memcmp(dst.lyr,src.lyr,sizeof src.lyr));
+#if MASHINA_RENDER_EXPERIMENT
+    src.performance=0xc065u;src.rsv=0x85u;
+    n=mpr_project_settings_encode(&src,buf,sizeof buf);
+    bad+=ck("maximum lyric and macro payload fits with performance extension",
+        n && n<=MPR_MAX_SETTINGS && buf[0]==5 &&
+        mpr_project_settings_decode(&dst,buf,n) &&
+        dst.performance==src.performance && dst.rsv==src.rsv);
+#endif
     printf("MPR SETTINGS: %s (encoded %u/%u bytes)\n",bad?"FAIL":"ALL TESTS PASSED",n,MPR_MAX_SETTINGS);
     return !!bad;
 }

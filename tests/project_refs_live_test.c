@@ -200,6 +200,14 @@ int main(void)
     midi_zone[2][Z_NOTE_MIN]=45;
     midi_zone[2][Z_NOTE_MAX]=79;
     cm_count=1u;cm_rows[0][0]=72u;
+#if MASHINA_RENDER_EXPERIMENT
+    trks_put(1);
+    render_half_request[0]=render_half_request[2]=1;
+    midi_live_rx[0]=2;midi_live_rx[1]=1;
+    fx_quality_unpack(0x85u);
+    global_eq_gain[0]=-7;global_eq_gain[1]=5;global_eq_gain[2]=12;global_eq_on=0;
+    trk[1].p[P_MUTE]=1;
+#endif
     {
         static uint8_t original[MPR_MAX_SETTINGS];
         project_capture(&proj_scratch);
@@ -253,7 +261,32 @@ int main(void)
     midi_fine[1]=0;
     memset(midi_fixed_vel,0,sizeof midi_fixed_vel);
     cm_count=0;
+#if MASHINA_RENDER_EXPERIMENT
+    trks_put(0);memset(render_half_request,0,sizeof render_half_request);
+    midi_live_split_reset();fx_quality_unpack(0);
+    memset(global_eq_gain,0,sizeof global_eq_gain);global_eq_on=1;
+    trk[1].p[P_MUTE]=0;
+    trk[0].v[0].active=trk[0].v[0].gate=1;trk[0].v[0].stage=2;
+    perf_solo=1;
+#endif
     project_load(1);
+#if MASHINA_RENDER_EXPERIMENT
+    bad+=check("saved section restores render modes, tracks and live RX",
+        trk_live==6 && render_half_request[0] && !render_half_request[1] &&
+        render_half_request[2] && midi_live_rx[0]==2 && midi_live_rx[1]==1);
+    rp_apply();
+    bad+=check("restored six-track choice survives next UI frame",trk_live==6);
+    bad+=check("saved section restores FX, EQ and latched mute",
+        fx_quality_pack()==0x85u && global_eq_gain[0]==-7 &&
+        global_eq_gain[1]==5 && global_eq_gain[2]==12 && !global_eq_on && trk[1].p[P_MUTE]);
+    bad+=check("recall clears old voices and momentary SOLO",!trk[0].v[0].active && !perf_solo);
+    trks_put(0);render_half_request[0]=0;fx_quality_unpack(0);
+    global_eq_gain[0]=0;trk[1].p[P_MUTE]=0;midi_live_split_reset();
+    bad+=check("LIVE RECALL restores identical saved configuration",
+        project_live_sounds(1)==0 && trk_live==6 && render_half_request[0] &&
+        fx_quality_pack()==0x85u && global_eq_gain[0]==-7 &&
+        trk[1].p[P_MUTE] && midi_live_rx[0]==2);
+#endif
     bad+=check("changed preset updates all referenced project tracks",
                trk[0].p[P_ATK]==70 &&
                trk[2].p[P_ATK]==70 &&
@@ -817,6 +850,7 @@ int main(void)
     {
         static uint8_t data[MPR_MAX_SETTINGS];
         mpr_capture_settings(&proj_scratch);
+        proj_scratch.performance=0; /* legacy v3/v4 fixtures */
         proj_scratch.rsv=5;
         uint32_t n=mpr_project_settings_encode(&proj_scratch,data,sizeof data);
         memset(&proj_scratch,0,sizeof proj_scratch);
@@ -839,13 +873,27 @@ int main(void)
             mpr_capture_settings(&proj_scratch);
             n=mpr_project_settings_encode(&proj_scratch,data,sizeof data);
             memset(&proj_scratch,0,sizeof proj_scratch);
-            int ok=n && mpr_project_settings_decode(&proj_scratch,data,n) && proj_scratch.rsv==mask;
+            int ok=n && data[0]==MPR_SETTINGS_PERFORMANCE && mpr_project_settings_decode(&proj_scratch,data,n) && proj_scratch.rsv==mask;
             fx_quality_unpack(proj_scratch.rsv);
             x=combo;
             for(uint32_t k=0;k<4;k++){ok=ok && fx_quality[k]==(int16_t)(x%3u);x/=3u;}
             if(!ok){bad+=check("all FX modes roundtrip",0);break;}
         }
         fx_quality_unpack(0);
+        mpr_capture_settings(&proj_scratch);
+        proj_scratch.performance=0xc065u;
+        n=mpr_project_settings_encode(&proj_scratch,data,sizeof data);
+        bad+=check("v5 retains all FULL FX explicitly with performance mask",
+            n && data[0]==5 && mpr_project_settings_decode(&proj_scratch,data,n) &&
+            proj_scratch.performance==0xc065u && proj_scratch.rsv==0);
+        if(n){
+            data[n-1]|=0x10;bad+=check("v5 reserved bits rejected",!mpr_project_settings_decode(&proj_scratch,data,n));
+            data[n-1]&=0xef;data[n-2]|=0xc0;
+            bad+=check("v5 invalid live RX rejected",!mpr_project_settings_decode(&proj_scratch,data,n));
+        }
+        uint32_t sig=autosave_sig();render_half_request[0]^=1;
+        bad+=check("mode-only edit marks RESTORE LAST dirty",autosave_sig()!=sig);
+        render_half_request[0]^=1;
     }
 #endif
     return !!bad;

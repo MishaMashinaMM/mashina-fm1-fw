@@ -148,6 +148,7 @@ static void mpr_capture_settings(project_t *p)
     p->eq_present=1u;
 #if MASHINA_RENDER_EXPERIMENT
     p->rsv=fx_quality_pack();
+    p->performance=mpr_performance_capture();
 #endif
     p->rx_on=p->zone_on=1u;
     for(k=0;k<NTRK;k++){
@@ -320,6 +321,32 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
     global_eq_on=p->eq_on;
 #if MASHINA_RENDER_EXPERIMENT
     fx_quality_unpack(p->rsv);
+    /* Section recall is a hard note boundary. No old voice may render with
+     * the newly loaded rate, even when its engine remains the same. */
+    mo_flush_of((1u<<NTRK)-1u);
+    for(k=0;k<NTRK;k++){
+        track_t *t=&trk[k];
+        midi_silence_track(k);
+        for(i=0;i<NVOICE;i++){
+            t->v[i].active=t->v[i].gate=t->v[i].stage=0;
+            t->v[i].env=t->v[i].env_out=0;
+            t->v[i].vjit=0;
+        }
+        t->xf_on=t->xf=t->xf_len=t->xf_dip=0;
+        t->xin=t->xin_len=t->xp_n=0;
+    }
+    memset(fmt_half_flags,0,sizeof fmt_half_flags);
+    memset(fmt_half_last,0,sizeof fmt_half_last);
+    memset(kb_note,KB_SILENT,sizeof kb_note);
+    perf_solo=0;
+    for(k=0;k<NPART;k++)
+        render_half_request[k]=(uint8_t)(((p->performance>>k)&1u) &&
+            render_half_supported(trk[k].eng_req));
+    if(p->performance&0x8000u)trks_put(!!(p->performance&0x4000u));
+    for(k=0;k<NTRK;k++)
+        midi_live_rx[k]=(uint8_t)(k<3u?((p->performance>>(6u+2u*k))&3u):0u);
+#else
+    memset((void *)midi_live_rx,0,sizeof midi_live_rx);
 #endif
     memcpy(midi_rx,p->rx,sizeof p->rx);
     memcpy(midi_transpose,p->transpose,sizeof midi_transpose);

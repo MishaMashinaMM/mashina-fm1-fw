@@ -3,16 +3,16 @@
 name: MASHINA render optimization
 on:
   push:
-    branches: [polyphony-governor]
+    branches: [project-performance-recall]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: mashina-polyphony-governor-${{ github.ref }}
+  group: mashina-project-performance-recall-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
-    if: github.ref == 'refs/heads/polyphony-governor'
+    if: github.ref == 'refs/heads/project-performance-recall'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -35,14 +35,14 @@ jobs:
         run: |
           # build.sh already copies the current browser shell, substitutes
           # version placeholders and installs the browser assets.
-          MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1 MASHINA_EMU_BLE=1 EMU_VERSION=polyphony-governor EMU_PREVIEW=1 sh web/emu/build.sh
+          MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1 MASHINA_EMU_BLE=1 EMU_VERSION=project-performance-recall EMU_PREVIEW=1 sh web/emu/build.sh
           node web/emu/live-drums-wasm-test.mjs build/emu/felucca.wasm
           node tests/emu_lib96_test.mjs
           node tests/emu_ble_test.mjs
           EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
           # The previous build retains historical drum regressions only.
-          MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1 MASHINA_EMU_BLE=1 EMU_CFLAGS="-DMASHINA_SYNTH_ONLY=1 -DMASHINA_CLEAN_PREVIEW=1" EMU_VERSION=polyphony-governor EMU_PREVIEW=1 sh web/emu/build.sh
-          MASHINA_SYNTH_ONLY=1 MASHINA_CLEAN_PREVIEW=1 EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
+          MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1 MASHINA_EMU_BLE=1 EMU_CFLAGS="-DMASHINA_SYNTH_ONLY=1" EMU_VERSION=project-performance-recall EMU_PREVIEW=1 sh web/emu/build.sh
+          MASHINA_SYNTH_ONLY=1 EMU_PUBLIC_STORAGE=1 node tests/emu_final_factory_test.mjs
           node tests/synth_factory_catalog_test.mjs
       - name: Host synthesis, MIDI, persistence and EQ regressions
         run: |
@@ -152,11 +152,10 @@ jobs:
         env:
           AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
-          MASHINA_CLEAN_PREVIEW: "1"
         run: |
           set -o pipefail
           python3 tools/build.py --release 1.0 2>&1 | tee build-firmware.log
-          python3 tools/check_app_flash_headroom.py build/felucca.bin 4096
+          python3 tools/check_app_flash_headroom.py build/felucca.bin 16384
           mkdir -p build/host
           cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/factory_drum_export tests/factory_drum_export.c -lm
           build/host/factory_drum_export > build/host/factory-drum-records.json
@@ -170,8 +169,6 @@ jobs:
           node tests/lib96_clean_trial_test.mjs
           cc -O1 -w -DFELUCCA_LIB96=1 -DFELUCCA_PUBLIC_LAYOUT=1 -o build/host/lib96_clean_format_test tests/lib96_clean_format_test.c
           build/host/lib96_clean_format_test
-          grep -q 'CLEAN INSTALL TEST' build/site/webapp/installer/index.html
-          grep -q 'EVERY FLASH deletes all USER presets' build/site/webapp/installer/index.html
           python3 - <<'PY'
           import sys
           from pathlib import Path
@@ -182,7 +179,7 @@ jobs:
           PY
           cc -O2 tests/ldr_test.c -o build/host/ldr_test
           build/host/ldr_test build/untagged.fwsc build/felucca-1.0.fwsc 584336 clean
-          build/host/ldr_test build/felucca-1.0.fwsc build/felucca-1.0.fwsc 584336 clean-repeat
+          build/host/ldr_test build/felucca-1.0.fwsc build/felucca-1.0.fwsc 584336
           test -s build/site/web-library/factory-drum-records.json
           printf '%s\n' "$GITHUB_SHA" > build/site/firmware/SOURCE_COMMIT
           (cd build/site/firmware && sha256sum felucca-*.fwsc > SHA256SUMS)
@@ -201,7 +198,7 @@ jobs:
           from pathlib import Path
           for p in [Path('build/site/webapp/installer/index.html'), Path('build/site/webapp/installer-orange-v10/index.html')]:
               s=p.read_text(encoding='utf-8')
-              warning='<p style="border:1px solid #ff9900;padding:12px">DEVELOPMENT TEST ONLY — polyphony-governor. Back up all FM1 data before flashing. Not the public release.</p>'
+              warning='<p style="border:1px solid #ff9900;padding:12px">DEVELOPMENT TEST ONLY — project-performance-recall. Back up all FM1 data before flashing. Not the public release.</p>'
               assert '</body>' in s
               p.write_text(s.replace('</body>',warning+'</body>',1),encoding='utf-8')
           PY
@@ -209,11 +206,11 @@ jobs:
           cp -r build/site/. build/performance-preview/
           cp -r build/emu/. build/performance-preview/emu/
           printf '%s\n' "$GITHUB_SHA" > build/performance-preview/SOURCE_COMMIT
-          printf '%s\n' 'DESTRUCTIVE CLEAN INSTALL TEST: every flash resets USER, projects, settings, session and LIBRARY overrides. Factory LIBRARY remains. Back up before flashing, keep power on through initialization. Serve over local HTTP, not file://.' > build/performance-preview/READ-ME-FIRST.txt
+          printf '%s\n' 'DEVELOPMENT TEST: normal MASHINA update package. Back up all device data before flashing. New project records require this firmware or newer. Serve over local HTTP, not file://.' > build/performance-preview/READ-ME-FIRST.txt
       - name: Upload development emulator, installer and Web Library
         uses: actions/upload-artifact@v4
         with:
-          name: mashina-clean-install-preview
+          name: mashina-project-performance-preview
           path: build/performance-preview/
           if-no-files-found: error
           retention-days: 14
@@ -221,7 +218,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mashina-polyphony-governor-logs
+          name: mashina-project-performance-recall-logs
           path: |
             build-firmware.log
             build/felucca.symbols.txt

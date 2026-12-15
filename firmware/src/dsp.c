@@ -141,7 +141,7 @@ static __attribute__((noinline)) void tsvf_coef_half(tsvf_t *c,int32_t cut,int32
     }
     *c=entry->coef;
 }
-/* RAM-only per-track test setting; changed only while idle. */
+/* Per-track requested quality. Manual changes require idle; section recall stops voices first. */
 static uint8_t render_half_request[NPART];
 static inline int render_half_supported(uint32_t e)
 {

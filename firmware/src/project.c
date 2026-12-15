@@ -167,6 +167,9 @@ typedef struct {
     char lyr[NTRK][LYR_LEN];                   /* (0.8.5) VOICE's lyrics (sing.c lyr_txt): FUNC's 'L' 'Y' blocks, "" before */
     char name[PROJ_NAME_LEN];                  /* the project's name: upper-case ASCII 32..126, 0-padded; "" = none */
     uint8_t fixed_vel[NTRK];                   /* MPR settings v2: 0=OFF */
+#if MASHINA_RENDER_EXPERIMENT
+    uint16_t performance;                     /* MPR settings v5: saved render modes, track count, live RX */
+#endif
     uint32_t sum;
 } project_t;
 /* Historical FUN5/6 types are frozen, independent of today's P_COUNT/step_t. */
@@ -2136,6 +2139,15 @@ static void proj_fetch(uint32_t slot)
 }
 #endif
 
+#if MASHINA_RENDER_EXPERIMENT && defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+static uint16_t mpr_performance_capture(void)
+{
+    uint32_t v=0x8000u | (trk_live==NTRK?0x4000u:0u);
+    for(uint32_t k=0;k<NPART;k++)if(render_half_request[k])v|=1u<<k;
+    for(uint32_t k=0;k<3u;k++)v|=(uint32_t)(midi_live_rx[k]&3u)<<(6u+2u*k);
+    return (uint16_t)v;
+}
+#endif
 static void project_capture(project_t *p)
 {
     uint32_t i;
@@ -2148,6 +2160,10 @@ static void project_capture(project_t *p)
     for (i = 0; i < 3u; i++) p->eq_gain[i] = (int8_t)clamp(global_eq_gain[i], -15, 15);
     p->eq_on = (uint8_t)!!global_eq_on;
     p->eq_present = 1u;
+#if MASHINA_RENDER_EXPERIMENT && defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+    p->rsv=fx_quality_pack();
+    p->performance=mpr_performance_capture();
+#endif
     p->g[G_DJF] = motion_djf_value();                   /* (0.9.1) the knob's, not what its automation set */
     p->sel = song.sel;
     p->parts = NPART;
@@ -3225,7 +3241,6 @@ static void project_load(uint32_t slot)
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
     if(flash_ok && !mpr_slot_used(slot&3u))proj_fetch(slot);
     if(!mpr_live_load(slot&3u)) {
-        midi_live_split_reset();
         random_saved_live(slot);
     }
     return;
@@ -3518,6 +3533,10 @@ static uint32_t autosave_sig(void)
     h = as_mix(h, &global_eq_on, sizeof global_eq_on);
 #if MASHINA_RENDER_EXPERIMENT
     h=as_mix(h,fx_quality,sizeof fx_quality);
+#if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+    uint16_t performance=mpr_performance_capture();
+    h=as_mix(h,&performance,sizeof performance);
+#endif
 #endif
     h = as_mix(h, drum_midi_custom, sizeof drum_midi_custom);
     h = as_mix(h, drum_midi_note, sizeof drum_midi_note);
