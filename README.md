@@ -24,7 +24,7 @@ Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan 
 | **Performance monitor** | Hold PLAY to view all six tracks, voice activity and CPU load. Select a track with ALGORITHM; turn K1 left for FULL or right for 22K when the track is silent. Available for all ten engines, including VOICE with WORDS. Use FULL for the original sound or 22K for more playing headroom and a potentially different tonal character. SAVE PROJECT stores these choices alongside FX quality, EQ, track count, mutes, levels and MIDI routing for each A–D section. |
 | **Hands-on MIDI control** | 32 project-specific CC macros, MIDI Learn, sound variation/reset and live channel switching for T1–T3. |
 | **128 replaceable presets** | 32 USER (001–032) and 96 LIBRARY (033–128), with a complete melodic factory bank. MIDI Program Change 0–127. |
-| **8 projects × 4 sections (A–D)** | Each section references up to six preset slots and saves its independent performance settings. Recall A–D with REC + FX / SEL / ENV / LFO. |
+| **8 projects × 4 sections (A–D)** | Each section references up to six preset slots and saves its own mixer, MIDI routing, zones, tuning, CC macros, FX QUALITY, EQ, TRACKS (4/6), latched mutes and per-track FULL/22K modes. Recall A–D with REC + FX / SEL / ENV / LFO. |
 | **RESTORE LAST** | Resume your latest saved performance setup. Leave FM1 idle before powering off and save important sounds and projects explicitly. |
 | **Web Library** | Drag, multi-select, swap, rename and replace sounds and projects. Save collections or complete performance backups and restore them when needed. |
 | **Live interface** | High-contrast controls, bright active buttons and GLO + OCT− panic shortcut. USB MIDI identity: MASHINA. |
@@ -40,6 +40,8 @@ Open **GLO → MIX → EQ** to adjust LOW (50 Hz), MID (700 Hz) and HIGH (10 kHz
 ## Presets and projects
 
 The [Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/) lets you arrange the 32 USER and 96 LIBRARY sounds, import and export JSON collections, and manage eight projects with A–D sections. Many factory sounds are named after philosophers and thinkers.
+
+Each A–D section saves its own performance setup: preset references, track levels and pan, active track count (4/6), latched mutes and MIDI routing (GLO → MAP, including CC88–90 overrides), note/velocity zones, fixed velocity, transpose, fine tuning, note delay, CC macros, all four FX QUALITY settings (OFF / LITE / FULL), the three EQ gains and EQ ON/OFF, and each track's FULL/22K mode. LOAD and LIVE RECALL restore these settings together; momentary SOLO is not saved.
 
 Projects reference numbered sound slots rather than embedding edited sounds. Save sound edits to USER before saving a project. Replacing a referenced slot changes the sound in every project that uses it.
 

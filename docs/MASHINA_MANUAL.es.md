@@ -52,7 +52,7 @@ HOME sale del menú. **LEARN CLEAR** elimina asignaciones MIDI: confirmá solame
 
 **AUDIO OUT (K3 en SCREEN):** elegí **STEREO** para la salida estéreo normal o **MONO** para escuchar la mezcla de izquierda y derecha en ambos canales analógicos. El audio USB conserva su estéreo cuando está en ese modo. La selección se recuerda. Los controles activos tienen iluminación fija; ya no se ajusta el brillo LED.
 
-**RESTORE LAST (SYSTEM):** al activarlo, el FM1 recuerda la última configuración de interpretación que puede guardar, incluido mezclador, EQ, ruteo, afinación, tiempos y macros, cuando dejás de tocar y el equipo queda en reposo. Dale tiempo para guardar antes de apagarlo. Guardá los sonidos editados en USER y los proyectos importantes de forma explícita. No sustituye una copia completa.
+**RESTORE LAST (SYSTEM):** al activarlo, el FM1 recuerda la última configuración de interpretación que puede guardar, incluidos mezclador, EQ, FX QUALITY, TRACKS (4/6), mutes persistentes, ruteo MIDI, modos FULL/22K por pista, afinación, tiempos y macros, cuando dejás de tocar y el equipo queda en reposo. Dale tiempo para guardar antes de apagarlo. Guardá los sonidos editados en USER y los proyectos importantes de forma explícita. No sustituye una copia completa.
 
 
 ## 2. MIDI externo, mezclador y capas
@@ -238,7 +238,7 @@ Abrí **REC**. Cada proyecto guarda hasta **32 macros**. Para crear una: presion
 | CC86 | Aleatorización intensa |
 | CC87 | Restaurar parámetros del último sonido guardado |
 
-Para **CC88–90**, el valor **0–63 selecciona RX 2** y **64–127 RX 1**, desde cualquier canal MIDI entrante. No sobrescribe el canal guardado en el proyecto; cargar un proyecto restaura su RX.
+Para **CC88–90**, el valor **0–63 selecciona RX 2** y **64–127 RX 1**, desde cualquier canal MIDI entrante. Cambia el RX en vivo, no la asignación de canal base. SAVE PROJECT guarda el cambio en vivo actual; LOAD y LIVE RECALL restauran el ruteo guardado.
 
 Para **CC85–87**, utilizá **canal 13 para T1, 14 para T2, 15 para T3**. Un valor **64–127 ejecuta**, **0–63 rearma**. CC87 restaura parámetros sin cortar notas sostenidas si no cambió el motor.
 
@@ -246,7 +246,7 @@ Para **CC85–87**, utilizá **canal 13 para T1, 14 para T2, 15 para T3**. Un va
 
 Las barras verticales ecualizan **la mezcla final, incluidos los efectos**. K1 LOW, K2 MID y K3 HIGH (±15 dB); K4 ON/OFF. Guardá el proyecto.
 
-En **SAVE** guardá sonidos y proyectos. Un proyecto conserva pistas, canales MIDI, zonas, afinación, macros y efectos. **SAVE → LIBRARY → TOOLS** ofrece: **K1 INIT SOUND**, **K2 CLEAR SLOT** (borra permanentemente después de confirmar), **K3 NEW PROJECT** y **K4 CPU TEST**.
+En **SAVE** guardá sonidos y proyectos. Cada sección A–D conserva referencias a presets, mezcla, MIDI, zonas, afinación, tiempos, macros, FX QUALITY, EQ, ajustes de GLO → MAP y modos FULL/22K por pista. **SAVE → LIBRARY → TOOLS** ofrece: **K1 INIT SOUND**, **K2 CLEAR SLOT** (borra permanentemente después de confirmar), **K3 NEW PROJECT** y **K4 CPU TEST**.
 
 Para **Live Recall**, mantené presionado **REC**. Después tocá **FX, SEL, ENV o LFO** para cargar los proyectos **A, B, C o D**. Mantené REC otra vez para salir.
 
@@ -277,7 +277,7 @@ En **GLO → MIX → FX QUALITY**, K1 DIST, K2 CHORUS, K3 DELAY y K4 REVERB sele
 | K3 | **NEW PROJECT** — crear proyecto |
 | K4 | **CPU TEST** — prueba de CPU |
 
-El proyecto incluye asignaciones MIDI, zonas, afinación, macros, sonidos seleccionados y efectos. Al cargar otro proyecto sin guardar podés perder cambios.
+Cada sección guarda referencias a presets, mezcla, MIDI, zonas, afinación, tiempos, macros, FX QUALITY, EQ, ajustes de GLO → MAP y modos FULL/22K por pista. Al cargar otro proyecto sin guardar podés perder cambios.
 
 ### Live Recall
 
@@ -304,7 +304,7 @@ Elegí una pista y editá el sonido. Abrí **SAVE → USER** (SOUND). K1 elige 0
 Al guardar un proyecto, Tn: SAVE SOUND! indica cambios de sonido sin guardar en la pista n. Guardá el sonido primero; SAVE TO USER SLOT indica que el sonido LIBRARY editado debe guardarse en USER. Usá posiciones distintas para sonidos diferentes en cada proyecto. El mezclador, ruteo y otros ajustes del proyecto se guardan directamente.
 
 
-Cada proyecto tiene cuatro secciones, hasta seis referencias a presets numerados y ajustes independientes (MIDI, zonas, afinación, retardos, mezcla, efectos, macros). Los sonidos no se duplican en los proyectos: reemplazar un preset modifica todos los proyectos que lo referencian. Para conservar variantes, guardalas en posiciones USER distintas. No se guardan cambios de sonido sin guardar primero el preset. **REC (mantener) + FX / SEL / ENV / LFO** llama A / B / C / D del proyecto elegido. No se permite borrar USER si deja una referencia sin sonido.
+Cada proyecto tiene cuatro secciones, hasta seis referencias a presets numerados y ajustes independientes: niveles y panorama, TRACKS (4/6), mutes persistentes y enrutamiento MIDI (GLO → MAP, incluidos los cambios en vivo CC88–90), zonas de notas y velocidad, velocidad fija, transposición, afinación fina, retardo de notas, macros CC, los cuatro ajustes FX QUALITY (OFF / LITE / FULL), las tres ganancias de EQ y EQ ON/OFF, y el modo FULL/22K de cada pista. LOAD y LIVE RECALL restauran estos ajustes juntos. El SOLO momentáneo no se guarda. Los sonidos no se duplican en los proyectos: reemplazar un preset modifica todos los proyectos que lo referencian. Para conservar variantes, guardalas en posiciones USER distintas. No se guardan cambios de sonido sin guardar primero el preset. **REC (mantener) + FX / SEL / ENV / LFO** llama A / B / C / D del proyecto elegido. No se permite borrar USER si deja una referencia sin sonido.
 
 ### Biblioteca web y copias completas
 

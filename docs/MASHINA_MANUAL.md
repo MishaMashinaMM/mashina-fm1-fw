@@ -44,7 +44,7 @@ Use the displayed K knob to adjust a setting. HOME exits the menu. **LEARN CLEAR
 
 **AUDIO OUT (K3 on SCREEN):** choose **STEREO** for the normal stereo output or **MONO** to hear the combined left and right signals on both analog channels. USB audio stays stereo when using its stereo mode. The choice is remembered. Active controls use a fixed bright LED indication; LED glow is no longer adjustable.
 
-**RESTORE LAST (SYSTEM):** when enabled, FM1 remembers your latest eligible performance setup, including mixer, EQ, routing, tuning, timing and macros, after you stop playing and leave it idle. Give it time to save before switching off; it does not save every adjustment immediately. Save edited sounds to USER and save important projects explicitly. RESTORE LAST is not a substitute for a complete backup.
+**RESTORE LAST (SYSTEM):** when enabled, FM1 remembers your latest eligible performance setup, including mixer, EQ, FX QUALITY, TRACKS (4/6), latched mutes, MIDI routing, per-track FULL/22K modes, tuning, timing and macros, after you stop playing and leave it idle. Give it time to save before switching off; it does not save every adjustment immediately. Save edited sounds to USER and save important projects explicitly. RESTORE LAST is not a substitute for a complete backup.
 
 
 ## 2. External MIDI and the six-track mixer
@@ -188,7 +188,7 @@ These commands operate independently of the REC macro table:
 | **CC86** | Strongly randomize melodic sound parameters |
 | **CC87** | Restore the current sound as it was before CC85/86 |
 
-**CC88–90:** send value **0–63 for RX channel 2**, or **64–127 for RX channel 1**, on any incoming MIDI channel. This does not overwrite the project assignment. Loading a project restores the saved channels.
+**CC88–90:** send value **0–63 for RX channel 2**, or **64–127 for RX channel 1**, on any incoming MIDI channel. This changes the live RX override, not the underlying channel assignment. SAVE PROJECT remembers the current override; LOAD and LIVE RECALL restore the saved routing.
 
 **CC85–87:** use incoming **channel 13 for T1, 14 for T2, 15 for T3**. Send **64–127** to trigger; send **0–63** to re-arm the command. CC85/86 vary the **currently loaded sound** on the addressed track: factory presets, user presets and sounds loaded from projects all work, without first saving them. The first randomization captures the current settings; later variations use the same starting point. CC87 restores that starting sound without interrupting playing notes. Loading another preset or changing a sound engine establishes a new starting point. All melodic engines, including ATMOS, BRASS, INDUSTRIAL and FM6, are supported. Waveform and patch selectors remain protected.
 
@@ -213,7 +213,7 @@ Open **GLO → MIX → FX QUALITY**. K1 DIST, K2 CHORUS, K3 DELAY, K4 REVERB eac
 
 ### Saving and loading
 
-Use **SAVE** for edited sounds, project slots and the library. A project stores MIDI assignments, zones, tuning, macros, preset references and relevant effects. If you load a different project without saving, unsaved adjustments may be lost.
+Use **SAVE** for edited sounds, project slots and the library. Each A–D section stores preset references, mixer and MIDI settings, zones, tuning, timing and macros, plus FX QUALITY, EQ, GLO → MAP settings and per-track FULL/22K modes. If you load a different project without saving, unsaved adjustments may be lost.
 
 **SAVE → LIBRARY → TOOLS** provides four actions:
 
@@ -256,7 +256,7 @@ Select a track and edit its sound. Open **SAVE → USER** (SOUND group). K1 sele
 When saving a project, Tn: SAVE SOUND! means track n has unsaved sound edits. Save the sound first; SAVE TO USER SLOT means the edited LIBRARY sound must be saved to a USER slot. To use different sounds in different projects, use different preset slots. Mixer, routing and other project settings can be saved directly.
 
 
-Projects store references to the numbered presets rather than copies of sounds. Each of the eight projects has four sections, A–D, with up to six track references and independent performance settings (MIDI routing, zones, tuning, delays, mixer, effects, macros). Replacing a sound in a numbered position changes it wherever that position is referenced. Save an edited sound to USER before saving a project; unsaved sound edits are not embedded in the project. If you need two versions of a sound, save them to two distinct USER slots. **REC (hold) + FX / SEL / ENV / LFO** recalls A / B / C / D of the selected project. Clearing a referenced USER slot in Web Library is blocked if it would leave a missing sound.
+Projects store references to the numbered presets rather than copies of sounds. Each of the eight projects has four sections, A–D, with up to six track references and independent performance settings: track levels and pan, TRACKS (4/6), latched mutes and MIDI routing (GLO → MAP, including CC88–90 live routing), note/velocity zones, fixed velocity, transpose, fine tuning, note delay, CC macros, the four FX QUALITY settings (OFF / LITE / FULL), all three EQ gains and EQ ON/OFF, and FULL/22K mode for each track. LOAD and LIVE RECALL restore these settings together. Momentary SOLO is not saved. Replacing a sound in a numbered position changes it wherever that position is referenced. Save an edited sound to USER before saving a project; unsaved sound edits are not embedded in the project. If you need two versions of a sound, save them to two distinct USER slots. **REC (hold) + FX / SEL / ENV / LFO** recalls A / B / C / D of the selected project. Clearing a referenced USER slot in Web Library is blocked if it would leave a missing sound.
 
 ### Web Library: manage sounds, projects and complete performances
 
