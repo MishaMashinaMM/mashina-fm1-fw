@@ -2449,6 +2449,11 @@ static void ui_input_frame(void)
                 cm_delete = 0u;
                 ui.force = 1u;
             } else if (down) { cm_delete = 0u; ui.force = 1u; }
+            if(cm_pick>=cm_count)cm_pick=cm_count?cm_count-1u:0u;
+            /* Never let an encoder detent in the confirmation frame edit
+             * the next row or change the row selected on cancellation. */
+            enc_drop();
+            return;
         } else if (cm_wait == 1u) {
             if (down) { cm_wait = 0u; ui.force = 1u; }
         } else if (down && cm_count) {

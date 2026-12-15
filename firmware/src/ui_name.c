@@ -248,11 +248,11 @@ static void name_ok(void)
     }
     switch (nm.kind) {
     case NK_USER_SAVE:
-        up_ui_named(2, nm.slot, b);
+    case NK_USER_RENAME: {
+        int rc=up_ui_named(nm.kind==NK_USER_SAVE?2u:3u,nm.slot,b);
+        if(rc && rc!=3){ui.force=1;return;}
         break;
-    case NK_USER_RENAME:
-        up_ui_named(3, nm.slot, b);
-        break;
+    }
     case NK_PROJ_SAVE:
         /* MPR1 refuses active tracks without preset references and any
          * edited-but-unsaved sound. Do not dismiss the NAME editor after a
@@ -380,7 +380,9 @@ static void nm_draw_panel(void)
     char b[24];
     felucca_dbg.stage=0x33u; /* NAME panel */
     cv_begin(240, NM_GRAPH_H, RGB(0,0,0));
+#if !MASHINA_SYNTH_ONLY
     dlg_card(4, 0, 232, NM_GRAPH_H, T_BG);
+#endif
     cv_bg = RGB(0,0,0);
     nm_title(b);
     cv_text(10, 6 - AF_X_CAP_Y, &AF_X, b, T_THEME);
@@ -447,6 +449,10 @@ static void nm_draw_panel(void)
 static void nm_draw_foot(void)
 {
     const int lyric = nm.kind == NK_LYRIC;
+#if MASHINA_SYNTH_ONLY
+    action_screen_footer("OCT- CANCEL",lyric?"OCT+ SET":
+        nm.kind==NK_USER_SAVE || nm.kind==NK_PROJ_SAVE?"OCT+ SAVE":"OCT+ WRITE");
+#else
     const char *section = lyric ? "EDIT" : "SAVE";
     const char *group = lyric ? "WORDS" :
                         nm.kind == NK_USER_SAVE || nm.kind == NK_USER_RENAME ? "SOUND" : "PROJECT";
@@ -459,6 +465,7 @@ static void nm_draw_foot(void)
     cv_text(117, 1, &AF_S, state, T_VALUE);
     cv_text_r(237, 1, &AF_S, "OCT-", T_VALUE, T_BG);
     cv_blit(0, 222);
+#endif
 }
 static void name_draw(void)
 {
@@ -467,6 +474,9 @@ static void name_draw(void)
     uint32_t sig = fnv(fnv(2166136261u, st, sizeof st), nm.s, sizeof nm.s) + ux.gen * 7919u +
                    (uint32_t)transport_busy() * 104729u;
     if (ui.force) {
+#if MASHINA_SYNTH_ONLY
+        action_screen_begin();
+#else
         const int16_t R[6][4] = {{CARD_X(0), NM_CARD_Y, CARD_W, LZ_CARD_H},
                                   {CARD_X(1), NM_CARD_Y, CARD_W, LZ_CARD_H},
                                   {CARD_X(2), NM_CARD_Y, CARD_W, LZ_CARD_H},
@@ -474,9 +484,19 @@ static void name_draw(void)
                                   {0, NM_GRAPH_Y, 240, NM_GRAPH_H},
                                   {0, 222, 240, 18}};
         fill_around(R, 6);  /* clear the former NOTICE/DICE/NAME tab area */
+#endif
         nm.sig = ~sig;
     }
+#if MASHINA_SYNTH_ONLY
+    {
+        char title[24];
+        nm_title(title);
+        action_screen_header(title,ui.msg_t?ui.msg:
+            nm.kind!=NK_LYRIC && transport_busy()?"STOP TO SAVE":"K1 CURSOR / K2 CHAR");
+    }
+#else
     draw_head();
+#endif
     if (sig != nm.sig) {
         nm.sig = sig;
         nm_draw_field();

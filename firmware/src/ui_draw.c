@@ -2510,12 +2510,83 @@ static void dlg_button(int32_t x, int32_t y, int32_t w, const char *k, const cha
     cv_text_on(x + 6, y + 16 - AF_M_CAP_Y, &AF_M, a, yes ? T_ACCENT : T_TEXT, bg);
     cv_rect(x + 6, y + 30, w - 12, yes ? 2 : 1, yes ? T_ACCENT : T_LINE);
 }
+#if MASHINA_SYNTH_ONLY
+/* A standalone action screen, not a layer over the page. All canvases
+ * fit CV_MAX; no clipped/recursive LCD transfers or rounded fills.
+ * The origin remains in ui.page/home/nav memory; returning uses ui.force. */
+static void action_screen_begin(void)
+{
+    scr_holes(0,0);
+    cv_oy=0;cv_halo=0;cv_scroll=0;
+    lcd_fill(0,0,240,240,T_BG);
+    ui.head_sig=~0u;
+}
+static void action_screen_header(const char *title,const char *detail)
+{
+    static uint32_t last;
+    uint32_t sig=str_hash(str_hash(2166136261u,title),detail);
+    sig^=(uint32_t)batt_shown()*7777u+head_load()*13131u+
+         (uint32_t)!!song.rec*31u+ux.gen*7919u;
+    if(!ui.force && last==sig)return;
+    last=sig;
+    cv_begin(240,24,T_BG);
+    cv_text_in(5,0,190,&AF_S,title,T_VALUE,T_BG);
+    draw_load(HEAD_LOAD_X);draw_battery(HEAD_BAT_X);
+    cv_text_in(5,12,detail[0]&&song.rec?205:230,&AF_X,detail,T_MID,T_BG);
+    if(song.rec)cv_text_r(235,12,&AF_X,"REC",T_REC,T_BG);
+    cv_rect(0,23,240,1,T_LINE);
+    cv_blit(0,0);
+}
+static void action_screen_footer(const char *no,const char *yes)
+{
+    cv_begin(240,18,T_BG);
+    cv_rect(3,0,114,1,T_LINE);
+    cv_rect(123,0,114,1,T_VALUE);
+    cv_text_in(3,2,114,&AF_S,no,T_TEXT,T_BG);
+    cv_text_in(123,2,114,&AF_S,yes,T_VALUE,T_BG);
+    cv_blit(0,222);
+}
+static void action_question(const char *question,const char *detail,
+                            const char *no,const char *yes)
+{
+    const aafont_t *tf=text_w(&AF_M,question)>224?&AF_S:&AF_M;
+    cv_begin(240,150,T_BG);
+    cv_text_in(8,40,224,tf,question,T_TEXT,T_BG);
+    cv_text_in(8,70,224,&AF_S,detail,T_MID,T_BG);
+    cv_blit(0,42);
+    action_screen_footer(no,yes);
+}
+static const char *confirm_screen_title(void)
+{
+    switch(ui.confirm){
+    case CF_OVR_PROJ:return "SAVE PROJECT";
+    case CF_OVR_USER:return "SAVE USER PRESET";
+    case CF_ERASE_USER:return "ERASE USER PRESET";
+    case CF_CLEAR_SLOT:return "CLEAR PROJECT SLOT";
+    case CF_INIT_SYS:return "NEW PROJECT";
+    case CF_INIT_SOUND:return "INITIALIZE SOUND";
+    case CF_RECALL_SOUND:return "RECALL SOUND";
+    case CF_CPU_TEST:return "CPU TEST";
+    default:return "CONFIRM";
+    }
+}
+#endif
 static void draw_confirm(void)
 {
     char a[24], b[32];
     const aafont_t *tf = &AF_M;
     int dk = ui.confirm >= CF_DICE_SOUND && ui.confirm <= CF_DICE_FX;
     confirm_text(a, b);
+#if MASHINA_SYNTH_ONLY
+    if(!dk){
+        felucca_dbg.stage=0x31u;
+        action_screen_begin();
+        action_screen_header(confirm_screen_title(),"CONFIRM ACTION");
+        action_question(a,b,ui.confirm==CF_MUT_BACK?"OCT- KEEP":"OCT- CANCEL",
+                        ui.confirm==CF_MUT_BACK?"OCT+ BACK":"OCT+ YES");
+        return;
+    }
+#endif
     if(dlg_save_overwrite()){
         felucca_dbg.stage=0x31u; /* SAVE overwrite drawing, not storage */
         lcd_fill(0,H_HEAD,240,240-H_HEAD,T_BG);
@@ -2643,7 +2714,11 @@ static int dlg_notice(void)
 {
     /* Static overwrite confirmation: no simultaneous page rendering or
      * clipped LCD transfers underneath the modal. */
+#if MASHINA_SYNTH_ONLY
+    return 0; /* Every production confirmation owns the entire screen. */
+#else
     return dlg_on() && !dlg_save_overwrite() && !(ui.confirm >= CF_DICE_SOUND && ui.confirm <= CF_DICE_FX) && !ui.uboot && !ui.menu && !name_on();
+#endif
 }
 static void ui_draw_body(uint32_t counting);
 static void ui_draw_page(uint32_t counting)
@@ -2746,8 +2821,11 @@ static void draw_cc_macros(void)
     lcd_fill(0, 0, 240, 240, T_BG);
     cv_begin(240, 40, T_BG);
     cv_text(6, CAP_IN(M, 24), &AF_M, "MIDI CC MACROS", T_TEXT);
+#if !MASHINA_SYNTH_ONLY
     if (cm_delete) cv_text(6, 30 + CAP_IN(S, 10), &AF_S, "DELETE? OCT+ YES  OCT- NO", T_ACCENT);
-    else if (cm_wait == 1u) cv_text(6, 30 + CAP_IN(S, 10), &AF_S, "SEND CC FROM CONTROLLER", T_ACCENT);
+    else
+#endif
+    if (cm_wait == 1u) cv_text(6, 30 + CAP_IN(S, 10), &AF_S, "SEND CC FROM CONTROLLER", T_ACCENT);
     else cv_text(6, 30 + CAP_IN(S, 10), &AF_S, "SELECT ROW / ALGO ON-OFF", T_ACCENT);
     cv_blit(0, 0);
     cv_begin(240, 16, T_BG);
@@ -3383,6 +3461,24 @@ static void ui_draw_body(uint32_t counting)
     }
 #endif
     if (cm_ui_open && !ui.menu) {
+#if MASHINA_SYNTH_ONLY
+        if(cm_delete && cm_pick<cm_count){
+            if(ui.force || !cc_delete_old){
+                char detail[32]="CC ";
+                fmt_int(detail+3,cm_rows[cm_pick][0]);
+                str_cpy(detail+str_len(detail)," / CH ",sizeof detail-str_len(detail));
+                fmt_int(detail+str_len(detail),(cm_rows[cm_pick][1]&15u)+1u);
+                felucca_dbg.stage=0x31u;
+                action_screen_begin();
+                action_screen_header("DELETE CC MACRO","CONFIRM ACTION");
+                action_question("DELETE SELECTED MACRO?",detail,"OCT- CANCEL","OCT+ DELETE");
+            }else action_screen_header("DELETE CC MACRO","CONFIRM ACTION");
+            ui.force=0;
+            cc_delete_old=1u;
+            cc_open=0u; /* restore all table rows on return */
+            return;
+        }
+#endif
         uint32_t first = (cm_pick / 6u) * 6u, changed = 0u;
         uint32_t masks[6] = {0u};
         int full = !cc_open || first != cc_first_old || cm_count != cc_count_old ||
@@ -3479,7 +3575,13 @@ static void ui_draw_body(uint32_t counting)
             draw_confirm();
             ui.force = 0;
         }
-        draw_head();                                    /* recording remains visible over confirmations */
+#if MASHINA_SYNTH_ONLY
+        if(!(ui.confirm>=CF_DICE_SOUND && ui.confirm<=CF_DICE_FX)){
+            action_screen_header(confirm_screen_title(),"CONFIRM ACTION");
+            return;
+        }
+#endif
+        draw_head();                                    /* legacy DICE preview */
         return;
     }
     if (name_on()) {                                    /* NAME: a user preset's or a project's (ui_name.c) */

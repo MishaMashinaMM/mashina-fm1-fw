@@ -570,25 +570,25 @@ static uint32_t up_rank(uint32_t slot)         /* used slots before it */
 }
 
 /* SAVE > USER page actions, with the message in the top bar. name: the save's or the rename's (0 or "": automatic) */
-static void up_ui_named(uint32_t op, uint32_t k, const char *name)   /* 0 load, 1 erase, 2 save, 3 rename */
+static int up_ui_named(uint32_t op, uint32_t k, const char *name)   /* 0 load, 1 erase, 2 save, 3 rename */
 {
     char l[4];
     int rc;
     up_slot_label(l, k);
     if ((op < 2u || op == 3u) && !up_used(k)) {
         ui_message("EMPTY SLOT");
-        return;
+        return 1;
     }
     if (op && (song.playing || chain_busy() || transport_req == 1u)) {    /* (up_put refuses too) */
         ui_message("STOP TO SAVE");
-        return;
+        return 2;
     }
     if (op == 0u) {
         up_load(k);
         if (up_has_pat(k))                              /* SEQ > PATTERNS starts at its pattern */
             ui.ppick = (uint8_t)(NPATTERNS + up_pat_rank(k));
         ui_say("LOADED ", l);
-        return;
+        return 0;
     }
     rc = op == 1u ? up_put(k, 0) : op == 3u ? up_rename(k, name) : up_store(k, name);
     if (rc == 3)
@@ -598,6 +598,7 @@ static void up_ui_named(uint32_t op, uint32_t k, const char *name)   /* 0 load, 
     else
         ui_say(op == 1u ? "ERASED " : op == 3u ? "RENAMED " : "SAVED ", l);
     ui.force = 1;
+    return rc;
 }
-static void up_ui(uint32_t op, uint32_t k) { up_ui_named(op, k, 0); }
+static void up_ui(uint32_t op, uint32_t k) { (void)up_ui_named(op, k, 0); }
 #endif
