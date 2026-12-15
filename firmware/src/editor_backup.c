@@ -179,7 +179,9 @@ static uint32_t ed_bk_commit(void)
         if(!ed_bk_len)memset(raw,0,MPR_MAX_RECORD);
         if(mprs_save(song_id*4u+section,raw))return 4;
         if(song_id==song_cur){
+            mpr_meta_invalidate(section);
             memcpy(proj_slot[section].raw,raw,MPR_MAX_RECORD);
+            proj_wire_gen++;
             if(proj_cur==section)proj_cur=PROJ_NO_SLOT;
         }
         sync_reload=1;ui.force=1;

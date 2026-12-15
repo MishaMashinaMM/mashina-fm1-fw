@@ -79,19 +79,29 @@ static int mpr_encode(uint8_t out[MPR_MAX_RECORD], uint32_t section,
     mpr_u32(out+28,mpr_crc(out,size));
     return (int)(MPR_HEADER+size);
 }
+/* Read-only validation, also used by live recall to decode directly from
+ * the immutable record instead of copying it through the flash scratch. */
+static int mpr_validate(const uint8_t *in,uint32_t length,uint32_t *size)
+{
+    if(!in || !size || length<MPR_HEADER ||
+       mpr_get32(in)!=MPR_MAGIC || in[4]!=MPR_VERSION || in[5]>3u ||
+       in[26] || in[27] || !mpr_name_valid(in+14))return 0;
+    uint32_t n=(uint32_t)in[6]|((uint32_t)in[7]<<8);
+    if(n>MPR_MAX_SETTINGS || length!=MPR_HEADER+n ||
+       mpr_get32(in+28)!=mpr_crc(in,n))return 0;
+    for(uint32_t i=0;i<MPR_TRACKS;i++)
+        if(in[8+i]>=MPR_PRESETS && in[8+i]!=MPR_EMPTY)return 0;
+    *size=n;
+    return 1;
+}
 static int mpr_decode(const uint8_t *in, uint32_t length,
                       uint32_t *section, uint8_t refs[MPR_TRACKS],
                       uint8_t name[MPR_NAME], uint8_t *settings, uint32_t max,
                       uint32_t *settings_len)
 {
-    if(!in || !section || !refs || !name || !settings_len || length<MPR_HEADER ||
-       mpr_get32(in)!=MPR_MAGIC || in[4]!=MPR_VERSION || in[5]>3u ||
-       in[26] || in[27] || !mpr_name_valid(in+14))return 0;
-    uint32_t n=(uint32_t)in[6]|((uint32_t)in[7]<<8);
-    if(n>MPR_MAX_SETTINGS || n>max || length!=MPR_HEADER+n ||
-       (n && !settings) || mpr_get32(in+28)!=mpr_crc(in,n))return 0;
-    for(uint32_t i=0;i<MPR_TRACKS;i++)
-        if(in[8+i]>=MPR_PRESETS && in[8+i]!=MPR_EMPTY)return 0;
+    uint32_t n;
+    if(!section || !refs || !name || !settings_len ||
+       !mpr_validate(in,length,&n) || n>max || (n && !settings))return 0;
     /* No partial output on invalid records. */
     *section=in[5];
     memcpy(refs,in+8,MPR_TRACKS);

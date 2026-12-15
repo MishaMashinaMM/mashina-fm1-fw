@@ -2077,6 +2077,9 @@ static union {                               /* serialized main-loop work; no re
 } proj_wire_u __attribute__((section(".pool")));   /* (0.8.4: in the pool, was .bss; main loop only) */
 #define proj_wire (proj_wire_u.s)
 static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
+#if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+static void mpr_meta_invalidate(uint32_t section);
+#endif
 
 static void proj_steps(step_t *s, uint32_t e)   /* a loaded sequence (engine e's) stays inside its fixed fields */
 {
@@ -2117,6 +2120,7 @@ static void proj_fetch(uint32_t slot)
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
     /* The new bank contains two MPR1 project sections per redundant sector.
      * A blank/corrupt section is never interpreted as an old FUN snapshot. */
+    mpr_meta_invalidate(slot&3u);
     memset(proj_slot[slot & 3u].raw,0,MPR_MAX_RECORD);
     if(mprs_load((uint32_t)song_cur*4u+(slot&3u),
                  proj_slot[slot&3u].raw))

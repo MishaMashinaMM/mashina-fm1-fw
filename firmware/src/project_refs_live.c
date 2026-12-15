@@ -70,44 +70,132 @@ static uint32_t mpr_global_section(uint32_t section)
 {
     return (uint32_t)song_cur*4u+(section&3u);
 }
+/* Project operations are main-loop owned. A busy flag prevents accidental
+ * re-entry through UI/editor helpers; it is not an ISR or cross-core mutex.
+ * Stage breadcrumbs survive in ABOUT after a reset. */
+enum {
+    DBG_MPR_SAVE=0x40, DBG_MPR_LOAD=0x41, DBG_MPR_VALIDATE=0x42,
+    DBG_MPR_ZERO=0x43, DBG_MPR_DECODE=0x44, DBG_MPR_CAPTURE=0x45,
+    DBG_MPR_APPLY=0x46, DBG_MPR_COMMIT=0x47, DBG_MPR_META=0x48,
+    DBG_MPR_OTHER=0x49, DBG_MPR_PRESETS=0x4A
+};
+static uint8_t mpr_busy;
+static uint32_t mpr_stage(uint32_t stage)
+{
+#if defined(FM1_IRQ_TARGET)
+    uint32_t old=felucca_dbg.stage;
+    felucca_dbg.stage=stage;
+    return old;
+#else
+    (void)stage;return 0;
+#endif
+}
+static int mpr_enter(uint32_t stage,uint32_t *old)
+{
+    if(mpr_busy)return 0;
+    mpr_busy=1;
+    *old=mpr_stage(stage);
+    return 1;
+}
+static void mpr_leave(uint32_t old)
+{
+    mpr_stage(old);
+    mpr_busy=0;
+}
+/* Stop new audio ISR dispatch, then drain an already outstanding worker job.
+ * Never hold this guard over flash I/O, preset loading or LCD transfers:
+ * those paths own their own IRQ and flash parking windows. */
+static uint32_t mpr_audio_guard(void)
+{
+    uint32_t f=motion_guard();
+#ifdef FL_PARK
+    FL_PARK();
+#endif
+#ifdef FL_LED_QUIET
+    FL_LED_QUIET();
+#endif
+    return f;
+}
 static int mpr_open_blob(const uint8_t *r,uint32_t section,
                          uint8_t refs[NTRK],uint8_t name[PROJ_NAME_LEN],
                          project_t *p)
 {
-    uint32_t version_section=0,n=0,len;
+    uint32_t n=0,len;
     if(!r || section>=4u ||
-       mpr_get32(r)!=MPR_MAGIC || r[4]!=MPR_VERSION)return 0;
+       mpr_get32(r)!=MPR_MAGIC || r[4]!=MPR_VERSION || r[5]!=section)return 0;
     len=MPR_HEADER+((uint32_t)r[6]|((uint32_t)r[7]<<8));
     if(len>MPR_MAX_RECORD)return 0;
-    /* Backup records are fixed 1824 bytes and zero-padded. Ensure a stale
-     * or malicious hidden tail can never survive an import unnoticed. */
+    /* The fixed-size record must be zero-padded after its payload. */
     for(uint32_t i=len;i<MPR_MAX_RECORD;i++)
         if(r[i])return 0;
-    if(!mpr_decode(r,len,&version_section,refs,name,st_buf,
-                   MPR_MAX_SETTINGS,&n) || version_section!=section)return 0;
-    project_t *q=p?p:&proj_scratch;
-    memset(q,0,sizeof *q);
-    if(!mpr_project_settings_decode(q,st_buf,n))return 0;
-    q->magic=PROJ_MAGIC;q->size=sizeof *q;
-    memcpy(q->name,name,PROJ_NAME_LEN);
-    q->sum=proj_sum(q);
-    return 1;
+    uint32_t old=mpr_stage(DBG_MPR_VALIDATE),f=mpr_audio_guard();
+    int ok=0;
+    if(mpr_validate(r,len,&n)){
+        project_t *q=p?p:&proj_scratch;
+        mpr_stage(DBG_MPR_ZERO);
+        memset(q,0,sizeof *q);
+        mpr_stage(DBG_MPR_DECODE);
+        if(mpr_project_settings_decode(q,r+MPR_HEADER,n)){
+            memcpy(refs,r+8,NTRK);
+            memcpy(name,r+14,PROJ_NAME_LEN);
+            q->magic=PROJ_MAGIC;q->size=sizeof *q;
+            memcpy(q->name,name,PROJ_NAME_LEN);
+            q->sum=proj_sum(q);
+            ok=1;
+        }
+    }
+    motion_unguard(f);
+    mpr_stage(old);
+    return ok;
+}
+/* Keep only metadata, never a second full project_t. Compare the complete
+ * header (including CRC) to catch retained-slot resets and song switches;
+ * explicit invalidation covers known writes even if the header is identical.
+ * Actual LOAD and import always validate the full record again. */
+static struct {
+    uint8_t header[MPR_HEADER],known,valid,owner;
+} mpr_meta[4];
+static void mpr_meta_invalidate(uint32_t section)
+{
+    if(section<4u)mpr_meta[section].known=0;
+}
+static void mpr_meta_set(uint32_t section,int valid)
+{
+    memcpy(mpr_meta[section].header,proj_slot[section].raw,MPR_HEADER);
+    mpr_meta[section].owner=song_cur;
+    mpr_meta[section].valid=(uint8_t)!!valid;
+    mpr_meta[section].known=1;
 }
 static int mpr_cached(uint32_t section,uint8_t refs[NTRK],
                       uint8_t name[PROJ_NAME_LEN],project_t *p)
 {
     if(section>=4u)return 0;
-    return mpr_open_blob(proj_slot[section].raw,section,refs,name,p);
+    int ok=mpr_open_blob(proj_slot[section].raw,section,refs,name,p);
+    mpr_meta_set(section,ok);
+    return ok;
 }
 static int mpr_slot_used(uint32_t section)
 {
+    if(section>=4u)return 0;
+    if(mpr_meta[section].known && mpr_meta[section].owner==song_cur &&
+       !memcmp(mpr_meta[section].header,proj_slot[section].raw,MPR_HEADER))
+        return mpr_meta[section].valid;
+    /* A metadata miss must not replace a live transaction's scratch. */
+    if(mpr_busy)return 0;
     uint8_t refs[NTRK],name[PROJ_NAME_LEN];
-    return mpr_cached(section,refs,name,0);
+    uint32_t old;
+    if(!mpr_enter(DBG_MPR_META,&old))return 0;
+    int ok=mpr_cached(section,refs,name,0);
+    mpr_leave(old);
+    return ok;
 }
 static int mpr_pack_live(const project_t *p,uint32_t section,
                          const uint8_t refs[NTRK],const uint8_t name[PROJ_NAME_LEN])
 {
     uint8_t *r=proj_wire_u.raw;
+    /* Invalidate any chunked editor transfer BEFORE reusing its wire buffer,
+     * including when encoding or flash commit subsequently fails. */
+    proj_wire_gen++;
     uint32_t n=mpr_project_settings_encode(p,r+MPR_HEADER,MPR_MAX_SETTINGS);
     int len;
     if(!n)return 0;
@@ -120,13 +208,19 @@ static int mpr_pack_live(const project_t *p,uint32_t section,
 static int mpr_commit(uint32_t section)
 {
     if(section>=4u)return 2;
+    uint32_t old=mpr_stage(DBG_MPR_COMMIT);
 #if FELUCCA_FLASH && FELUCCA_PROJECT_REFS_WRITE
-    if(flash_ok && mprs_save(mpr_global_section(section),proj_wire_u.raw))
-        return 2;
+    if(flash_ok && mprs_save(mpr_global_section(section),proj_wire_u.raw)){
+        mpr_stage(old);return 2;
+    }
 #endif
     /* On write-locked builds this is intentionally RAM-only (no persistence). */
+    mpr_meta_invalidate(section);
     memcpy(proj_slot[section].raw,proj_wire_u.raw,MPR_MAX_RECORD);
     proj_wire_gen++;
+    /* Packed settings were already validated by the encoder; the next
+     * metadata miss performs a full semantic validation before caching. */
+    mpr_stage(old);
     return 0;
 }
 /* Capture just the MPR1 fields, not the legacy full sound/step snapshot.
@@ -135,11 +229,8 @@ static int mpr_commit(uint32_t section)
 static void mpr_capture_settings(project_t *p)
 {
     uint32_t i,k;
+    uint32_t old=mpr_stage(DBG_MPR_CAPTURE),f=mpr_audio_guard();
     memset(p,0,sizeof *p);
-    uint32_t f=motion_guard();
-#ifdef FL_LED_QUIET
-    FL_LED_QUIET();
-#endif
     for(i=0;i<G_COUNT;i++)p->g[i]=song.g[i];
     p->g[G_DJF]=motion_djf_value();
     p->sel=song.sel;
@@ -188,10 +279,11 @@ static void mpr_capture_settings(project_t *p)
     memcpy(p->macro,macro_v,sizeof p->macro);
     for(k=0;k<NTRK;k++)memcpy(p->lyr[k],lyr_get(k),LYR_LEN);
     motion_unguard(f);
+    mpr_stage(old);
 }
 /* A non-destructive, byte-exact view of the current *unsaved* performance:
  * the existing backup command's ID 0. It never commits to a project slot. */
-static int mpr_capture_unsaved(uint32_t section)
+static int mpr_capture_unsaved_impl(uint32_t section)
 {
     uint8_t refs[NTRK],name[PROJ_NAME_LEN]={0};
     if(section>=4u || transport_busy())return 0;
@@ -212,7 +304,7 @@ static int mpr_capture_unsaved(uint32_t section)
     mpr_capture_settings(&proj_scratch);
     return mpr_pack_live(&proj_scratch,section,refs,name);
 }
-static int mpr_live_save(uint32_t section,const char *rename)
+static int mpr_live_save_impl(uint32_t section,const char *rename)
 {
     uint8_t refs[NTRK],name[PROJ_NAME_LEN]={0};
     project_t *p=&proj_scratch;
@@ -264,9 +356,10 @@ static int mpr_live_save(uint32_t section,const char *rename)
 #endif
     return 0;
 }
-static int mpr_live_clear(uint32_t section)
+static int mpr_live_clear_impl(uint32_t section)
 {
     if(section>=4u || transport_busy())return 1;
+    proj_wire_gen++;
     memset(proj_wire_u.raw,0,MPR_MAX_RECORD);
     if(mpr_commit(section)){ui_message("CLEAR ERROR");return 1;}
     live.dirty&=(uint8_t)~(1u<<section);
@@ -277,14 +370,13 @@ static int mpr_live_clear(uint32_t section)
 }
 static int mpr_live_name(uint32_t section,char *out)
 {
-    uint8_t refs[NTRK],name[PROJ_NAME_LEN];
     out[0]=0;
-    if(!mpr_cached(section,refs,name,0))return 0;
-    memcpy(out,name,PROJ_NAME_LEN);
+    if(!mpr_slot_used(section))return 0;
+    memcpy(out,mpr_meta[section].header+14,PROJ_NAME_LEN);
     out[PROJ_NAME_LEN]=0;
     return 1;
 }
-static int mpr_live_rename(uint32_t section,const char *new_name)
+static int mpr_live_rename_impl(uint32_t section,const char *new_name)
 {
     project_t *p=&proj_scratch;
     uint8_t refs[NTRK],name[PROJ_NAME_LEN]={0};
@@ -313,10 +405,7 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
     transport_req=0;
     for(k=0;k<NTRK;k++)
         lyr_set(k,p->lyr[k]);
-    fm1_irq_off();
-#ifdef FL_LED_QUIET
-    FL_LED_QUIET();
-#endif
+    uint32_t old=mpr_stage(DBG_MPR_APPLY),f=mpr_audio_guard();
     for(i=0;i<3u;i++)global_eq_gain[i]=p->eq_gain[i];
     global_eq_on=p->eq_on;
 #if MASHINA_RENDER_EXPERIMENT
@@ -388,19 +477,23 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
         if(refs[k]==MPR_EMPTY)t->p[P_MUTE]=1; /* no stale sound from prior section */
     }
     song.sel=p->sel;
-    fm1_irq_on();
+    motion_unguard(f);
+    mpr_stage(old);
     lfo_fade_restart((1u<<NTRK)-1u);
     sync_reload=1;
     ui.force=1;
 }
-static int mpr_live_load(uint32_t section)
+static int mpr_live_load_impl(uint32_t section)
 {
     project_t *p=&proj_scratch;
     uint8_t refs[NTRK],name[PROJ_NAME_LEN];
     if(!mpr_cached(section,refs,name,p)){
         ui_message("EMPTY OR BAD SECTION");return 1;
     }
-    if(project_references_load_all(refs)){
+    uint32_t old=mpr_stage(DBG_MPR_PRESETS);
+    int rc=project_references_load_all(refs);
+    mpr_stage(old);
+    if(rc){
         ui_message("MISSING OR BAD PRESET");return 1;
     }
     mpr_apply_project_settings(p,refs);
@@ -413,13 +506,16 @@ static int mpr_live_load(uint32_t section)
 }
 /* Restore backup ID 0 into the current live performance, without changing
  * any of the eight projects' 32 stored sections. Must be done AFTER presets. */
-static int mpr_restore_unsaved(const uint8_t raw[MPR_MAX_RECORD])
+static int mpr_restore_unsaved_impl(const uint8_t raw[MPR_MAX_RECORD])
 {
     uint8_t refs[NTRK],name[PROJ_NAME_LEN];
     uint32_t section=raw?raw[5]:4u;
     if(section>=4u || !mpr_open_blob(raw,section,refs,name,&proj_scratch))
         return 1;
-    if(project_references_load_all(refs))return 1;
+    uint32_t old=mpr_stage(DBG_MPR_PRESETS);
+    int rc=project_references_load_all(refs);
+    mpr_stage(old);
+    if(rc)return 1;
     mpr_apply_project_settings(&proj_scratch,refs);
     memcpy(proj_name,name,PROJ_NAME_LEN);
     proj_name[PROJ_NAME_LEN]=0;
@@ -427,10 +523,73 @@ static int mpr_restore_unsaved(const uint8_t raw[MPR_MAX_RECORD])
     ui.force=1;
     return 0;
 }
-static int mpr_live_recall_sound(uint32_t section,uint32_t track)
+static int mpr_live_recall_sound_impl(uint32_t section,uint32_t track)
 {
     uint8_t refs[NTRK],name[PROJ_NAME_LEN];
     if(track>=NTRK || !mpr_cached(section,refs,name,0) ||
        refs[track]==MPR_EMPTY)return 1;
     return project_reference_load(track,refs[track]);
+}
+
+static int mpr_capture_unsaved(uint32_t section)
+{
+    uint32_t old;
+    if(!mpr_enter(DBG_MPR_CAPTURE,&old))return 0;
+    int rc=mpr_capture_unsaved_impl(section);
+    mpr_leave(old);
+    return rc;
+}
+
+static int mpr_live_save(uint32_t section,const char *rename)
+{
+    uint32_t old;
+    if(!mpr_enter(DBG_MPR_SAVE,&old))return 2;
+    int rc=mpr_live_save_impl(section,rename);
+    mpr_leave(old);
+    return rc;
+}
+
+static int mpr_live_clear(uint32_t section)
+{
+    uint32_t old;
+    if(!mpr_enter(DBG_MPR_OTHER,&old))return 1;
+    int rc=mpr_live_clear_impl(section);
+    mpr_leave(old);
+    return rc;
+}
+
+static int mpr_live_rename(uint32_t section,const char *new_name)
+{
+    uint32_t old;
+    if(!mpr_enter(DBG_MPR_OTHER,&old))return 1;
+    int rc=mpr_live_rename_impl(section,new_name);
+    mpr_leave(old);
+    return rc;
+}
+
+static int mpr_live_load(uint32_t section)
+{
+    uint32_t old;
+    if(!mpr_enter(DBG_MPR_LOAD,&old))return 1;
+    int rc=mpr_live_load_impl(section);
+    mpr_leave(old);
+    return rc;
+}
+
+static int mpr_restore_unsaved(const uint8_t raw[MPR_MAX_RECORD])
+{
+    uint32_t old;
+    if(!mpr_enter(DBG_MPR_LOAD,&old))return 1;
+    int rc=mpr_restore_unsaved_impl(raw);
+    mpr_leave(old);
+    return rc;
+}
+
+static int mpr_live_recall_sound(uint32_t section,uint32_t track)
+{
+    uint32_t old;
+    if(!mpr_enter(DBG_MPR_LOAD,&old))return 1;
+    int rc=mpr_live_recall_sound_impl(section,track);
+    mpr_leave(old);
+    return rc;
 }

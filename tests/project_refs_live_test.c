@@ -330,6 +330,46 @@ int main(void)
     proj_fetch(1);
     bad+=check("renamed project survives reboot",
                project_name(1,name)&&!strcmp(name,"SET NEW"));
+    /* Metadata hits are independent of the large project decode scratch.
+     * Exercise the same rapid alternation that caused physical crashes.
+     * Host NOR checks transaction semantics, not actual dual-core hardware. */
+    {
+        int hits=1,cycles=1,locked=1;
+        char label[PROJ_NAME_LEN+1u];
+        if(!project_name(1,label))hits=0;
+        proj_scratch.magic=0x6d707231u;
+        for(uint32_t i=0;i<512u;i++)
+            if(!project_used(1) || !project_name(1,label) ||
+               strcmp(label,"SET NEW") || proj_scratch.magic!=0x6d707231u)
+                hits=0;
+        bad+=check("cached name/used never re-decode or alter project scratch",hits);
+        uint32_t old;
+        if(mpr_enter(DBG_MPR_SAVE,&old)){
+            locked=mpr_live_save(1,"BLOCKED")==2 &&
+                   mpr_live_load(1)==1 && mpr_live_clear(1)==1 &&
+                   mpr_live_rename(1,"BLOCKED")==1 && mpr_busy;
+            mpr_leave(old);
+        }else locked=0;
+        bad+=check("nested project operations are rejected without releasing owner",
+                   locked && !mpr_busy);
+        for(uint32_t i=0;i<12u;i++){
+            const char *label2=(i&1u)?"SET NEW":"SET FAST";
+            if(mpr_live_load(1) || project_save_as(1,label2) ||
+               !project_used(1) || !project_name(1,label) ||
+               strcmp(label,label2) || mpr_busy)cycles=0;
+        }
+        bad+=check("repeated load/save invalidates metadata and releases operation guard",
+                   cycles && !strcmp(label,"SET NEW"));
+        /* Header unchanged, corrupt payload: a real load must still refuse
+         * the damaged record, and a fetch must restore the metadata. */
+        proj_slot[1].raw[MPR_HEADER+4u]^=1u;
+        bad+=check("actual recall revalidates cached record CRC",
+                   mpr_live_load(1)==1 && !mpr_busy && !project_used(1));
+        proj_fetch(1);
+        bad+=check("flash refresh invalidates negative metadata cache",
+                   project_used(1) && project_name(1,label) && !strcmp(label,"SET NEW"));
+        project_load(1);
+    }
     /* WebMIDI full-backup has a fixed 1824-byte project object in both the
      * current section aliases and 40..71 global project addresses. */
     {
