@@ -481,6 +481,7 @@ EXPORT uint32_t web_mpr_autosave_record(void)
 #if MASHINA_FLAT_PROJECTS
 EXPORT uint32_t web_flat_save(uint32_t slot){return project_save_as(slot,"TEST");}
 EXPORT uint32_t web_flat_active(void){return proj_cur;}
+EXPORT uint32_t web_flat_modified(uint32_t track){return track<NTRK?(uint32_t)fpl_preset_modified(&trk[track]):2u;}
 EXPORT uint32_t web_flat_storage_ready(void){return flash_ok && fps_dir.ready;}
 EXPORT uint32_t web_flat_attack(void){return (uint32_t)trk[0].p[P_ATK];}
 EXPORT void web_flat_set_attack(uint32_t v){trk[0].p[P_ATK]=(int16_t)v;}

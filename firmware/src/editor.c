@@ -461,7 +461,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(0x56); ed_b(1); ed_b(FM6_NBANK);   /* (JIANT 0.6.11, Felucca 1.4.1) FM6's voice bank: cmds 74..77, SLOT 9..40 */
 #if FELUCCA_LIB32
         ed_b(0x51); ed_b(2); ed_b(LIB_SLOTS);
-        ed_b(FELUCCA_LIB32_WRITE ? 1u : 0u); /* 'Q': LIB32 capability/read-only vs writable */
+        ed_b(FELUCCA_LIB32_WRITE && !MASHINA_FLAT_PROJECTS ? 1u : 0u); /* 'Q': library capability */
 #endif
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
 #if MASHINA_FLAT_PROJECTS

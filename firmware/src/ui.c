@@ -60,6 +60,10 @@ static int project_save_as(uint32_t slot, const char *name);
 static int project_name(uint32_t slot, char *b);
 static int project_rename(uint32_t slot, const char *name);
 static void project_cur_name(char *b);
+#if MASHINA_FLAT_PROJECTS
+static int fpl_preset_modified(const track_t *t);
+static int fpl_snapshot_name(const track_t *t,char *out);
+#endif
 #if FELUCCA_LIB32
 static void library_track_name(const track_t *t, char *out);
 static void library_track_name_set(const track_t *t, const char *name);

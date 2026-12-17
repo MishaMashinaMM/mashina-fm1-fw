@@ -40,5 +40,24 @@ int main(void)
         st_save(OBJ_SONG1,old,sizeof old)&&st_save(OBJ_SONGIDX,old,sizeof old)&&erases==before);
     bad+=check("clear 27 does not affect project 01",!project_clear_slot(26)&&!project_used(26)&&project_used(0));
     bad+=check("no destructive reformat once FPS owned",clean_layout_initialize()!=0&&project_used(0));
+    song.sel=0;trk[0].p[P_ATK]=42;
+    bad+=check("USER save establishes clean sound",!up_store(0,"SHARED")&&!fpl_preset_modified(&trk[0]));
+    trk[0].p[P_LEVEL]=11;trk[0].p[P_PAN]=-13;
+    bad+=check("project-only mix settings do not mark sound",!fpl_preset_modified(&trk[0]));
+    trk[0].p[P_ATK]=51;
+    bad+=check("sound edit marked",fpl_preset_modified(&trk[0]));
+    trk[0].p[P_ATK]=42;
+    bad+=check("reverting actual value clears mark",!fpl_preset_modified(&trk[0]));
+    trk[0].p[P_ATK]=51;
+    bad+=check("save edited USER-derived project",!project_save_as(1,"EDITED"));
+    char title[16];sound_name(&trk[0],title);
+    bad+=check("display shows asterisk",!strcmp(title,"SHARED*"));
+    project_load(1);
+    bad+=check("saved project still differs from stored preset",fpl_preset_modified(&trk[0])&&trk[0].p[P_ATK]==51);
+    song.sel=1;(void)up_load(0);trk[1].p[P_ATK]=51;
+    bad+=check("overwriting USER from another track refreshes equality",!up_store(0,"NEW")&&!fpl_preset_modified(&trk[0]));
+    uint8_t raw[LIB_ENTRY]={0};
+    before=erases;
+    bad+=check("factory LIBRARY cannot be overwritten",lib_slot_write(0,raw)&&erases==before);
     return !!bad;
 }

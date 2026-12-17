@@ -43,6 +43,80 @@ static void fpl_invalidate_name(uint32_t track)
     if(track<NTRK)fpl_track_name[track][0]=0;
 }
 #if MASHINA_FLAT_PROJECTS
+/* Compare the actual current sound with the currently stored preset.
+ * Preset names and routing/mixer/ARP settings are NOT sound parameters.
+ * FM6 E7 is a patch selector, not a sound value: compare its actual
+ * sanitized operators/common fields instead, ignoring the voice label.
+ * Library is immutable in this layout, so cache only its normalized
+ * fingerprint (no full per-track copy and no repeated NOR scans).
+ * USER records are always read from their current RAM bank, including
+ * an overwrite made on another track or an erased source. */
+static uint32_t fpl_lib_hash[LIB_SLOTS];
+static uint8_t fpl_lib_state[LIB_SLOTS]; /* 0 unknown, 1 valid, 2 unreadable */
+static void fpl_baseline_reset(void)
+{
+    memset(fpl_lib_state,0,sizeof fpl_lib_state);
+}
+static uint32_t fpl_sound_hash(uint32_t engine,const int16_t *values,
+                               const track_t *live_track,const uint8_t *fm)
+{
+    uint8_t e=(uint8_t)engine;
+    uint32_t h=mpr_hash_bytes(2166136261u,&e,1);
+    for(uint32_t i=0;i<P_COUNT;i++){
+        if(param_kept(i) || (engine==ENGI_FM6 && i==P_E7))continue;
+        int16_t v=live_track?motion_base_value(live_track,i):values[i];
+        h=mpr_hash_bytes(h,&v,sizeof v);
+    }
+    if(engine==ENGI_FM6)h=mpr_hash_bytes(h,fm,FP_NAME);
+    return h;
+}
+static int fpl_record_hash(const up_rec_t *r,const uint8_t *packed_fm,
+                           uint32_t user_slot,uint32_t *hash)
+{
+    if(!up_valid(r) || !fpc_engine_ok(r->engine))return 0;
+    int16_t v[P_COUNT];
+    uint8_t fm[FP_SIZE+1u];
+    up_values(r,v);
+    if(r->engine==ENGI_FM6){
+        uint8_t pk[FM6_PACKED];
+        if(packed_fm)upf_pk_get(packed_fm,pk);
+        else if(upf_get(user_slot,pk)){
+            int32_t k=v[P_E7];
+            memcpy(pk,k>=0 && k<(int32_t)FM6_NFACTORY?FM6_FACTORY[k]:FM6_INIT,FM6_PACKED);
+        }
+        fm6_unpack(pk,fm);
+    }
+    *hash=fpl_sound_hash(r->engine,v,0,fm);
+    return 1;
+}
+static int fpl_preset_modified(const track_t *t)
+{
+    uint32_t k=(uint32_t)(t-trk),u=t->user,baseline=0;
+    if(k>=NTRK || !u || u>MPR_PRESETS)return 0; /* no named source */
+    if(u<=UP_SLOTS){
+        if(!up_used(u-1u) || !fpl_record_hash(up_rec(u-1u),0,u-1u,&baseline))return 1;
+    }else{
+        uint32_t slot=u-UP_SLOTS-1u;
+        if(slot>=LIB_SLOTS)return 1;
+        if(!fpl_lib_state[slot]){
+            if(!library_slot_ready(slot) &&
+               fpl_record_hash((const up_rec_t *)library_record,
+                    library_record+sizeof(up_rec_t),0,&fpl_lib_hash[slot]))
+                fpl_lib_state[slot]=1;
+            else fpl_lib_state[slot]=2;
+        }
+        if(fpl_lib_state[slot]!=1)return 1;
+        baseline=fpl_lib_hash[slot];
+    }
+    return fpl_sound_hash(t->eng_req,0,t,fm6_patch[k])!=baseline;
+}
+static int fpl_snapshot_name(const track_t *t,char *out)
+{
+    uint32_t k=(uint32_t)(t-trk);
+    if(k>=NTRK || fpl_name_source[k]!=t->user || !fpl_track_name[k][0])return 0;
+    str_cpy(out,fpl_track_name[k],MPR_NAME+1u);
+    return 1;
+}
 _Static_assert(FLAT_PROJECT_COUNT==MASHINA_PROJECT_COUNT,"UI and storage project counts");
 static uint32_t fpl_catalog_known,fpl_catalog_used;
 static char fpl_catalog_name[FLAT_PROJECT_COUNT][MPR_NAME+1u];

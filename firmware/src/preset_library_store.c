@@ -123,6 +123,11 @@ static int lib_slot_read(uint32_t slot, uint8_t out[LIB_ENTRY])
  * Payload first, header/commit LAST; old sector untouched until new verified. */
 static int lib_slot_write(uint32_t slot, const uint8_t in[LIB_ENTRY])
 {
+#if MASHINA_FLAT_PROJECTS
+    /* Normal preset operations may never replace the factory library.
+     * Destructive layout initialization uses its own guarded erases. */
+    (void)slot;(void)in;return 2;
+#endif
     uint32_t bank, sequence, addr, copy, offset;
     int old;
     lib_head_t h, verify;

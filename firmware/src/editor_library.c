@@ -236,6 +236,9 @@ static int ed_library_handle(uint32_t cmd, const uint8_t *args, uint32_t n)
     }
     if (cmd < LIB_WIRE_CAP || cmd > LIB_WIRE_ERASE) return 0;
     if (cmd == LIB_WIRE_PUT || cmd == LIB_WIRE_ERASE) {
+#if MASHINA_FLAT_PROJECTS
+        ed_b(n ? args[0] : 127u);ed_b(2u);return 1;
+#endif
         if (ed_flash_stop()) {
             ed_b(n ? args[0] : 127u);
             ed_b(2u);
@@ -252,7 +255,9 @@ static int ed_library_handle(uint32_t cmd, const uint8_t *args, uint32_t n)
         ui.force = 1;
     }
     if (cmd == LIB_WIRE_CAP && length == 3u) {
-#if FELUCCA_LIB32_WRITE
+#if MASHINA_FLAT_PROJECTS
+        response[2]=0u; /* factory sound templates are read-only */
+#elif FELUCCA_LIB32_WRITE
 #if FELUCCA_INITIALIZED_UPDATE || FELUCCA_PUBLIC_LAYOUT
         response[2] = flash_ok && clean_layout_normal_writes ? 1u : 0u;
 #else

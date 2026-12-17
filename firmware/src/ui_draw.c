@@ -1068,6 +1068,10 @@ static void sound_name(const track_t *t, char *b)
 {
     const engine_t *e = trk_engp(t);
     b[0] = 0;
+#if MASHINA_FLAT_PROJECTS
+    if(fpl_snapshot_name(t,b)){}
+    else
+#endif
     if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), b);
 #if FELUCCA_LIB32
@@ -1076,6 +1080,13 @@ static void sound_name(const track_t *t, char *b)
 #endif
     else if (e->npresets)
         str_cpy(b, e->presets[t->preset % e->npresets].name, 16);
+#if MASHINA_FLAT_PROJECTS
+    if(fpl_preset_modified(t)){
+        uint32_t n=str_len(b);
+        if(n>14u)n=14u;
+        b[n++]='*';b[n]=0;
+    }
+#endif
 }
 
 /* (0.9.2, rule 6) the tabs on top, as the approved mock-up (navegacion.html): the section's groups (the menu's tabs, a
@@ -2943,8 +2954,12 @@ static void draw_mixer_table(void)
         cv_rect(0, ry, 240, 24, row_bg);
         char b[16];
         char vname[16];
-        /* voice name (replicate trk_short_name) */
+        /* voice name: same provenance and modification mark as the header. */
         const track_t *t = &trk[i];
+#if MASHINA_FLAT_PROJECTS
+        sound_name(t,vname);
+        if(!vname[0])str_cpy(vname,trk_engp(t)->name,sizeof vname);
+#else
         const engine_t *e = trk_engp(t);
         if (user_of(t) < UP_SLOTS)
             up_name(user_of(t), vname);
@@ -2956,6 +2971,7 @@ static void draw_mixer_table(void)
             str_cpy(vname, e->presets[t->preset % e->npresets].name, 13);
         else
             str_cpy(vname, e->name, 13);
+#endif
         /* track number */
         b[0] = (char)('1' + i); b[1] = 0;
         cv_text(4, ry + CAP_IN(M, 20), &AF_M, b, nc);
@@ -2963,6 +2979,17 @@ static void draw_mixer_table(void)
             cv_text(18, ry + CAP_IN(S, 20), &AF_S, "M", nc);
         }
         /* voice (clipped to column) */
+#if MASHINA_FLAT_PROJECTS
+        /* Keep the asterisk visible even if the 12-character name
+         * must be shortened to fit the narrow mixer column. */
+        uint32_t vn=str_len(vname);
+        if(vn && vname[vn-1u]=='*'){
+            char fitted[16];vname[vn-1u]=0;
+            text_fit(fitted,sizeof fitted,vname,&AF_S,voice_w-text_w(&AF_S,"*")-1);
+            uint32_t n=str_len(fitted);fitted[n++]='*';fitted[n]=0;
+            cv_free_text(28,ry+CAP_IN(S,20),&AF_S,fitted,tc,row_bg,voice_w);
+        }else
+#endif
         cv_free_text(28, ry + CAP_IN(S, 20), &AF_S, vname, tc, row_bg, voice_w);
         if (zones) {
             /* Same 6-row geometry as MIXER; each of K1-K4 maps to

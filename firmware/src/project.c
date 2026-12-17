@@ -3377,7 +3377,7 @@ static void persist_boot(void)                    /* before settings_init / pane
         }
     }
 #if MASHINA_FLAT_PROJECTS
-    fpl_catalog_invalidate();
+    fpl_catalog_invalidate();fpl_baseline_reset();
     song_cur=0;live.cur=-1;live.req=-1;live.dirty=0;
     proj_cur=PROJ_NO_SLOT;
 #else
