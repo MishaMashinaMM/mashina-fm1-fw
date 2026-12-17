@@ -22,6 +22,7 @@ Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan 
 | **Sound shaping** | Engine-specific EDIT, envelopes, LFO, modulation, scales, chords and arpeggios. |
 | **Effects and EQ** | Distortion, chorus, delay and reverb with independent global OFF / LITE / FULL quality settings and individual track sends. Three-band EQ shapes the complete mix, including effects; a master DJ Filter is available on MIXER. Track pan and stereo/mono analog output remain available. |
 | **Performance monitor** | Hold PLAY to view all six tracks, voice activity and CPU load. Select a track with ALGORITHM; turn K1 left for FULL or right for 22K when the track is silent. Available for all ten engines, including VOICE with WORDS. Use FULL for the original sound or 22K for more playing headroom and a potentially different tonal character. SAVE PROJECT stores these choices alongside FX quality, EQ, track count, mutes, levels and MIDI routing for each A–D section. |
+| **Master leveler** | Hold HOME → AUDIO → K4 LEVELER. OFF preserves natural playing dynamics, LITE gently balances loudness, FULL (default) retains the original automatic gain compensation. Peak protection remains active in all modes. |
 | **Hands-on MIDI control** | 32 project-specific CC macros, MIDI Learn, sound variation/reset and live channel switching for T1–T3. |
 | **128 replaceable presets** | 32 USER (001–032) and 96 LIBRARY (033–128), with a complete melodic factory bank. MIDI Program Change 0–127. |
 | **8 projects × 4 sections (A–D)** | Each section references up to six preset slots and saves its own mixer, MIDI routing, zones, tuning, CC macros, FX QUALITY, EQ, TRACKS (4/6), latched mutes and per-track FULL/22K modes. Recall A–D with REC + FX / SEL / ENV / LFO. |
@@ -36,6 +37,8 @@ MASHINA focuses on melodic synthesis rather than drum kits or song sequencing. F
 Open **GLO → MIX → FX QUALITY** to set K1 DIST, K2 CHORUS, K3 DELAY and K4 REVERB to OFF, LITE or FULL. LITE is useful for dense layered sounds; OFF bypasses an effect globally. Individual track effect amounts remain adjustable. Chorus, delay and reverb use mono effect returns, while the dry tracks retain stereo pan.
 
 Open **GLO → MIX → EQ** to adjust LOW (50 Hz), MID (700 Hz) and HIGH (10 kHz), each ±15 dB, using the vertical bars. K4 switches the EQ on or off. The EQ shapes the final mix, not each track separately. Save your project to retain its settings.
+
+For consistent note dynamics when playing chords or layers, hold **HOME → AUDIO** and use **K4 LEVELER**: OFF disables automatic gain compensation, LITE applies gentler compensation (approximately −3 to +2 dB), and FULL retains the original behavior (approximately −9 to +6 dB). The peak limiter and soft clipper remain active. Exit with HOME to retain the global setting across restarts; loading a project does not change it. BPM LOCK is now on MIDI, K4.
 
 ## Presets and projects
 

@@ -40,17 +40,19 @@ Mantené HOME y girá SELECT:
 | Página | Opciones |
 | --- | --- |
 | SCREEN | Osciloscopio, suspensión de pantalla, **AUDIO OUT (STEREO / MONO)**, LEDs de escala |
-
-Los botones activos o presionados brillan al máximo y los demás mantienen una iluminación tenue y estable. Se conservan las indicaciones de notas, escalas y mapas del teclado.
-| AUDIO | EQ de parlante, pistas activas 4/6, carga, BPM LOCK |
-| MIDI | Salida MIDI, MIDI Learn, borrar controles aprendidos |
+| AUDIO | EQ de parlante, pistas activas 4/6, carga, **LEVELER** |
+| MIDI | Salida MIDI, MIDI Learn, borrar controles aprendidos, **BPM LOCK** |
 | USB | Audio USB y nivel USB |
 | CONTROLS | Tiempo de pulsación larga, aceleración de perillas, FX latch, calibración |
 | SYSTEM | Restaurar último estado, núcleos y frecuencia CPU, ABOUT |
 
+Los botones activos o presionados brillan al máximo y los demás mantienen una iluminación tenue y estable. Se conservan las indicaciones de notas, escalas y mapas del teclado.
+
 HOME sale del menú. **LEARN CLEAR** elimina asignaciones MIDI: confirmá solamente cuando quieras borrarlas.
 
 **AUDIO OUT (K3 en SCREEN):** elegí **STEREO** para la salida estéreo normal o **MONO** para escuchar la mezcla de izquierda y derecha en ambos canales analógicos. El audio USB conserva su estéreo cuando está en ese modo. La selección se recuerda. Los controles activos tienen iluminación fija; ya no se ajusta el brillo LED.
+
+**LEVELER (K4 en AUDIO):** OFF desactiva la compensación automática de ganancia y conserva la dinámica natural de notas y acordes. LITE aplica una compensación suave (aprox. −3 a +2 dB); FULL (predeterminado) mantiene el comportamiento original (aprox. −9 a +6 dB). El limitador de picos y la saturación suave siguen activos en todos los modos: los acordes muy fuertes aún pueden atenuarse. El cambio se aplica durante la interpretación. Salí con HOME para guardar el ajuste global, que se conserva al reiniciar y no depende del proyecto. **BPM LOCK** está ahora en K4 de MIDI.
 
 **RESTORE LAST (SYSTEM):** al activarlo, el FM1 recuerda la última configuración de interpretación que puede guardar, incluidos mezclador, EQ, FX QUALITY, TRACKS (4/6), mutes persistentes, ruteo MIDI, modos FULL/22K por pista, afinación, tiempos y macros, cuando dejás de tocar y el equipo queda en reposo. Dale tiempo para guardar antes de apagarlo. Guardá los sonidos editados en USER y los proyectos importantes de forma explícita. No sustituye una copia completa.
 

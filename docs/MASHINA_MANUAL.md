@@ -32,17 +32,19 @@ On most sections, **press a section button once** to open it, turn **SELECT** to
 | Page | Controls |
 | --- | --- |
 | **SCREEN** | Scope, screen sleep, **AUDIO OUT (STEREO / MONO)**, scale LEDs |
-
-Panel buttons stay fully bright while active or held, and glow steadily at a lower level otherwise. Keyboard note, scale and map indications remain functional.
-| **AUDIO** | Speaker EQ, active tracks (4/6), load, BPM lock |
-| **MIDI** | MIDI output, MIDI Learn, clear learned controls |
+| **AUDIO** | Speaker EQ, active tracks (4/6), load, **LEVELER** |
+| **MIDI** | MIDI output, MIDI Learn, clear learned controls, **BPM LOCK** |
 | **USB** | USB audio, USB level |
 | **CONTROLS** | Hold time, knob speedup, FX latch, calibration |
 | **SYSTEM** | Restore last, CPU cores, CPU clock, ABOUT |
 
+Panel buttons stay fully bright while active or held, and glow steadily at a lower level otherwise. Keyboard note, scale and map indications remain functional.
+
 Use the displayed K knob to adjust a setting. HOME exits the menu. **LEARN CLEAR** removes MIDI mappings; confirm only if you intend to erase them.
 
 **AUDIO OUT (K3 on SCREEN):** choose **STEREO** for the normal stereo output or **MONO** to hear the combined left and right signals on both analog channels. USB audio stays stereo when using its stereo mode. The choice is remembered. Active controls use a fixed bright LED indication; LED glow is no longer adjustable.
+
+**LEVELER (K4 on AUDIO):** OFF disables automatic gain compensation, preserving natural note and chord dynamics. LITE applies gentle compensation (approximately −3 to +2 dB); FULL (default) retains the original behavior (approximately −9 to +6 dB). All modes retain peak limiting and soft clipping, so very loud chords may still be attenuated. The setting takes effect during playback. Exit with HOME to save it globally across restarts; it is not saved per project. **BPM LOCK** is now K4 on MIDI.
 
 **RESTORE LAST (SYSTEM):** when enabled, FM1 remembers your latest eligible performance setup, including mixer, EQ, FX QUALITY, TRACKS (4/6), latched mutes, MIDI routing, per-track FULL/22K modes, tuning, timing and macros, after you stop playing and leave it idle. Give it time to save before switching off; it does not save every adjustment immediately. Save edited sounds to USER and save important projects explicitly. RESTORE LAST is not a substitute for a complete backup.
 
