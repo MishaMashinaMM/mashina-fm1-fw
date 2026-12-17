@@ -454,12 +454,14 @@ EXPORT uint32_t web_mpr_drum_hash(void)
     h=mpr_hash_bytes(h,dx_kit12,sizeof dx_kit12);
     return h;
 }
+#if !MASHINA_FLAT_PROJECTS
 EXPORT uint32_t web_mpr_test_save(void)
 { return (uint32_t)mpr_live_save(0u,"BOOT TEST"); }
 EXPORT uint32_t web_mpr_test_load(void)
 { return (uint32_t)mpr_live_load(0u); } /* emulator CI only, not browser UI */
 EXPORT uint32_t web_mpr_test_used(void)
 { return (uint32_t)mpr_slot_used(0u); }
+#endif
 /* Browser-only RESTORE LAST regression helpers. Never used by the UI. */
 EXPORT uint32_t web_mpr_restore_flag(void)
 { return (uint32_t)!!(ui_prefs & PREF_RESTORE_ON); }
@@ -766,6 +768,9 @@ EXPORT uint8_t *web_bk_buf(void) { return proj_wire_u.raw; }
 EXPORT uint32_t web_bk_max(void) { return (uint32_t)sizeof proj_wire_u.raw; }
 EXPORT uint32_t web_bk_put(uint32_t id, uint32_t len)   /* the bytes in web_bk_buf(): 0 = done, 1 unknown, 2 bad, 4 flash */
 {
+#if MASHINA_FLAT_PROJECTS
+    (void)id;(void)len;return 1; /* legacy archive/stems import unavailable */
+#else
     uint8_t *raw = proj_wire_u.raw;
     if (len > sizeof proj_wire_u.raw) return 2;
     if (id == 0u || (id >= 40u && id < 40u + NSONG * 4u)) {   /* the live music; song s's section k (song 1: the slots) */
@@ -804,9 +809,13 @@ EXPORT uint32_t web_bk_put(uint32_t id, uint32_t len)   /* the bytes in web_bk_b
     }
     return id == 1u || id == 8u || (id >= 2u && id <= 5u) ? 0u : 1u;   /* (settings, the retired bank, the current song's
                                                          * sections: the songs' ids carry them) */
+#endif
 }
 EXPORT uint32_t web_bk_len(uint32_t id)   /* the object as it is now, into web_bk_buf(): its length, 0 none */
 {
+#if MASHINA_FLAT_PROJECTS
+    (void)id;return 0;
+#else
     uint8_t *raw = proj_wire_u.raw;
     if (id == 0u) {                                    /* the live music, packed as a section is stored */
         project_capture(&proj_scratch);
@@ -829,6 +838,7 @@ EXPORT uint32_t web_bk_len(uint32_t id)   /* the object as it is now, into web_b
         return n > 0 ? (uint32_t)n : 0u;
     }
     return 0;
+#endif
 }
 EXPORT void web_mix_skip(uint32_t mask) { mix_skip = (uint8_t)mask; }
 EXPORT uint32_t web_song_select(uint32_t n) { return (uint32_t)song_switch(n, 1); }   /* 0 = done (stopped, n < 8) */

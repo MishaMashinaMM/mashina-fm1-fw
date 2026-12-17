@@ -2899,6 +2899,7 @@ static void ui_input_frame(void)
             } else if (kind == CF_CLEAR_MOTION) {
                 track_t *t = &trk[ui.confirm_trk % NTRK];
                 if (!chain_busy()) { load_begin(t, LOAD_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED"); }
+#if !MASHINA_FLAT_PROJECTS
             } else if (kind == CF_DEL_ROW) {
                 uint32_t r = ui.confirm_trk;
                 if (!chain_busy() && r < chain_config.count) {
@@ -2912,8 +2913,10 @@ static void ui_input_frame(void)
                     if (ui.song_row > chain_config.count) ui.song_row = chain_config.count;
                     ui_message("ROW DELETED");
                 }
+#endif
             } else if (kind == CF_CLEAR_SLOT) {
                 if (!chain_busy()) (void)project_clear_slot(MASHINA_FLAT_PROJECTS ? ui.confirm_trk : ui.confirm_trk & 3u);
+#if !MASHINA_FLAT_PROJECTS
             } else if (kind == CF_CLEAR_SONG) {
                 if (!chain_busy()) {
                     chain_defaults(&chain_config);
@@ -2922,6 +2925,7 @@ static void ui_input_frame(void)
                     ui.song_row = 0;
                     ui_message("SONG CLEARED");
                 }
+#endif
             } else if (kind == CF_LIVE_COMMIT) {        /* (0.9.11) LIVE: the modifiers written (UNDO: marked above) */
                 live_commit(ui.confirm_trk);
             } else if (kind == CF_MUT_BACK) {           /* (0.9.3) MUTATE OFF: the track as the anchor (UNDO: marked above) */

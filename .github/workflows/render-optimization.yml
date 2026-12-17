@@ -214,6 +214,17 @@ jobs:
           (cd build/site/firmware && sha256sum felucca-1.0.fwsc | cut -d' ' -f1 | cmp - RELEASE_SHA256)
           ! grep -q '/\\*BUILD_TAG\\*/' build/site/webapp/installer/index.html
           cp -r build/site/webapp build/site/firmware build/site/web-library build/emu/
+      - name: Compile and measure actual flat-project hardware target (no package)
+        if: steps.tc.outcome == 'success'
+        env:
+          AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+        run: |
+          set -o pipefail
+          cp build/felucca.symbols.txt build/legacy-felucca.symbols.txt
+          python3 tools/build.py --release 1.0 --flat-check-only 2>&1 | tee build-flat-firmware.log
+          python3 tools/check_app_flash_headroom.py build/felucca.bin 16384
+          cp build/felucca.symbols.txt build/flat-felucca.symbols.txt
       - name: Mark isolated development package and collect matching apps
         run: |
           python3 - <<'PY'
@@ -243,6 +254,9 @@ jobs:
           name: mashina-flat-projects-cleanup-logs
           path: |
             build-firmware.log
+            build-flat-firmware.log
+            build/legacy-felucca.symbols.txt
+            build/flat-felucca.symbols.txt
             build/felucca.symbols.txt
             build/host/live_drums/*.log
           if-no-files-found: ignore

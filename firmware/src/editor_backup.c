@@ -151,6 +151,26 @@ static int ed_bk_panel_valid(const panel_t *p)
 }
 static uint32_t ed_bk_commit(void)
 {
+#if MASHINA_FLAT_PROJECTS
+    /* The only retained old archive object is global PER6 settings.
+     * No legacy section, index, live-music or preset-bank dispatch. */
+    persist_t *p=(persist_t *)ED_BK_RAW;
+    if(ed_bk_id!=1u || ed_bk_len!=sizeof *p || ed_bk_pos!=ed_bk_len ||
+       st_crc32(ED_BK_RAW,ed_bk_len)!=ed_bk_crc ||
+       p->magic!=PERSIST_MAGIC || !palette_stored_ok(p->palette) ||
+       p->lowcut>2u || !leds_stored_ok(p->zoom) || !hold_stored_ok(p->bold) ||
+       p->favorites.filter>1u || !ed_bk_panel_valid(&p->panel))return 2;
+    for(uint32_t i=0;i<6u;i++)if(p->midi_rx[i]<1u || p->midi_rx[i]>16u)p->midi_rx[i]=(uint8_t)(i+1u);
+    p->rx_reserved[0]=leveler_to_stored(leveler_from_stored(p->rx_reserved[0]));
+    p->rx_reserved[1]=0;p->palette=palette_to_stored(UI_JIANT_INDEX);
+    p->favorites.factory[15][20]=SKIN_AIR;
+    if(!flash_ok || st_save(OBJ_SETTINGS,p,sizeof *p))return 4;
+    memcpy(&ed_bk_settings,p,sizeof ed_bk_settings);
+    settings_import(&ed_bk_settings,sizeof ed_bk_settings);
+    panel_init();settings_init();palette_set(settings.palette);
+    persist_saved=ed_bk_settings;persist_pending=0;
+    sync_reload=1;ui.force=1;return 0;
+#else
     uint8_t *raw = ED_BK_RAW;
     uint32_t obj;
     if (ed_bk_pos != ed_bk_len || st_crc32(raw, ed_bk_len) != ed_bk_crc) return 2;
@@ -321,6 +341,7 @@ static uint32_t ed_bk_commit(void)
     }
     sync_reload = 1; ui.force = 1;
     return 0;
+#endif
 }
 /* a project object's length: FUN9 (today's), FUN8 (before the DRUM lane levels, 1.0.x), FUN7 */
 static int proj_store_len(uint32_t len)

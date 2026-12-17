@@ -54,7 +54,12 @@ static void scene_capture(scene_t *s)
     s->pfx = (uint16_t)((((perf_held | perf_latched) & PF_MIDI) >> PF_OCTD) | (scene_pfx >> PF_OCTD));
     memcpy(s->mac, macro_v, sizeof s->mac);
 }
+#if MASHINA_FLAT_PROJECTS
+/* No retained song index in the independent-project firmware. */
+extern song_index_t song_idx;
+#else
 static song_index_t song_idx;
+#endif
 static uint8_t song_cur;                      /* the song whose sections proj_slot holds (0: the four project slots) */
 #if !FELUCCA_NO_SEQUENCER
 #define SEC_LIVE 0xFEu                /* sec_stage.row: a live jump (the song layer), not a song row */

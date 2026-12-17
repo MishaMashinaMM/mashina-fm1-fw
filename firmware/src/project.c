@@ -277,7 +277,14 @@ typedef struct {                               /* format 1 (until 0.5 beta), rea
 } project_v1_t;
 _Static_assert(sizeof(project_v2_t) == 2552u && sizeof(project_v1_t) == 688u && sizeof(project_v3_t) == 2584u &&
                sizeof(project_v4_t) == 2680u, "formats 1 / 2 / 3 / 4 as they were stored");
+#if MASHINA_FLAT_PROJECTS
+/* No allocation in the flat build. Keep the declaration as a link-time
+ * tripwire until the unreachable legacy source is fully excised: any
+ * surviving caller of the old cached sections is a build error. */
+extern project_store_t proj_slot[4];
+#else
 project_store_t proj_slot[4] __attribute__((section(".noinit")));
+#endif
 
 static uint32_t proj_hash(const void *p, uint32_t n)   /* FNV-1a over n bytes */
 {
@@ -2913,7 +2920,9 @@ static void system_init(void)
     memset(drum_track_delay, 0, sizeof drum_track_delay);
     memset(drum_pad_delay, 0, sizeof drum_pad_delay);
     chain_defaults(&chain_config);
+#if !MASHINA_FLAT_PROJECTS
     memset(song_idx.scene[song_cur], 0, sizeof song_idx.scene[song_cur]);
+#endif
     memset(pfx_lane, 0, sizeof pfx_lane);
     for (i = 0; i < 4u; i++) macro_v[i] = 0;
     for (i = 0; i < NTRK; i++) lyr_set(i, "");          /* (0.8.5) no lyrics */

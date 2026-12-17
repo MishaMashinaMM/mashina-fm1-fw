@@ -450,7 +450,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--release", metavar="X.Y", help="release build: vX.Y, including v0.13 (FM-1_913)")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
+    ap.add_argument("--flat-check-only", action="store_true", help="compile/link flat v1.0 target, never package")
     a = ap.parse_args()
+    if a.flat_check_only:
+        if a.release != "1.0":
+            raise SystemExit("flat target check requires --release 1.0")
+        os.environ["MASHINA_FLAT_PROJECTS"] = "1"
+    elif os.environ.get("MASHINA_FLAT_PROJECTS") == "1":
+        raise SystemExit("flat hardware builds are compile-only pending ownership/installer review")
     name = "felucca.fwsc"
     if a.release:
         # Historically X.Y (one digit each) mapped to FM-1_9XY, e.g.
@@ -577,6 +584,12 @@ def main():
         print("  FAIL ", e)
     if errors:
         raise SystemExit("build: checks failed")
+    if a.flat_check_only:
+        for line in syms.splitlines():
+            if line.split() and line.split()[-1] in ("proj_slot", "song_idx"):
+                raise SystemExit("retired project/song allocation linked: " + line)
+        print(f"FLAT TARGET COMPILE ONLY: {len(img)} application bytes; no installable package created.")
+        return 0
     if lib96_compile:
         print(f"LIB96 COMPILE ONLY: {len(img)} application bytes; no installable package.")
         return 0

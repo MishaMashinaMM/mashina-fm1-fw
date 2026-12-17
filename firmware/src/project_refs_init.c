@@ -52,7 +52,9 @@ static int mprs_init_clean_break(void)
                     return 2;
                 fm1_wdt_feed();
             }
+#if !MASHINA_FLAT_PROJECTS
     for(uint32_t k=0;k<4u;k++)memset(proj_slot[k].raw,0,MPR_MAX_RECORD);
+#endif
     proj_cur=PROJ_NO_SLOT;
     return 0;
 #else
