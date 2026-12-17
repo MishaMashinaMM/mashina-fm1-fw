@@ -451,13 +451,21 @@ def main():
     ap.add_argument("--release", metavar="X.Y", help="release build: vX.Y, including v0.13 (FM-1_913)")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
     ap.add_argument("--flat-check-only", action="store_true", help="compile/link flat v1.0 target, never package")
+    ap.add_argument("--flat-preview", action="store_true", help="isolated branch-only one-device test package")
     a = ap.parse_args()
-    if a.flat_check_only:
-        if a.release != "1.0":
-            raise SystemExit("flat target check requires --release 1.0")
+    if a.flat_check_only or a.flat_preview:
+        if a.release != "1.0" or (a.flat_check_only and a.flat_preview):
+            raise SystemExit("choose one flat build mode with --release 1.0")
+        if a.flat_preview and not (
+            os.environ.get("GITHUB_REF") == "refs/heads/flat-projects-cleanup"
+            and os.environ.get("GITHUB_EVENT_NAME") == "push"
+            and os.environ.get("MASHINA_FLAT_PREVIEW") == "ONE-FM1-BACKUP-FIRST"
+            and os.environ.get("MASHINA_CLEAN_PREVIEW", "0") == "0"
+        ):
+            raise SystemExit("flat preview requires isolated branch and explicit preview authorization")
         os.environ["MASHINA_FLAT_PROJECTS"] = "1"
     elif os.environ.get("MASHINA_FLAT_PROJECTS") == "1":
-        raise SystemExit("flat hardware builds are compile-only pending ownership/installer review")
+        raise SystemExit("flat hardware builds require explicit preview or compile-only mode")
     name = "felucca.fwsc"
     if a.release:
         # Historically X.Y (one digit each) mapped to FM-1_9XY, e.g.
@@ -584,11 +592,23 @@ def main():
         print("  FAIL ", e)
     if errors:
         raise SystemExit("build: checks failed")
-    if a.flat_check_only:
+    if a.flat_check_only or a.flat_preview:
         for line in syms.splitlines():
             if line.split() and line.split()[-1] in ("proj_slot", "song_idx"):
                 raise SystemExit("retired project/song allocation linked: " + line)
-        print(f"FLAT TARGET COMPILE ONLY: {len(img)} application bytes; no installable package created.")
+        if a.flat_check_only:
+            print(f"FLAT TARGET COMPILE ONLY: {len(img)} application bytes; no installable package created.")
+            return 0
+        # Preserve the established loader ABI tag: the firmware, not the
+        # loader, recognizes FPO1 and performs the first layout transition.
+        # Never use CLEAN_TEST_TAG: it erases project sectors on every flash.
+        preview = OUT / "flat-package"
+        shutil.rmtree(preview, ignore_errors=True)
+        preview.mkdir(parents=True)
+        pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY, fm1pkg_make.LIB96_LAYOUT_TAG), ota, PRODUCT)
+        (preview / name).write_bytes(pkg)
+        (preview / "SOURCE_COMMIT").write_text(os.environ.get("GITHUB_SHA", "") + "\n")
+        print(f"FLAT DEVICE PREVIEW: {len(img)} application bytes, {len(pkg)} package bytes; first layout transition clears incompatible data.")
         return 0
     if lib96_compile:
         print(f"LIB96 COMPILE ONLY: {len(img)} application bytes; no installable package.")

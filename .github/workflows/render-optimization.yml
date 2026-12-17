@@ -214,7 +214,7 @@ jobs:
           (cd build/site/firmware && sha256sum felucca-1.0.fwsc | cut -d' ' -f1 | cmp - RELEASE_SHA256)
           ! grep -q '/\\*BUILD_TAG\\*/' build/site/webapp/installer/index.html
           cp -r build/site/webapp build/site/firmware build/site/web-library build/emu/
-      - name: Compile and measure actual flat-project hardware target (no package)
+      - name: Compile and package isolated flat-project hardware preview
         if: steps.tc.outcome == 'success'
         env:
           AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
@@ -222,29 +222,47 @@ jobs:
         run: |
           set -o pipefail
           cp build/felucca.symbols.txt build/legacy-felucca.symbols.txt
-          python3 tools/build.py --release 1.0 --flat-check-only 2>&1 | tee build-flat-firmware.log
+          export MASHINA_FLAT_PREVIEW=ONE-FM1-BACKUP-FIRST
+          python3 tools/build.py --release 1.0 --flat-preview 2>&1 | tee build-flat-firmware.log
           python3 tools/check_app_flash_headroom.py build/felucca.bin 16384
           cp build/felucca.symbols.txt build/flat-felucca.symbols.txt
-      - name: Mark isolated development package and collect matching apps
+          # Old compatible loader tag -> new flat app: no user-sector erases
+          # until firmware ownership preflight on the first boot.
+          build/host/ldr_test build/felucca-1.0.fwsc build/flat-package/felucca-1.0.fwsc 584336
+          build/host/ldr_test build/flat-package/felucca-1.0.fwsc build/flat-package/felucca-1.0.fwsc 584336
+          python3 web/make_site.py build/flat-package/felucca-1.0.fwsc "1.0" build/flat-site
+          printf '%s\n' "$GITHUB_SHA" > build/flat-site/firmware/SOURCE_COMMIT
+          (cd build/flat-site/firmware && sha256sum felucca-*.fwsc > SHA256SUMS)
+          cmp build/flat-package/felucca-1.0.fwsc build/flat-site/firmware/felucca-1.0.fwsc
+          (cd build/flat-site/firmware && sha256sum felucca-1.0.fwsc | cut -d' ' -f1 | cmp - RELEASE_SHA256)
+          grep -q 'MASHINA 27-PROJECT TEST' build/flat-site/webapp/installer/index.html
+          grep -q 'if (!confirm("MASHINA 27-PROJECT DEVICE TEST' build/flat-site/webapp/installer/index.html
+          test ! -e build/flat-site/web-library/initialize.html
+      - name: Collect only matching flat-project firmware and emulator
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          for p in [Path('build/site/webapp/installer/index.html'), Path('build/site/webapp/installer-orange-v10/index.html')]:
-              s=p.read_text(encoding='utf-8')
-              warning='<p style="border:1px solid #ff9900;padding:12px">DEVELOPMENT TEST ONLY — flat-projects-cleanup. Back up all FM1 data before flashing. Not the public release.</p>'
-              assert '</body>' in s
-              p.write_text(s.replace('</body>',warning+'</body>',1),encoding='utf-8')
-          PY
-          mkdir -p build/performance-preview/emu
-          cp -r build/site/. build/performance-preview/
-          cp -r build/emu/. build/performance-preview/emu/
-          printf '%s\n' "$GITHUB_SHA" > build/performance-preview/SOURCE_COMMIT
-          printf '%s\n' 'DEVELOPMENT TEST: normal MASHINA update package. Back up all device data before flashing. Internal cleanup preview; project layout is not yet changed. Serve over local HTTP, not file://.' > build/performance-preview/READ-ME-FIRST.txt
-      - name: Upload development emulator, installer and Web Library
+          mkdir -p build/flat-device-preview/emu
+          cp -r build/flat-site/. build/flat-device-preview/
+          cp -r build/emu-flat/. build/flat-device-preview/emu/
+          cp -r build/flat-site/webapp build/flat-site/firmware build/flat-site/web-library build/flat-device-preview/emu/
+          printf '%s\n' "$GITHUB_SHA" > build/flat-device-preview/SOURCE_COMMIT
+          cat > build/flat-device-preview/READ-ME-FIRST.txt <<'EOF'
+          MASHINA 27-PROJECT DEVICE TEST — NOT THE PUBLIC RELEASE
+          First installation from old MASHINA or other firmware clears incompatible data.
+          Save a complete backup using the original firmware's tools BEFORE flashing.
+          Test on one backed-up FM1 only. Old project backups cannot restore to this layout.
+          Extract the entire ZIP, serve its root using py -m http.server 8000.
+          Installer: http://localhost:8000/webapp/installer/
+          Flat Web Library: http://localhost:8000/web-library/flat-library.html
+          Emulator: http://localhost:8000/emu/
+          Keep power and USB connected through first initialization.
+          Verify project SAVE/LOAD and RESTORE LAST before using for live performance.
+          Returning to old firmware requires its own backup and may erase flat data.
+          EOF
+      - name: Upload isolated flat-project device preview
         uses: actions/upload-artifact@v4
         with:
-          name: mashina-flat-projects-cleanup-preview
-          path: build/performance-preview/
+          name: mashina-flat-projects-device-preview
+          path: build/flat-device-preview/
           if-no-files-found: error
           retention-days: 14
       - name: Upload build diagnostics

@@ -199,6 +199,22 @@ def main(pkg, version, out, prev=None):
             '<p style="border:2px solid #f90;padding:14px;font-weight:bold">' + warning + '</p>',
             installer_html, count=1)
         assert inserted == 1 and warning in installer_html, "missing clean-install warning banner"
+    if os.getenv("MASHINA_FLAT_PREVIEW") == "ONE-FM1-BACKUP-FIRST":
+        if version != "1.0" or pkg.parent.name != "flat-package":
+            raise SystemExit("flat preview site must use the isolated flat package")
+        warning = ("MASHINA 27-PROJECT DEVICE TEST — FIRST INSTALL FROM THE OLD LAYOUT ERASES "
+                   "USER presets, projects, global settings, Bluetooth pairings and unsaved session. "
+                   "Old backups are not compatible with this new layout. Back up the old firmware with its own tools. "
+                   "Test on ONE FM1 only. Compatible flat-project updates retain data. "
+                   "Keep power and USB connected during installation and initialization.")
+        click = '$("go").addEventListener("click", async () => {\n  if (writing) return;'
+        assert installer_html.count(click) == 1
+        installer_html = installer_html.replace(click, click + "\n  if (!confirm(" + json.dumps(warning) + ")) return;")
+        installer_html = installer_html.replace("v1.0 · MASHINA · BUILD", "v1.0 · MASHINA 27-PROJECT TEST · BUILD")
+        installer_html, inserted = re.subn(r'(<body\b[^>]*>)', lambda m: m.group(1) +
+            '<p style="border:2px solid #f90;padding:14px;font-weight:bold">' + warning + '</p>',
+            installer_html, count=1)
+        assert inserted == 1 and warning in installer_html
     (inst / "index.html").write_text(installer_html, encoding="utf-8")
     # New permanent URL gives browsers a fresh document even when the older installer URL was cached.
     fresh = out / "webapp" / ("installer-orange-v" + version.replace(".", ""))
