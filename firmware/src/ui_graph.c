@@ -832,6 +832,18 @@ static uint32_t fm6_alg_of(const track_t *t)
 }
 /* Save-bank validity is expensive (CRC/import). Refresh it once per redraw or
  * twice per second, rather than parsing four projects on every UI frame. */
+#if MASHINA_FLAT_PROJECTS
+static char graph_pname[13];
+static uint32_t graph_pname_sig;
+static int graph_project_used(uint32_t slot)
+{
+    return project_name(slot,graph_pname);
+}
+static const char *graph_project_name(uint32_t slot)
+{
+    (void)project_name(slot,graph_pname);return graph_pname;
+}
+#else
 static char graph_pname[4][13];                       /* .. and the slots' names ("" none) */
 static uint32_t graph_pname_sig;
 static int graph_project_used(uint32_t slot)
@@ -850,6 +862,7 @@ static const char *graph_project_name(uint32_t slot)  /* (after graph_project_us
 {
     return graph_pname[slot & 3u];
 }
+#endif
 
 /* MENU > LARGE's strip under the tall cards (ui.c LK_TALL): HOME's scope, ENV's ADSR, LFO's wave, PATTERN's steps,
  * MIXER's tracks drawn small; on the other pages the page's title and number (their charts need the whole panel) */
@@ -1052,6 +1065,9 @@ static struct {
 } lib = {0xFFFFFFFFu, 0, {0}, {{0}}};
 static void lib_poll(void)                              /* (graph_signature, once a frame) */
 {
+#if MASHINA_FLAT_PROJECTS
+    return;
+#endif
     if (lib.gen != lib_gen()) {
         lib.gen = lib_gen();
         lib.next = 0;

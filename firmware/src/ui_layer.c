@@ -62,7 +62,11 @@ static const layer_t LAYERS[LAYER_N] = {
                                                                      * tracks cleared, shown: it was nowhere) */
     {B_REC, LK_SET, FAM_HOME, "[REC] SET", {{KC_KEYS, "RECORDING"}, {KC_REC, "DONE"}, {0, 0}}},
 #if FELUCCA_NO_SEQUENCER
+#if MASHINA_FLAT_PROJECTS
+    {B_SAVE, LK_SET, FAM_HOME, "[SAVE] PROJECT", {{KC_KEYS, "NAME"}, {KC_OCTUP, "STORE"}, {KC_OCTDN, "RECALL"}}},
+#else
     {B_SAVE, LK_SET, FAM_HOME, "[SAVE] SECTIONS", {{KC_KEYS, "RECALL"}, {KC_OCTUP, "STORE"}, {KC_OCTDN, "RECALL"}}},
+#endif
 #else
     {B_SAVE, LK_SET, FAM_HOME, "[SAVE] SONG", {{KC_KEYS, "PLAY"}, {KC_OCTUP, "STORE"}, {KC_OCTDN, "RECALL"}}},
 #endif
@@ -190,8 +194,10 @@ static void layer_let_go(uint32_t quiet)
     if (ui.ly == LAYER_SAVE && lys.nqc >= 2u)           /* SAVE: two or more sections tapped: a quick chain */
         quick_chain(lys.qc, lys.nqc);
 #endif
+#if !MASHINA_FLAT_PROJECTS
     if (ui.ly == LAYER_SAVE && lys.song && lys.song - 1u != song_cur)   /* SAVE: KNOB 1 picked another song */
         (void)song_select(lys.song - 1u);
+#endif
     lys.nqc = 0;
     lys.song = 0;
     if (ui.ly == LAYER_FX && (ui.ly_t0 & LY_OPEN) && !(ui.ly_t0 & (LY_DEAD | LY_COMBO)) &&
@@ -424,6 +430,10 @@ static void song_key(uint32_t p)
     uint32_t k;
 #endif
 #if FELUCCA_NO_SEQUENCER
+#if MASHINA_FLAT_PROJECTS
+    if(p==SK_NAME && !ui.home && (cur_page()->graph==GR_USER || cur_page()->graph==GR_SLOTS))name_rename();
+    return;
+#endif
     /* SAVE still recalls/stores live sound sections. Song mode, song record,
      * chaining and the hidden ARRANGE page are unavailable. */
     if (p < SK_STORE)
@@ -722,9 +732,13 @@ static void layer_knob(uint32_t k, int32_t s)
                              TP[P_LEVEL].max);
         knob_cap(t, P_LEVEL);
     } else if (l == LAYER_SAVE) {                       /* KNOB 1: the song (in when SAVE lets go); 2..4: none */
+#if MASHINA_FLAT_PROJECTS
+        if(k==0u)song.g[G_SLOT]=(int16_t)clamp(song.g[G_SLOT]+s,1,MASHINA_PROJECT_COUNT);
+#else
         if (k == 0u)
             lys.song = (uint8_t)(clamp((int32_t)(lys.song ? lys.song - 1u : song_cur) + (s > 0 ? 1 : -1), 0,
                                        NSONG - 1) + 1);
+#endif
     } else if (l == LAYER_MACRO) {                      /* M1..M4 (the project's; the MOD slots that name them) */
         macro_v[k] = (uint8_t)clamp(macro_v[k] + accel(EN_K1 + k, s, 127), 0, 127);
     } else if (l == LAYER_REC) {                        /* no live-only REC layer knob assignments */
@@ -783,6 +797,15 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
         pm_off();
         ui_message("FX ALL OFF");
     }
+#if MASHINA_FLAT_PROJECTS
+    if(lys.l==LAYER_SAVE && (mine&2u)){
+        uint32_t slot=(uint32_t)song.g[G_SLOT]-1u;
+        if(transport_busy())ui_message("STOP TO SAVE");
+        else if(project_used(slot))confirm_open(CF_OVR_PROJ,slot);
+        else name_open(NK_PROJ_SAVE,slot);
+    }
+    if(lys.l==LAYER_SAVE && (mine&1u))project_load((uint32_t)song.g[G_SLOT]-1u);
+#else
     if (lys.l == LAYER_SAVE && (mine & 2u)) {           /* SAVE + OCT+: STORE the music into the section playing */
         if (live.cur < 0)
             ui_message("PLAY A SECTION FIRST");
@@ -791,6 +814,7 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
     }
     if (lys.l == LAYER_SAVE && (mine & 1u))             /* SAVE + OCT-: RECALL it as it was stored */
         section_recall();
+#endif
     lys.oct &= (uint8_t)(((fm1_in.buttons >> dn) & 1u) | ((fm1_in.buttons >> up) & 1u) << 1);
     return oct & ~mine;
 }
@@ -1010,6 +1034,10 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
     if (l == LAYER_SAVE) {
         if (blk)
             return LS_OFF;
+#if MASHINA_FLAT_PROJECTS
+        if(p==SK_NAME){str_cpy(nm,"NAME",12);return LS_OFF;}
+        return LS_DIM;
+#endif
         if (p < SK_STORE) {
 #if FELUCCA_NO_SEQUENCER
             str_cpy(nm, "RECALL A", 12);
@@ -1112,6 +1140,13 @@ static void layer_cards(uint32_t l)
                         trk_icon(t, 1));
         }
     } else if (l == LAYER_SAVE) {                       /* the section, LOOP / SONG, SONG REC, the song row */
+#if MASHINA_FLAT_PROJECTS
+        uint32_t n=(uint32_t)song.g[G_SLOT];
+        fmt_int(val,n);draw_column(0,"PROJECT",val,"",VAL(0u),(n-1u)*1000u/(MASHINA_PROJECT_COUNT-1u),ICON_AUTO);
+        draw_column(1,"NAME","","",T_DIM,-1,ICON_NONE);
+        draw_column(2,"STORE","OCT+","",VAL(2u),-1,ICON_AUTO);
+        draw_column(3,"RECALL","OCT-","",VAL(3u),-1,ICON_AUTO);
+#else
         uint32_t n = lys.song ? lys.song - 1u : song_cur;
         fmt_int(val, (int32_t)n + 1);
 #if FELUCCA_NO_SEQUENCER
@@ -1130,6 +1165,7 @@ static void layer_cards(uint32_t l)
         draw_column(2, "PLAY", live.mode ? "SONG" : "LOOP", "", VAL(2u), -1, ICON_LOOP);
         draw_column(3, "REC", live.srec == 2u ? "ON" : live.srec ? "ARM" : "OFF", "", live.srec ? VAL(3u) : T_DIM, -1,
                     ICON_X_REC);
+#endif
 #endif
     } else if (l == LAYER_MACRO) {                      /* M1..M4, 0..100 % */
         static const char *const M[4] = {"M1", "M2", "M3", "M4"};
@@ -1263,6 +1299,10 @@ static void layer_state(uint32_t l)
         lst_chip("ARMED", b, (song.rec >> song.sel) & 1u);
         lst_chip(b, rec_clearable() ? "SEQUENCE" : "EMPTY", rec_clearable());
      } else if (l == LAYER_SAVE) {
+#if MASHINA_FLAT_PROJECTS
+        fmt_int(v,song.g[G_SLOT]);lst_chip("PROJECT",v,1);
+        lst_chip("STORE","OCT+",1);lst_chip("RECALL","OCT-",1);
+#else
         fmt_int(v, (int32_t)song_cur + 1);
 #if FELUCCA_NO_SEQUENCER
         lst_chip("BANK", v, 1);
@@ -1286,6 +1326,7 @@ static void layer_state(uint32_t l)
             fmt_int(v, chain.remaining);
             lst_chip("BARS LEFT", v, 1);
         }
+#endif
 #endif
     } else {                                            /* the four knobs' values; the track's sound; DRUM's sounds */
         for (k = 0; k < 4u; k++)

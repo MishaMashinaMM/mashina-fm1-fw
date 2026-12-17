@@ -269,11 +269,18 @@ static uint16_t head_title(char *b)
     if (glob) {
         char nm[16];
         b[0] = 'P';
+#if MASHINA_FLAT_PROJECTS
+        int active=project_recall_slot();
+        uint32_t n=active>=0?(uint32_t)active+1u:0u;
+        b[1]=(char)('0'+n/10u);b[2]=(char)('0'+n%10u);b[3]=0;
+        project_cur_name(nm);
+#else
         fmt_int(b + 1, (int32_t)song_cur + 1);
         if (graph_project_used(0) && graph_project_name(0)[0])   /* (0.8.5) the project's name: its section A's (as the */
             str_cpy(nm, graph_project_name(0), sizeof nm);        /* library's), else the slot's last loaded / saved */
         else
             project_cur_name(nm);
+#endif
         str_cpy(b + str_len(b), " ", 2);
         str_cpy(b + str_len(b), nm[0] ? nm : "NO NAME", 16);
         return T_VALUE;
@@ -1418,6 +1425,11 @@ static void draw_foot(void)
 #endif
     if (save_atmos_ui()) {
         const char *name = PAGES[ui.page].title;
+#if MASHINA_FLAT_PROJECTS
+        const char *group=str_eq(name,"USER")||str_eq(name,"PRESETS")?"SOUND":"PROJECT";
+        const char *label=str_eq(name,"PROJECT")?"PROJECTS":name;
+        const char *page=str_eq(name,"USER")?"1/4":str_eq(name,"PRESETS")?"2/4":str_eq(name,"PROJECT")?"3/4":"4/4";
+#else
         const char *group = str_eq(name, "USER") || str_eq(name, "PRESETS") ? "SOUND" :
                             str_eq(name, "ARRANGE") || (str_eq(name, "PROJECT") && save_level() == SV_PROJ) ? "PROJECT" : "LIBRARY";
         const char *label = str_eq(name, "PROJECT") ?
@@ -1427,6 +1439,7 @@ static void draw_foot(void)
                            str_eq(label, "SECTIONS") ? "3/6" :
                            str_eq(name, "ARRANGE") ? "4/6" :
                            str_eq(label, "PROJECTS") ? "5/6" : "6/6";
+#endif
         cv_begin(240, 18, T_BG);
         cv_rect(3, 1, 43, 16, T_VALUE);
         cv_text_in(5, 1, 39, &AF_S, "SAVE", T_INK, T_VALUE);
@@ -1924,6 +1937,13 @@ static void draw_columns(void)
     if (cur_page()->graph == GR_SLOTS) {                 /* (0.6.12) PROJECT, SECT A-D, then LOAD and SAVE */
         uint32_t k = (uint32_t)song.g[G_SLOT] - 1u;
         int used = graph_project_used(k);
+#if MASHINA_FLAT_PROJECTS
+        val[0]=(char)('0'+(k+1u)/10u);val[1]=(char)('0'+(k+1u)%10u);val[2]=0;
+        draw_column(0,"PROJECT",val,"",VAL(0u),(int32_t)k*1000/(MASHINA_PROJECT_COUNT-1u),ICON_AUTO);
+        const char *nm=used?graph_project_name(k):"";
+        card_free_next=1;
+        draw_column(1,"NAME",!used?"EMPTY":nm[0]?nm:"USED","",used?T_THEME:T_DIM,-1,ICON_NONE);
+#else
         if (save_level() == SV_PROJ) {                   /* (0.8.5) SAVE > PROJECT's SECTIONS: SECT, its NAME */
             const char *nm;
             val[0] = (char)('A' + (k & 3u)); val[1] = 0;
@@ -1937,6 +1957,7 @@ static void draw_columns(void)
             val[0] = (char)('A' + (k & 3u)); val[1] = 0;
             draw_column(1, "SECT", val, "", VAL(1u), (int32_t)(k & 3u) * 1000 / 3, ICON_AUTO);
         }
+#endif
         draw_act_column(2, "LOAD", used ? T_THEME : T_DIM, ICON_AUTO);
         draw_act_column(3, "SAVE", T_THEME, ICON_AUTO);
         return;
@@ -2342,17 +2363,28 @@ static void confirm_text(char *a, char *b)
         a[12] = (char)('1' + k % NTRK);
         break;
     case CF_OVR_PROJ:
+#if MASHINA_FLAT_PROJECTS
+        str_cpy(a,"OVERWRITE PROJECT 00?",24);
+        a[18]=(char)('0'+(k+1u)/10u);a[19]=(char)('0'+(k+1u)%10u);
+        if(!project_name(k,b)||!b[0])str_cpy(b,"REPLACE SAVED SNAPSHOT",24);
+#else
         str_cpy(a, "OVERWRITE PROJECT A?", 24);
         a[18] = (char)('A' + (k & 3u));
         if (!project_name(k & 3u, b) || !b[0])          /* the project's name, else what SONG plays from it */
             str_cpy(b, "SONG PATTERN CHANGES", 24);
+#endif
         break;
     case CF_DEL_ROW:
         str_cpy(a, "DELETE SONG ROW?", 24);
         break;
     case CF_CLEAR_SLOT:
+#if MASHINA_FLAT_PROJECTS
+        str_cpy(a,"CLEAR PROJECT 00?",24);
+        a[14]=(char)('0'+(k+1u)/10u);a[15]=(char)('0'+(k+1u)%10u);
+#else
         str_cpy(a, "CLEAR PROJECT SLOT A?", 24);
         a[19] = (char)('A' + (k & 3u));
+#endif
         str_cpy(b, "SAVED SOUND WILL BE LOST", 32);
         break;
     case CF_CLEAR_SONG:

@@ -339,7 +339,7 @@ static uint32_t key_leds(uint32_t *br)                 /* (*br: a layer's keys t
  * rest: the root's keys lit, the scale's at the mid level, the others glowing; the keys held and playing as ever
  * (lit, INV dark). Each picture is built off-line and copied one byte per column, the
  * glow first: an LED going from lit to dim never has a dark frame */
-#if FELUCCA_NO_SEQUENCER
+#if FELUCCA_NO_SEQUENCER && !MASHINA_FLAT_PROJECTS
 static uint8_t live_recall_on; /* REC long-press toggles performance recall */
 #endif
 static void ui_leds(void)
@@ -382,6 +382,15 @@ static void ui_leds(void)
     c = key_leds(&br);
     g = !keys_map ? 0u : grid_on() && !ui.layer && !name_on() ? grid_glow() : 0u;   /* (key_leds: the grid's map) */
     beat = g ? grid_beats() & ~c : 0u;                  /* (the grid's empty beat starts: brighter than the glow) */
+#if MASHINA_FLAT_PROJECTS
+    if(live_recall_on && !ui.menu && !ui.confirm && !name_on()){
+        keys_map=1;c=g=beat=br=0;
+        for(k=0;k<MASHINA_PROJECT_COUNT;k++)
+            if(project_used(k))g|=1u<<k;
+        int active=project_recall_slot();
+        if(active>=0 && active<MASHINA_PROJECT_COUNT)c=1u<<(uint32_t)active;
+    }
+#endif
     sc = keys_map ? 0u : scale_leds(&sr);               /* SCALE LEDS: the scale's keys glow, the root's brighter */
     for (k = 0; k < 27u; k++) {
         uint32_t in = (sc >> k) & 1u, rt = (sr >> k) & 1u, idle = !((c >> k) & 1u);
@@ -1361,6 +1370,15 @@ static void edit_param(uint32_t slot, int32_t steps)
 #endif
         return;
     }
+#if MASHINA_FLAT_PROJECTS
+    if(pg->graph==GR_SLOTS && slot<2u){
+        if(slot==0u){
+            song.g[G_SLOT]=(int16_t)clamp(song.g[G_SLOT]+steps,1,MASHINA_PROJECT_COUNT);
+            ui.force=1;
+        }
+        return;
+    }
+#endif
     if (pg->graph == GR_SLOTS && save_on() && save_level() == SV_PROJ) {   /* (0.8.5) SAVE > PROJECT's SECTIONS: KNOB 1
                                                          * the section, KNOB 2 its name (shown; EDIT renames it) */
         if (slot == 1u)
@@ -2356,6 +2374,9 @@ static void ui_input_frame(void)
             !ui.menu && !dlg_on() && !name_on()) {
             rec_long = 1u;
             live_recall_on ^= 1u;
+#if MASHINA_FLAT_PROJECTS
+            notes=0; /* a key held across the mode toggle is not a recall */
+#endif
             ui.rec_t0 |= 2u; /* prevent REC tap/layer action on release */
             cm_ui_open = 0u;
             ui.ly = 0u; ui.ly_t0 = 0u;
@@ -2376,6 +2397,15 @@ static void ui_input_frame(void)
             rec_long = 0u;
         }
         if (live_recall_on && !ui.menu && !dlg_on() && !name_on()) {
+#if MASHINA_FLAT_PROJECTS
+            uint32_t keys=notes & fm1_in.notes;
+            for(uint32_t i=0;i<MASHINA_PROJECT_COUNT;i++)
+                if(keys & (1u<<i)){
+                    (void)project_live_sounds(i);
+                    break; /* simultaneous keys select the lowest numbered slot */
+                }
+            notes=0;
+#else
             static const uint8_t key[4] = {B_FX, B_SCL, B_ENV, B_LFO};
             static const uint8_t slot[4] = {0u, 1u, 2u, 3u};
             for (uint32_t i = 0; i < 4u; i++) {
@@ -2386,6 +2416,7 @@ static void ui_input_frame(void)
                 }
                 pressed &= ~bit; /* no section navigation or layer tap */
             }
+#endif
         }
     }
     {
@@ -2854,7 +2885,7 @@ static void ui_input_frame(void)
                 !dice_kind(kind) && kind != CF_DEL_ROW && kind != CF_CLEAR_SONG && kind != CF_CLEAR_SLOT && !chain_busy())
                 undo_mark();                            /* (0.6.21) the music before a clear, INIT, RECALL, pattern */
             if (kind == CF_OVR_PROJ) {                  /* overwrite: the NAME screen writes it */
-                name_open(NK_PROJ_SAVE, ui.confirm_trk & 3u);
+                name_open(NK_PROJ_SAVE, MASHINA_FLAT_PROJECTS ? ui.confirm_trk : ui.confirm_trk & 3u);
             } else if (kind == CF_OVR_USER) {
                 name_open(NK_USER_SAVE, ui.confirm_trk);
             } else if (kind == CF_ERASE_USER) {
@@ -2882,7 +2913,7 @@ static void ui_input_frame(void)
                     ui_message("ROW DELETED");
                 }
             } else if (kind == CF_CLEAR_SLOT) {
-                if (!chain_busy()) (void)project_clear_slot(ui.confirm_trk & 3u);
+                if (!chain_busy()) (void)project_clear_slot(MASHINA_FLAT_PROJECTS ? ui.confirm_trk : ui.confirm_trk & 3u);
             } else if (kind == CF_CLEAR_SONG) {
                 if (!chain_busy()) {
                     chain_defaults(&chain_config);

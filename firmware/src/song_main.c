@@ -175,6 +175,9 @@ static int section_load(uint32_t s)
 /* the song layer (ui_layer.c), main loop. Section s: in on the next bar (stopped: now). 0 done */
 static int section_jump(uint32_t s)
 {
+#if MASHINA_FLAT_PROJECTS
+    return flat_live_load(s);
+#endif
     char b[8] = "A";
     s &= 3u;
     b[0] = (char)('A' + s);
@@ -216,6 +219,9 @@ static int section_jump(uint32_t s)
 /* the music now into section s: RAM at once (playing too), flash once stopped (song_poll) */
 static void section_store(uint32_t s)
 {
+#if MASHINA_FLAT_PROJECTS
+    (void)s;ui_message("USE SAVE PROJECT");return;
+#endif
     char b[8] = "A";
     s &= 3u;
     dice_secs &= (uint8_t)~(1u << s);                 /* (0.6.81) a STORE: the section yours (DICE ALL marks its own after) */

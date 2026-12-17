@@ -288,6 +288,9 @@ static uint32_t web_seed_v = 1u;          /* (JIANT 0.4) the page's random seed 
 /* main.c fm1_main's boot, up to the main loop (no USB, no UART, no panel setup) */
 static void web_power_on(void)
 {
+#if MASHINA_FLAT_PROJECTS
+    if(fpt_mount_owned()==FPT_INVALID)(void)fpt_initialize_blank();
+#endif
     persist_boot();
     settings_init();
     prefs_update();                       /* main.c (JIANT 0.6.44): FX LATCH ON by default (0.6.58: here too) */
@@ -471,6 +474,15 @@ EXPORT uint32_t web_mpr_autosave_record(void)
     return (uint32_t)(st_load(OBJ_AUTOSAVE,buf,sizeof buf)==MPR_MAX_RECORD &&
                       mpr_get32(buf)==MPR_MAGIC);
 }
+#if MASHINA_FLAT_PROJECTS
+EXPORT uint32_t web_flat_save(uint32_t slot){return project_save_as(slot,"TEST");}
+EXPORT uint32_t web_flat_active(void){return proj_cur;}
+EXPORT uint32_t web_flat_attack(void){return (uint32_t)trk[0].p[P_ATK];}
+EXPORT void web_flat_set_attack(uint32_t v){trk[0].p[P_ATK]=(int16_t)v;}
+EXPORT uint32_t web_flat_recall_mode(void){return live_recall_on;}
+EXPORT uint32_t web_flat_local_key(uint32_t k){return k<27u?kb_note[k]:255u;}
+EXPORT uint32_t web_flat_selected(void){return (uint32_t)song.g[G_SLOT];}
+#endif
 EXPORT uint32_t web_mpr_boot_clean(void)
 { return (uint32_t)boot_clean; }
 EXPORT void web_mpr_test_edit(uint32_t track)

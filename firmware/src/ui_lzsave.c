@@ -306,7 +306,26 @@ static void graph_save_lz(const page_t *pg)
     uint32_t lv = save_level();
     if (pg->graph == GR_TOOLS) graph_lz_tools();
     else if (pg->graph == GR_SONG) graph_proj(1);
-    else if (pg->graph == GR_SLOTS) { if (lv == SV_PROJ) graph_proj(0); else graph_lib(); }
+    else if (pg->graph == GR_SLOTS) {
+#if MASHINA_FLAT_PROJECTS
+        /* Compact 9 x 3 directory: occupancy and current selection are
+         * distinct. The selected name appears in the NAME control. */
+        uint32_t selected=(uint32_t)song.g[G_SLOT]-1u;
+        int active=project_recall_slot();
+        for(uint32_t i=0;i<MASHINA_PROJECT_COUNT;i++){
+            int32_t x=3+(int32_t)(i%9u)*26,y=4+(int32_t)(i/9u)*43;
+            int used=graph_project_used(i);
+            uint16_t bg=used?T_VALUE:T_RAISE;
+            char label[3]={(char)('0'+(i+1u)/10u),(char)('0'+(i+1u)%10u),0};
+            cv_rect(x,y,24,39,bg);
+            cv_text_in(x,y+5,24,&AF_S,label,used?T_INK:T_DIM,bg);
+            if(active==(int)i)cv_text_in(x,y+22,24,&AF_X,"NOW",used?T_INK:T_TEXT,bg);
+            if(selected==i)cv_frame(x-1,y-1,26,41,T_TEXT);
+        }
+#else
+        if (lv == SV_PROJ) graph_proj(0); else graph_lib();
+#endif
+    }
     else if (pg->graph == GR_USER) graph_sound();
     else graph_lz_presets();
 }
