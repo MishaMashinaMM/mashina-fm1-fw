@@ -306,6 +306,9 @@ static void song_rec_toggle(void)
 /* the current song's stored sections into flash: 0 done (or no flash) */
 static int song_flush(void)
 {
+#if MASHINA_FLAT_PROJECTS
+    return 1; /* no old song sections can be flushed */
+#endif
     uint32_t k;
 #if FELUCCA_FLASH
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
@@ -346,6 +349,9 @@ static void song_idx_touch(void)
 /* the index into flash (the songs' rows, the current song): 0 done (or no flash) */
 static int song_index_save(void)
 {
+#if MASHINA_FLAT_PROJECTS
+    return 1;
+#endif
     song_idx.rows[song_cur] = chain_config;
     song_idx.cur = song_cur;
 #if FELUCCA_FLASH
@@ -360,6 +366,9 @@ static int song_index_save(void)
  * SAVE > PROJECT) the music stays as it is, to be stored into one of n's sections or replaced by one. 0 done */
 static int song_switch(uint32_t n, int load_a)
 {
+#if MASHINA_FLAT_PROJECTS
+    (void)n;(void)load_a;return 1;
+#endif
     char nm[PROJ_NAME_LEN + 1u];
     uint32_t k;
     if (n >= NSONG || n == song_cur)
@@ -413,6 +422,9 @@ static int song_open(uint32_t n) { return song_switch(n, 0); }     /* (SAVE > PR
  * into flash once stopped */
 static void song_poll(void)
 {
+#if MASHINA_FLAT_PROJECTS
+    return;
+#endif
     uint32_t k;
 #if !FELUCCA_NO_SEQUENCER
     if (chain.applied) {

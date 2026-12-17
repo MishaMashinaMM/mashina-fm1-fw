@@ -2327,7 +2327,11 @@ static void random_saved_live(uint32_t slot)
 static int project_save_as(uint32_t slot, const char *name)
 {
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+#if MASHINA_FLAT_PROJECTS
+    return flat_live_save(slot,name);
+#else
     return mpr_live_save(slot,name);
+#endif
 #endif
 
     project_t *p = &proj_scratch;
@@ -2372,7 +2376,11 @@ static int project_save_as(uint32_t slot, const char *name)
 static int project_clear_slot(uint32_t slot)
 {
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+#if MASHINA_FLAT_PROJECTS
+    return flat_live_clear(slot);
+#else
     return mpr_live_clear(slot);
+#endif
 #endif
 
     if (slot >= 4u) return 1;
@@ -2402,7 +2410,11 @@ static void project_cur_name(char *b) { str_cpy(b, proj_name, PROJ_NAME_LEN + 1u
 static int project_name(uint32_t slot, char *b)
 {
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+#if MASHINA_FLAT_PROJECTS
+    return flat_live_name(slot,b);
+#else
     return mpr_live_name(slot&3u,b);
+#endif
 #endif
 
     b[0] = 0;
@@ -2418,7 +2430,11 @@ static int project_name(uint32_t slot, char *b)
 static int project_rename(uint32_t slot, const char *name)
 {
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+#if MASHINA_FLAT_PROJECTS
+    return flat_live_rename(slot,name);
+#else
     return mpr_live_rename(slot&3u,name);
+#endif
 #endif
 
     project_t *p = &proj_scratch;
@@ -2454,7 +2470,7 @@ static int project_rename(uint32_t slot, const char *name)
  * saved to; -1 none (or that slot empty) */
 static int project_recall_slot(void)
 {
-    int s = live.cur >= 0 ? live.cur : proj_cur < 4u ? (int)proj_cur : -1;
+    int s = live.cur >= 0 ? live.cur : proj_cur < MASHINA_PROJECT_COUNT ? (int)proj_cur : -1;
     return s >= 0 && project_used((uint32_t)s) ? s : -1;
 }
 
@@ -2465,7 +2481,11 @@ static void sound_put(project_t *p, uint32_t k);
 static int project_recall_sound(uint32_t slot, uint32_t k)
 {
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+#if MASHINA_FLAT_PROJECTS
+    return flat_live_recall_sound(slot,k);
+#else
     return mpr_live_recall_sound(slot,k);
+#endif
 #endif
 
     project_t *p = &proj_scratch;
@@ -2595,6 +2615,9 @@ static uint8_t live_recall_muted, live_recall_mutes[NTRK];
 static int project_live_sounds(uint32_t slot)
 {
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+#if MASHINA_FLAT_PROJECTS
+    return flat_live_load(slot);
+#endif
     if(slot>=4u)return 2;
     if(mpr_slot_used(slot)){
         if(mpr_live_load(slot))return 2;
@@ -3252,6 +3275,9 @@ static void midi_live_split_reset(void); /* implemented by MIDI routing module *
 static void project_load(uint32_t slot)
 {
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+#if MASHINA_FLAT_PROJECTS
+    (void)flat_live_load(slot);return;
+#endif
     if(flash_ok && !mpr_slot_used(slot&3u))proj_fetch(slot);
     if(!mpr_live_load(slot&3u)) {
         random_saved_live(slot);
@@ -3350,6 +3376,11 @@ static void persist_boot(void)                    /* before settings_init / pane
 #endif
         }
     }
+#if MASHINA_FLAT_PROJECTS
+    fpl_catalog_invalidate();
+    song_cur=0;live.cur=-1;live.req=-1;live.dirty=0;
+    proj_cur=PROJ_NO_SLOT;
+#else
     song_index_load();                             /* the current song: whose sections fill the slots */
     {   /* projects: fill empty RAM slots from flash, so the slot list is right after power-on */
         uint32_t i;
@@ -3358,6 +3389,7 @@ static void persist_boot(void)                    /* before settings_init / pane
                 proj_fetch(i);
     }
     song_index_boot();                             /* the current song's rows */
+#endif
     up_boot();                                     /* user presets */
 #endif
 }
@@ -3365,7 +3397,11 @@ static void persist_boot(void)                    /* before settings_init / pane
 static int project_used(uint32_t slot)
 {
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+#if MASHINA_FLAT_PROJECTS
+    char name[MPR_NAME+1u];return flat_live_name(slot,name);
+#else
     return mpr_slot_used(slot&3u);
+#endif
 #else
     return proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t));
 #endif
@@ -3684,12 +3720,17 @@ static void autosave_poll(void)
      * sound edit is not representable: refuse to replace the last good
      * autosave until the user explicitly saves the modified preset. */
 #if FELUCCA_PROJECT_REFS_WRITE
+#if MASHINA_FLAT_PROJECTS
+    uint32_t n=flat_live_capture_unsaved();
+    as.err=(!n || st_save(OBJ_AUTOSAVE,proj_wire_u.raw,n))!=0;
+#else
     if (!mpr_capture_unsaved(proj_cur < 4u ? proj_cur : 0u)) {
         as.err = 1u;
         return;
     }
     proj_wire_gen++;
     as.err = st_save(OBJ_AUTOSAVE, proj_wire_u.raw, MPR_MAX_RECORD) != 0;
+#endif
 #else
     return; /* no implicit writes on a project-write-locked build */
 #endif
@@ -3720,11 +3761,18 @@ static int autosave_boot(int allowed)
          * An MPR1 backup is valid only with its exact fixed-size record;
          * preset references and their current sounds are re-validated
          * before any project settings are applied. */
+#if MASHINA_FLAT_PROJECTS
+        n=st_load(OBJ_AUTOSAVE,proj_wire_u.raw,sizeof proj_wire_u.raw);
+        if(n>0 && !flat_live_restore_unsaved(proj_wire_u.raw,(uint32_t)n)){
+            ui_message("RESTORED");rc=1;
+        }
+#else
         n = st_load(OBJ_AUTOSAVE, proj_wire_u.raw, MPR_MAX_RECORD);
         if (n == MPR_MAX_RECORD && !mpr_restore_unsaved(proj_wire_u.raw)) {
             ui_message("RESTORED");
             rc = 1;
         }
+#endif
 #else
         n = st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire);
         if (n > 0 && proj_import(&proj_scratch, &proj_wire, n)) {
@@ -3739,7 +3787,12 @@ static int autosave_boot(int allowed)
 #else
     (void)allowed;
 #endif
-#if MASHINA_LIBRARY_SLOTS == 96u && !(defined(MASHINA_CLEAN_PREVIEW) && MASHINA_CLEAN_PREVIEW)
+#if MASHINA_FLAT_PROJECTS
+    /* OFF (or missing/invalid autosave): start at stored project 01.
+     * On a fresh install slot 01 is empty: retain factory startup sounds. */
+    if(!rc && flash_ok && project_used(0u) && !flat_live_load(0u))rc=1;
+    if(!rc){song.g[G_SLOT]=1;proj_cur=0;live.cur=0;}
+#elif MASHINA_LIBRARY_SLOTS == 96u && !(defined(MASHINA_CLEAN_PREVIEW) && MASHINA_CLEAN_PREVIEW)
     if (!rc && !MASHINA_FACTORY_UNPACK(0,proj_wire_u.raw) && !mpr_restore_unsaved(proj_wire_u.raw))
         rc=1;
 #endif

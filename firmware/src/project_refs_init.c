@@ -250,8 +250,14 @@ static int clean_layout_preflight(void)
     if(MPRS_BASE!=0xA0000u || MPRS_BANKS!=16u ||
        MPRS_BASE+MPRS_BANKS*2u*MPRS_SECTOR!=LIB_BASE || LIB_BASE!=0xC0000u)return 2;
 #if FELUCCA_PUBLIC_LAYOUT
+#if MASHINA_FLAT_PROJECTS
+    int owned=fpt_mount_owned();
+    if(owned==FPT_OK)return 1;
+    if(owned!=FPT_INVALID)return 2;
+#else
     mprs_head_t marker;
     if(mprs_valid(0u,0u,&marker)||mprs_valid(0u,1u,&marker))return 1;
+#endif
     for(uint32_t bank=0;bank<MPRS_BANKS;bank++)
         for(uint32_t copy=0;copy<2u;copy++)
             if(!clean_public_readable(mprs_base(bank,copy)))return 2;
@@ -264,6 +270,11 @@ static int clean_layout_preflight(void)
         if(!clean_aux_address_ok(k)||!clean_public_readable(clean_aux_address(k)))return 2;
     return 0;
 #else
+#if MASHINA_FLAT_PROJECTS
+    int owned=fpt_mount_owned();
+    if(owned==FPT_OK)return 1;
+    if(owned!=FPT_INVALID)return 2;
+#endif
     for(uint32_t bank=0;bank<MPRS_BANKS;bank++)
         for(uint32_t copy=0;copy<2u;copy++){
             if(!mprs_erased_sector(bank,copy) &&
@@ -331,8 +342,12 @@ static int clean_layout_initialize(void)
      * Reuse existing project record scratch: no new 1824-byte buffer.
      * If the final commit is interrupted, reject unknown partial data and
      * require explicit recovery rather than silently erasing it. */
+#if MASHINA_FLAT_PROJECTS
+    if(fpt_initialize_blank())return 2;
+#else
     memset(proj_wire_u.raw,0,MPR_MAX_RECORD);
     if(mprs_save(0u,proj_wire_u.raw))return 2;
+#endif
     /* The physical caller must reboot to reload empty USER/project slots,
      * default global settings/song selection and no RESTORE LAST / voice
      * bank. Unreferenced retired project sectors remain untouched.
@@ -350,8 +365,17 @@ static int clean_layout_initialize(void)
  * On a power cut a later boot resumes the clean initialization from scratch. */
 static int clean_layout_boot(uint8_t *writes)
 {
-    mprs_head_t marker;
     *writes=0u;
+#if MASHINA_FLAT_PROJECTS
+    int owned=fpt_mount_owned();
+    if(owned==FPT_OK){*writes=1u;return 0;}
+    if(owned!=FPT_INVALID)return 2; /* never format after an I/O failure */
+    *writes=1u;
+    int rc=clean_layout_initialize();
+    *writes=0u;
+    if(rc || fpt_mount_owned())return 2;
+#else
+    mprs_head_t marker;
     if(mprs_valid(0u,0u,&marker)||mprs_valid(0u,1u,&marker)){
         *writes=1u;return 0;
     }
@@ -359,6 +383,7 @@ static int clean_layout_boot(uint8_t *writes)
     int rc=clean_layout_initialize();
     *writes=0u;
     if(rc || !(mprs_valid(0u,0u,&marker)||mprs_valid(0u,1u,&marker)))return 2;
+#endif
     *writes=1u;
     return 0;
 }

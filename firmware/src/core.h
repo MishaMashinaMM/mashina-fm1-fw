@@ -25,6 +25,15 @@ _Static_assert(NVOICE >= VOICE_LEGACY_SLOTS && NVOICE <= 16u, "voice slot capaci
 #ifndef MASHINA_SYNTH_ONLY
 #define MASHINA_SYNTH_ONLY 0
 #endif
+/* Staged independent-project layout; legacy builds keep their old ABI.
+ * Enable only with the synth-only reference-storage build. */
+#ifndef MASHINA_FLAT_PROJECTS
+#define MASHINA_FLAT_PROJECTS 0
+#endif
+#define MASHINA_PROJECT_COUNT (MASHINA_FLAT_PROJECTS ? 27u : 4u)
+#if MASHINA_FLAT_PROJECTS && (!MASHINA_SYNTH_ONLY || !MASHINA_RENDER_EXPERIMENT || !FELUCCA_PROJECT_REFS)
+#error "flat projects require synth-only guarded project storage"
+#endif
 #define NPART 6                  /* synth parts: tracks 1..6 (JIANT 0.6: was 4) */
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 #define NSTEP 64

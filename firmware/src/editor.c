@@ -464,8 +464,13 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(FELUCCA_LIB32_WRITE ? 1u : 0u); /* 'Q': LIB32 capability/read-only vs writable */
 #endif
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
+#if MASHINA_FLAT_PROJECTS
+        ed_b(0x58); ed_b(2); ed_b(0u);ed_b(0u); /* no MPR1 archive capability */
+        ed_b(0x5A); ed_b(2); ed_b(MASHINA_PROJECT_COUNT);ed_b(1u); /* Z: flat projects v1 */
+#else
         ed_b(0x58); ed_b(2); ed_b(32u);
         ed_b(FELUCCA_PROJECT_REFS_WRITE ? 1u : 0u); /* 'X': MPR1 project read/write capability */
+#endif
 #endif
         ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
         ed_b(0x4F); ed_b(1); ed_b(FELUCCA_NO_SEQUENCER ? 0u : LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
@@ -553,17 +558,17 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         break;
     }
     case ED_PROJECT:                                       /* 0 = load, 1 = save, 2 = query; slot 0..3 */
-        if (na < 2u || a[0] > 2u || a[1] >= 4u)
+        if (na < 2u || a[0] > 2u || a[1] >= MASHINA_PROJECT_COUNT)
             return;
         if (a[0] == 1u) {
             if (ed_flash_stop() || project_save(a[1]))
                 return;                              /* the legacy reply has no failure bit: do not confirm a failed save */
         }
         else if (a[0] == 0u)
-            project_load(a[1] & 3u);
+            project_load(a[1]);
         ed_b(a[0]);
-        ed_b(a[1] & 3u);
-        ed_b(project_used(a[1] & 3u));
+        ed_b(a[1]);
+        ed_b(project_used(a[1]));
         break;
     case ED_NAMES:                                         /* preset names of an engine */
         if (na < 1u || a[0] >= NENGINES)

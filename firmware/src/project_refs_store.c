@@ -112,6 +112,9 @@ static int mprs_page(uint32_t slot,const uint8_t *record,
 }
 static int mprs_save(uint32_t slot,const uint8_t record[MPR_MAX_RECORD])
 {
+#if MASHINA_FLAT_PROJECTS
+    (void)slot;(void)record;return 2; /* legacy writer can never touch FPS1 */
+#endif
     if(slot>=MPRS_SLOTS || !record)return 1;
     uint32_t bank=slot/MPRS_PAIR,seq;
     int current=mprs_latest(bank,&seq);

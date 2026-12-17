@@ -373,6 +373,11 @@ static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
 }
 static int ed_backup_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
+#if MASHINA_FLAT_PROJECTS
+    /* Old archives cannot represent this layout. Fail closed until the
+     * flat archive protocol and matching Web Library are enabled. */
+    (void)cmd;(void)a;(void)n;return 0;
+#endif
     if (cmd == ED_BACKUP_LIST) {
         uint32_t rc = n ? 1u : ed_bk_capture();
         ed_b(1); ed_b(rc); ed_b(rc ? 0u : ED_BK_N);
