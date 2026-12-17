@@ -288,10 +288,14 @@ static uint32_t web_seed_v = 1u;          /* (JIANT 0.4) the page's random seed 
 /* main.c fm1_main's boot, up to the main loop (no USB, no UART, no panel setup) */
 static void web_power_on(void)
 {
+    persist_boot(); /* detects flash before any guarded storage reads */
 #if MASHINA_FLAT_PROJECTS
-    if(fpt_mount_owned()==FPT_INVALID)(void)fpt_initialize_blank();
+    if(flash_ok){
+        int rc=fpt_mount_owned();
+        if(rc==FPT_INVALID)rc=fpt_initialize_blank();
+        if(rc)flash_ok=0; /* never silently use an unowned project pool */
+    }
 #endif
-    persist_boot();
     settings_init();
     prefs_update();                       /* main.c (JIANT 0.6.44): FX LATCH ON by default (0.6.58: here too) */
     usb_serial_apply();
@@ -477,6 +481,7 @@ EXPORT uint32_t web_mpr_autosave_record(void)
 #if MASHINA_FLAT_PROJECTS
 EXPORT uint32_t web_flat_save(uint32_t slot){return project_save_as(slot,"TEST");}
 EXPORT uint32_t web_flat_active(void){return proj_cur;}
+EXPORT uint32_t web_flat_storage_ready(void){return flash_ok && fps_dir.ready;}
 EXPORT uint32_t web_flat_attack(void){return (uint32_t)trk[0].p[P_ATK];}
 EXPORT void web_flat_set_attack(uint32_t v){trk[0].p[P_ATK]=(int16_t)v;}
 EXPORT uint32_t web_flat_recall_mode(void){return live_recall_on;}
