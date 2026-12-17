@@ -50,9 +50,11 @@ int main(void)
     bad+=check("reverting actual value clears mark",!fpl_preset_modified(&trk[0]));
     trk[0].p[P_ATK]=51;
     bad+=check("save edited USER-derived project",!project_save_as(1,"EDITED"));
-    char title[16];sound_name(&trk[0],title);
-    bad+=check("display shows asterisk",!strcmp(title,"SHARED*"));
+    /* This harness deliberately includes ui.c but not ui_draw.c.
+     * The real display formatter is checked in the WASM regression. */
     project_load(1);
+    char title[16];
+    bad+=check("saved project retains preset provenance",fpl_snapshot_name(&trk[0],title)&&!strcmp(title,"SHARED"));
     bad+=check("saved project still differs from stored preset",fpl_preset_modified(&trk[0])&&trk[0].p[P_ATK]==51);
     song.sel=1;(void)up_load(0);trk[1].p[P_ATK]=51;
     bad+=check("overwriting USER from another track refreshes equality",!up_store(0,"NEW")&&!fpl_preset_modified(&trk[0]));
