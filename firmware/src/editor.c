@@ -93,26 +93,32 @@ static struct {
     uint32_t pos, last_ms, run_ms, resets;
     int16_t v[ED_NV];                                    /* TSEL->p[], then song.g[] */
     uint16_t t[ED_NV];                                   /* ms (low 16 bits) of the last push */
+#if !FELUCCA_NO_SEQUENCER
     uint32_t st[NSTEP];                                  /* step signatures */
+#endif
     int16_t tv[ED_NT];                                   /* v4: trk[k].p[ED_TIDS[j]] at k * 3 + j */
     uint16_t tt[ED_NT];
     uint32_t tpos;
 } ed_w;
 
 static int16_t *ed_val(uint32_t i) { return i < P_COUNT ? &TSEL->p[i] : &song.g[i - P_COUNT]; }
+#if !FELUCCA_NO_SEQUENCER
 static uint32_t ed_step_sig(const step_t *s)
 {
     return ((uint32_t)s->note[0] | (uint32_t)s->note[1] << 7 | (uint32_t)s->note[2] << 14 | (uint32_t)s->note[3] << 21) ^
            ((uint32_t)s->n << 28) ^ ((uint32_t)s->time * 0x9E3779B1u) ^ ((uint32_t)s->flags * 0x85EBCA6Bu) ^
            ((uint32_t)s->vel * 0xC2B2AE35u) ^ ((uint32_t)(s->hit | s->acc << 8) * 0x27D4EB2Fu) ^ ((uint32_t)s->probability * 0x165667B1u);
 }
+#endif
 static void ed_shadow(void)                              /* the editor is in sync */
 {
     uint32_t i;
     for (i = 0; i < ED_NV; i++)
         ed_w.v[i] = *ed_val(i);
+#if !FELUCCA_NO_SEQUENCER
     for (i = 0; i < NSTEP; i++)
         ed_w.st[i] = ed_step_sig(&seq_steps(TSEL)[i]);
+#endif
     for (i = 0; i < ED_NT; i++)
         ed_w.tv[i] = trk[i / 3u].p[ED_TIDS[i % 3u]];
     ed_w.eng = (uint8_t)ed_eng(TSEL);
@@ -177,6 +183,7 @@ static void ed_sync(void)                                /* main loop */
         ed_send();
         return;
     }
+#if !FELUCCA_NO_SEQUENCER
     for (i = 0; i < NSTEP && n < ED_PUSH_MAX; i++) {
         uint32_t h = ed_step_sig(&seq_steps(TSEL)[i]);
         if (h == ed_w.st[i])
@@ -190,6 +197,7 @@ static void ed_sync(void)                                /* main loop */
         ed_send();
         n++;
     }
+#endif
     for (i = 0; i < ED_NV && n < ED_PUSH_MAX; i++) {    /* round robin: nothing starves */
         uint32_t k = (ed_w.pos + i) % ED_NV;
         int16_t v = *ed_val(k);
@@ -243,6 +251,7 @@ static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
     return 0;
 }
 
+#if !FELUCCA_NO_SEQUENCER
 /* a step as STEP_SET / TRACK_STEP send it (na bytes): n, 4 notes, time, flags, vel, then (v5) the lane hits
  * and their accents: hit & 127, acc & 127, bit 7 of each (bit 0 hit, bit 1 acc), (v7) the chance, (RATCH, INFO
  * 52 01) the hits 1..4; each value made valid. 8 bytes (an editor of before the grid): the hits stay; without
@@ -287,6 +296,7 @@ static void ed_step_reply(const step_t *st, int lanes)   /* the same 13 bytes; (
         ed_b(step_lmode(st, i));
 }
 
+#endif
 /* a flash write from the editor while the transport runs: stop it first (the erase silences the audio and
  * stalls the sequencer; the device's own SAVE refuses with "STOP TO SAVE", the editor's confirmed save stops) */
 static int ed_flash_stop(void)
@@ -308,6 +318,7 @@ static int ed_flash_stop(void)
 #include "editor_fm6.c"
 #include "editor_menu.c"
 
+#if !FELUCCA_NO_SEQUENCER
 /* MOTION's reply: the records of track k as (step, id, v14), a lock's id without its MOTION_LOCK bit (a 7-bit SysEx
  * byte); kinds (1.1: the ops 5..7): then one byte per record, in the same order, 0 automation, 1 lock. The query and
  * the ops 1..4 reply as before 1.1 (an editor of before reads a lock as an automation event) */
@@ -332,9 +343,14 @@ static int ed_lm_ok(const uint8_t *a)                  /* (0.8.5) eight lane mod
         if (a[i] >= LM_N) return 0;
     return 1;
 }
+#endif
 static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
     switch (cmd) {
+#if FELUCCA_NO_SEQUENCER
+    case ED_STEP_GET: case ED_STEP_SET: case ED_TRACK_STEP: case ED_MOTION: case ED_SONG:
+        return 0; /* no sequencer protocol in the live instrument */
+#endif
     case ED_INFO: case ED_DUMP: case ED_PING:
     case ED_UI_STATE: case ED_UI_PALETTES:
         return !n;
@@ -343,21 +359,26 @@ static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
         return n == 2u || (cmd == ED_TRACK_PARAM && n == 4u);
     case ED_SET:
         return n == 4u;
+#if !FELUCCA_NO_SEQUENCER
     case ED_STEP_GET:
         return n == 1u || (n == 2u && a[1] == 1u);         /* (0.8.5: 1, the lanes' modes too) */
+#endif
     case ED_NAMES:
     case ED_UP_GET: case ED_UP_LOAD: case ED_UP_ERASE: case ED_WATCH: case ED_TRACK_DUMP: case ED_MENU_DESC:
         return n == 1u;
     case ED_MENU_SET:
         return n == 3u;
+#if !FELUCCA_NO_SEQUENCER
     case ED_STEP_SET:
         return n == 9u || n == 12u || (n == 13u && a[12] <= 100u) ||               /* notes only, or the complete grid extension, */
                (n == 14u && a[12] <= 100u && a[13] >= 1u && a[13] <= 4u) ||     /* its chance, its ratchet, */
                (n == 22u && a[12] <= 100u && a[13] >= 1u && a[13] <= 4u && ed_lm_ok(a + 14));   /* (0.8.5) the lanes' modes */
+#endif
     case ED_TRACK:
         return n <= 1u;
     case ED_TRACK_MIX:
         return n == 1u || n == 4u;
+#if !FELUCCA_NO_SEQUENCER
     case ED_TRACK_STEP:
         return n == 2u || (n == 3u && a[2] == 1u) || n == 10u || n == 13u || (n == 14u && a[13] <= 100u) ||
                (n == 15u && a[13] <= 100u && a[14] >= 1u && a[14] <= 4u) ||
@@ -368,6 +389,7 @@ static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
                a[0] < NTRK;
     case ED_SONG:
         return n && (a[0] == 1u || n == 1u);
+#endif
     default:
         return 1;                                  /* variable payloads validate in their handler */
     }
@@ -395,6 +417,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     if (ed_fm6_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_menu_handle(cmd, a, na)) { ed_send(); return; }
     switch (cmd) {
+#if !FELUCCA_NO_SEQUENCER
     case ED_MOTION: {
         track_t *t = &trk[a[0]]; uint32_t rc = 0;
         if (na > 1u && a[1] == 7u) {
@@ -413,27 +436,28 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_motion_reply(a[0], rc, na > 1u && a[1] >= 5u);
         break;
     }
+#endif
     case ED_INFO:
         ed_str("JIANT " FELUCCA_VERSION, 24);   /* (0.7.0: was "FELUCCA v..": the web tools take both) */
         ed_b(NENGINES);
         ed_b(P_COUNT);
         ed_b(G_COUNT);
-        ed_b(NSTEP);
+        ed_b(FELUCCA_NO_SEQUENCER ? 0u : NSTEP);
         ed_b(P_E0);
         for (i = 0; i < NENGINES; i++)
             ed_str(ENGINES[i]->name, 8);
         ed_b(NTRK);                                       /* v3 */
-        ed_b(CHAIN_ROWS);                                  /* v6 */
+        ed_b(FELUCCA_NO_SEQUENCER ? 0u : CHAIN_ROWS);         /* live: no song arranger */
         ed_b(0x55); ed_b(1); ed_b(ed_ui_caps());             /* tagged preferences v1: commands 34..38 */
-        ed_b(0x4d); ed_b(1); ed_b(MOTION_MAX); ed_b(1); /* motion + chance v1 */
+        ed_b(0x4d); ed_b(1); ed_b(FELUCCA_NO_SEQUENCER ? 0u : MOTION_MAX); ed_b(FELUCCA_NO_SEQUENCER ? 0u : 1u); /* step automation + chance */
         ed_b(0x42); ed_b(1); ed_b(3); /* bounded full-backup read + restore */
         ed_b(0x46); ed_b(1); ed_b(FM6_NFACTORY); ed_b(0);   /* FM6 patches: cmds 68..71 (no bank since 1.0.3) */
         ed_b(0x53); ed_b(1); ed_b(3);   /* live sync: bit 0 WATCH while on keeps the shadow, bit 1 no RELOAD echo */
         ed_b(0x50); ed_b(1); ed_b(3);   /* FM6 patches v2: bit 0 no bank (SLOT F1..F8, 8 OWN), bit 1 user preset
                                          * patches (FM6 target 3, backup id 9) */
         ed_b(0x4E); ed_b(1); ed_b(ED_MENU_N);   /* MENU settings: cmds 72, 73; the items MENU_DESC offers */
-        ed_b(0x52); ed_b(1); ed_b(4);   /* RATCH: a step's ratchet (1..4 hits) after its chance */
-        ed_b(0x4C); ed_b(1); ed_b(1);   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
+        ed_b(0x52); ed_b(1); ed_b(FELUCCA_NO_SEQUENCER ? 0u : 4u);   /* RATCH: a step's ratchet (1..4 hits) after its chance */
+        ed_b(0x4C); ed_b(1); ed_b(FELUCCA_NO_SEQUENCER ? 0u : 1u);   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
         ed_b(0x56); ed_b(1); ed_b(FM6_NBANK);   /* (JIANT 0.6.11, Felucca 1.4.1) FM6's voice bank: cmds 74..77, SLOT 9..40 */
 #if FELUCCA_LIB32
         ed_b(0x51); ed_b(2); ed_b(LIB_SLOTS);
@@ -444,7 +468,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(FELUCCA_PROJECT_REFS_WRITE ? 1u : 0u); /* 'X': MPR1 project read/write capability */
 #endif
         ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
-        ed_b(0x4F); ed_b(1); ed_b(LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
+        ed_b(0x4F); ed_b(1); ed_b(FELUCCA_NO_SEQUENCER ? 0u : LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
         ed_b(0x59); ed_b(1); ed_b(LYR_LEN - 1u);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric, at most 63 bytes */
         break;
     case ED_GET:
@@ -496,6 +520,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 32u; i++)
                 ed_str(d->names[i], 8);
         break;
+#if !FELUCCA_NO_SEQUENCER
     case ED_STEP_GET:
     case ED_STEP_SET: {
         step_t *st;
@@ -510,6 +535,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_step_reply(&seq_steps(TSEL)[a[0]], na == 22u || (cmd == ED_STEP_GET && na == 2u));
         break;
     }
+#endif
     case ED_PRESET: {                                      /* engine, preset */
         ed_load_t b;
         if (na < 2u || a[0] >= NENGINES || a[0] == ENGI_RESERVED_1)
@@ -715,6 +741,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         for (i = 0; i < P_COUNT; i++)
             ed_v(motion_base_value(&trk[a[0]], i));
         break;
+#if !FELUCCA_NO_SEQUENCER
     case ED_TRACK_STEP: {                                  /* track, index [, step] -> track, index, step (as STEP_GET) */
         step_t *st;
         if (na < 2u || a[0] >= NTRK || a[1] >= NSTEP)
@@ -729,6 +756,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_step_reply(&seq_steps(&trk[a[0]])[a[1]], na == 23u || na == 3u);
         break;
     }
+#endif
     case ED_TRACK_PARAM: {                                 /* track, id [, v14] -> track, id, v14 */
         track_t *t;
         if (na < 2u || a[0] >= NTRK || a[1] >= P_COUNT)
@@ -766,6 +794,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_str(lyr_get(a[0]), LYR_LEN - 1u);
         break;
     }
+#if !FELUCCA_NO_SEQUENCER
     case ED_SONG: {
         uint32_t rc = 0, op;
         chain_config_t c;
@@ -793,6 +822,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         }
         break;
     }
+#endif
     default:
         return;
     }

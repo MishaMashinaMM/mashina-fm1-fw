@@ -1106,10 +1106,29 @@ static int drum_kit_retired(void)
 #ifndef EDITOR_TEST_NO_MAIN                              /* (robust_test.c, fuzz_*.c: this file is their base) */
 int main(void)
 {
+#if FELUCCA_NO_SEQUENCER
+    uint8_t a[24]={0};
+    reset();
+    int bad=0;
+    uint32_t len=request(ED_INFO,a,0),at=5;
+    while(at<len && host_wire[at])at++;
+    at++; /* version string; then engines, pcount, gcount, nstep, pe0 */
+    bad+=check("live INFO advertises zero sequencer steps",at+4<len && host_wire[at+3]==0u);
+    at+=5;
+    for(uint32_t e=0;e<NENGINES;e++){while(at<len && host_wire[at])at++;at++;}
+    bad+=check("live INFO retains tracks, preferences, backup and FM6 but not song or step motion",at+14<len && host_wire[at]==NTRK && host_wire[at+1]==0u && host_wire[at+2]==0x55u && host_wire[at+5]==0x4du && host_wire[at+7]==0u && host_wire[at+8]==0u && host_wire[at+9]==0x42u && host_wire[at+12]==0x46u);
+    const step_t before=TSEL->step[0];
+    bad+=check("retired STEP and TRACK_STEP commands rejected",!request(ED_STEP_GET,a,1) && !request(ED_STEP_SET,a,9) && !request(ED_TRACK_STEP,a,2) && !request(ED_TRACK_STEP,a,10) && !memcmp(&before,&TSEL->step[0],sizeof before));
+    bad+=check("retired SONG and step motion commands rejected",!request(ED_SONG,a,1) && !request(ED_MOTION,a,1) && !transport_req && !chain.armed);
+    bad+=check("live sound DUMP and mixer remain available",request(ED_DUMP,a,0)>0 && request(ED_TRACK,a,0)>0 && request(ED_TRACK_MIX,a,1)>0);
+    a[0]=3;bad+=check("live editor WATCH remains available",request(ED_WATCH,a,1)>0 && ed_w.on && ed_w.v4);
+    return !!bad;
+#else
     int bad = preferences() + motion_locks() + framing() + uart_recovery() + steps() + stop_failures() + song_protocol() + malformed_saves() +
               fm6_patches() + user_preset_roundtrip() + live_sync() + usb_burst() + menu_protocol() + drum_kit_retired() +
               lyric_protocol();
     printf("%s\n", bad ? "EDITOR TEST FAILED" : "editor test passed");
     return bad != 0;
+#endif
 }
 #endif
