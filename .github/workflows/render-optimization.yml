@@ -221,6 +221,11 @@ jobs:
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
         run: |
           set -o pipefail
+          # build.py removes the previous top-level LIB96 release package.
+          # Keep the verified legacy package outside build/ for the loader test.
+          legacy_pkg="$RUNNER_TEMP/mashina-legacy-felucca-1.0.fwsc"
+          cp build/felucca-1.0.fwsc "$legacy_pkg"
+          cmp "$legacy_pkg" build/site/firmware/felucca-1.0.fwsc
           cp build/felucca.symbols.txt build/legacy-felucca.symbols.txt
           export MASHINA_FLAT_PREVIEW=ONE-FM1-BACKUP-FIRST
           python3 tools/build.py --release 1.0 --flat-preview 2>&1 | tee build-flat-firmware.log
@@ -228,7 +233,7 @@ jobs:
           cp build/felucca.symbols.txt build/flat-felucca.symbols.txt
           # Old compatible loader tag -> new flat app: no user-sector erases
           # until firmware ownership preflight on the first boot.
-          build/host/ldr_test build/felucca-1.0.fwsc build/flat-package/felucca-1.0.fwsc 584336
+          build/host/ldr_test "$legacy_pkg" build/flat-package/felucca-1.0.fwsc 584336
           build/host/ldr_test build/flat-package/felucca-1.0.fwsc build/flat-package/felucca-1.0.fwsc 584336
           python3 web/make_site.py build/flat-package/felucca-1.0.fwsc "1.0" build/flat-site
           printf '%s\n' "$GITHUB_SHA" > build/flat-site/firmware/SOURCE_COMMIT
