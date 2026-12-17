@@ -8,6 +8,7 @@ static project_store_t song_keep __attribute__((section(".pool")));   /* the mus
 #endif
 
 /* ---- the songs (NSONG, four sections each: storage.c) */
+#if !MASHINA_FLAT_PROJECTS
 static uint8_t song_idx_dirty;                    /* the index changed (rows, the current song), not in flash yet */
 static uint32_t song_idx_t;                       /* .. since (fm1_ms): written once the rows rest a while */
 
@@ -61,6 +62,7 @@ static void song_index_boot(void)
     }
     chain_config = song_idx.rows[song_cur];
 }
+#endif
 /* the current song's name: its section A's, else SONG n (b: PROJ_NAME_LEN + 1 bytes) */
 static void song_name(char *b)
 {
@@ -314,7 +316,7 @@ static int song_flush(void)
 {
 #if MASHINA_FLAT_PROJECTS
     return 1; /* no old song sections can be flushed */
-#endif
+#else
     uint32_t k;
 #if FELUCCA_FLASH
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
@@ -345,19 +347,22 @@ static int song_flush(void)
 #endif
     live.dirty = 0;
     return 0;
+#endif
 }
 /* (JIANT) the index changed outside the rows (a scene): into flash as the rows go (song_poll) */
 static void song_idx_touch(void)
 {
+#if !MASHINA_FLAT_PROJECTS
     song_idx_dirty = 1;
     song_idx_t = fm1_ms;
+#endif
 }
 /* the index into flash (the songs' rows, the current song): 0 done (or no flash) */
 static int song_index_save(void)
 {
 #if MASHINA_FLAT_PROJECTS
     return 1;
-#endif
+#else
     song_idx.rows[song_cur] = chain_config;
     song_idx.cur = song_cur;
 #if FELUCCA_FLASH
@@ -366,6 +371,7 @@ static int song_index_save(void)
 #endif
     song_idx_dirty = 0;
     return 0;
+#endif
 }
 /* song n (0..NSONG - 1) in, stopped only: the current one kept first, then n's sections and rows; load_a: its
  * section A becomes the music (an empty song: the music stays, a new song to store sections into); else (JIANT 0.6.12,
@@ -374,7 +380,7 @@ static int song_switch(uint32_t n, int load_a)
 {
 #if MASHINA_FLAT_PROJECTS
     (void)n;(void)load_a;return 1;
-#endif
+#else
     char nm[PROJ_NAME_LEN + 1u];
     uint32_t k;
     if (n >= NSONG || n == song_cur)
@@ -420,6 +426,7 @@ static int song_switch(uint32_t n, int load_a)
         ui_say(b, b[9] ? nm : "");
     }
     return 0;
+#endif
 }
 static int song_select(uint32_t n) { return song_switch(n, 1); }   /* (the song layer's KNOB 1) */
 static int song_open(uint32_t n) { return song_switch(n, 0); }     /* (SAVE > PROJECT's KNOB 1) */
@@ -430,7 +437,7 @@ static void song_poll(void)
 {
 #if MASHINA_FLAT_PROJECTS
     return;
-#endif
+#else
     uint32_t k;
 #if !FELUCCA_NO_SEQUENCER
     if (chain.applied) {
@@ -512,5 +519,6 @@ static void song_poll(void)
 #else
     live.dirty = 0;
     song_idx_dirty = 0;
+#endif
 #endif
 }

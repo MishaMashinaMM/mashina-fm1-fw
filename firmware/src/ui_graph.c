@@ -1297,9 +1297,17 @@ static uint32_t graph_signature(void)
             h += graph_pname_sig + (uint32_t)(live.cur + 1) * 40503u;
         }
         if (pg->graph == GR_SLOTS) {
+#if MASHINA_FLAT_PROJECTS
+            /* The flat SAVE grid depends on the project catalog and active
+             * slot, never on an ARRANGE row or retired song scene. */
+            h ^= (uint32_t)(live.cur + 1) * 40503u + lib_gen() * 7919u;
+            for (i = 0; i < MASHINA_PROJECT_COUNT; i++)
+                h = (h ^ (uint32_t)graph_project_used(i)) * 16777619u;
+#else
             h ^= SONG_END(&chain_config) * 2246822519u + ui.song_row * 7919u;
             h ^= chain.running ? (chain.row + 1u) * 104729u + chain.remaining * 1299709u : 0u;
             for (i = 0; i < CHAIN_ROWS; i++) h = (h ^ (uint32_t)song_idx.scene[song_cur][i].on * (i + 1u)) * 16777619u;
+#endif
         }
         if (pg->graph == GR_BROWSE)
             h ^= browse_bank * 977u + preset_favorite() * 31u +
