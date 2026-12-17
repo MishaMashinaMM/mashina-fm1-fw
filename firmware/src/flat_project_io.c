@@ -60,14 +60,22 @@ static int fpt_save(const project_t *p,const fpc_meta_t *m,uint8_t *wire,uint32_
  * FPT_OK permits publication. Empty, wrong-slot, malformed and unreadable
  * records leave the sounding performance alone.
  */
+static int fpt_read(uint32_t slot,uint8_t *wire,uint32_t cap,uint32_t *n)
+{
+    if(slot>=FLAT_PROJECT_COUNT || !wire || !n || cap<FPC_MAX)return FPT_INVALID;
+    if(fps_load(slot,wire,cap,n))return FPT_IO;
+    return *n?FPT_OK:FPT_EMPTY;
+}
+static int fpt_decode(uint32_t slot,const uint8_t *wire,uint32_t n,project_t *p,fpc_meta_t *m)
+{
+    if(!p || !m || !fpc_decode(wire,n,p,m) || m->slot!=slot)return FPT_INVALID;
+    return FPT_OK;
+}
 static int fpt_load(uint32_t slot,project_t *p,fpc_meta_t *m,uint8_t *wire,uint32_t cap)
 {
     uint32_t n=0;
-    if(slot>=FLAT_PROJECT_COUNT || !p || !m || !wire || cap<FPC_MAX)return FPT_INVALID;
-    if(fps_load(slot,wire,cap,&n))return FPT_IO;
-    if(!n)return FPT_EMPTY;
-    if(!fpc_decode(wire,n,p,m) || m->slot!=slot)return FPT_INVALID;
-    return FPT_OK;
+    int rc=fpt_read(slot,wire,cap,&n);
+    return rc?rc:fpt_decode(slot,wire,n,p,m);
 }
 static int fpt_clear(uint32_t slot)
 {

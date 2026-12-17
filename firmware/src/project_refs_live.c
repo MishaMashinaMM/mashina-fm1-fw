@@ -53,10 +53,16 @@ static uint32_t mpr_current_sound_hash(const track_t *t)
     }
     return h;
 }
+#if MASHINA_SYNTH_ONLY && MASHINA_RENDER_EXPERIMENT
+static void fpl_invalidate_name(uint32_t track);
+#endif
 static void mpr_capture_source(const track_t *t)
 {
     uint32_t k=(uint32_t)(t-trk);
     if(k>=NTRK)return;
+#if MASHINA_SYNTH_ONLY && MASHINA_RENDER_EXPERIMENT
+    fpl_invalidate_name(k);
+#endif
     mpr_origin_valid[k]=t->user>=1u && t->user<=MPR_PRESETS;
     mpr_origin_hash[k]=mpr_origin_valid[k]?mpr_current_sound_hash(t):0u;
 }
@@ -226,7 +232,7 @@ static int mpr_commit(uint32_t section)
 /* Capture just the MPR1 fields, not the legacy full sound/step snapshot.
  * Clear the scratch before the guard. No patch packing, engine initialization,
  * settings encoding or CRC is needed while the timer/LED scan is stopped. */
-static void mpr_capture_settings(project_t *p)
+static void mpr_capture_settings_mode(project_t *p,int full_sound)
 {
     uint32_t i,k;
     uint32_t old=mpr_stage(DBG_MPR_CAPTURE),f=mpr_audio_guard();
@@ -245,7 +251,12 @@ static void mpr_capture_settings(project_t *p)
     for(k=0;k<NTRK;k++){
         const track_t *t=&trk[k];
         for(i=0;i<P_COUNT;i++)
-            if(mpr_is_project_param(i))p->t[k].p[i]=motion_base_value(t,i);
+            if(full_sound || mpr_is_project_param(i))p->t[k].p[i]=motion_base_value(t,i);
+        if(full_sound){
+            p->t[k].engine=t->eng_req;
+            p->t[k].preset=t->preset;
+            if(t->eng_req==ENGI_FM6)fm6_pack(fm6_patch[k],p->fm6[k]);
+        }
         p->rx[k]=(uint8_t)midi_rx_channel(k);
     }
     memcpy(p->transpose,midi_transpose,sizeof p->transpose);
@@ -280,6 +291,10 @@ static void mpr_capture_settings(project_t *p)
     for(k=0;k<NTRK;k++)memcpy(p->lyr[k],lyr_get(k),LYR_LEN);
     motion_unguard(f);
     mpr_stage(old);
+}
+static void mpr_capture_settings(project_t *p)
+{
+    mpr_capture_settings_mode(p,0);
 }
 /* A non-destructive, byte-exact view of the current *unsaved* performance:
  * the existing backup command's ID 0. It never commits to a project slot. */
@@ -396,7 +411,8 @@ static int mpr_live_rename_impl(uint32_t section,const char *new_name)
 /* Apply only project-level settings AFTER the shared preset sounds load.
  * No sound engine selection, tone parameters, FM6 or full drum-kit patches
  * are overwritten by this function. */
-static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTRK])
+static void mpr_apply_project_settings_mode(const project_t *p,const uint8_t refs[NTRK],
+                                            const fpc_meta_t *flat)
 {
     uint32_t k,i;
     transport_req=2;
@@ -428,6 +444,28 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
     memset(fmt_half_last,0,sizeof fmt_half_last);
     memset(kb_note,KB_SILENT,sizeof kb_note);
     perf_solo=0;
+    /* Flat recall owns its sounds. Publish all six engines, parameters and
+     * FM6 patches only AFTER the old voices have been hard-stopped, under
+     * the same parked-worker/IRQ guard as routing and render settings. */
+    if(flat)for(k=0;k<NTRK;k++){
+        track_t *t=&trk[k];
+        uint32_t e=p->t[k].engine;
+        t->eng_req=(uint8_t)e;
+        t->preset=p->t[k].preset;
+        t->user=flat->source[k]==MPR_EMPTY?0u:(uint8_t)(flat->source[k]+1u);
+        for(i=0;i<P_COUNT;i++)
+            t->p[i]=(int16_t)param_fit(param_desc_of(e,i),p->t[k].p[i]);
+        if(e==ENGI_FM6){
+            uint8_t v[FP_SIZE+1u];
+            fm6_unpack(p->fm6[k],v);
+            fm6_set_patch(k,v);
+            fm6_adopt(k);
+        }
+        /* A project snapshot is NOT a new preset baseline. The flat
+         * UI will compare against the actual stored preset separately. */
+        mpr_origin_valid[k]=0u;
+        motion_rebase(t);
+    }
     for(k=0;k<NPART;k++)
         render_half_request[k]=(uint8_t)(((p->performance>>k)&1u) &&
             render_half_supported(trk[k].eng_req));
@@ -474,7 +512,7 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
                                           e==ENGI_DRUMIND) && p->lab_note_on[k]);
         if(drumlab_midi_custom[k])memcpy(drumlab_midi_note[k],p->lab_note[k],12u);
 #endif
-        if(refs[k]==MPR_EMPTY)t->p[P_MUTE]=1; /* no stale sound from prior section */
+        if(!flat && refs[k]==MPR_EMPTY)t->p[P_MUTE]=1; /* reference-only section */
     }
     song.sel=p->sel;
     motion_unguard(f);
@@ -482,6 +520,10 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
     lfo_fade_restart((1u<<NTRK)-1u);
     sync_reload=1;
     ui.force=1;
+}
+static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTRK])
+{
+    mpr_apply_project_settings_mode(p,refs,0);
 }
 static int mpr_live_load_impl(uint32_t section)
 {

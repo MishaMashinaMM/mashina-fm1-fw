@@ -2316,6 +2316,9 @@ static void random_saved_live(uint32_t slot)
 
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
 #include "project_refs_live.c" /* clean-break project SAVE/LOAD, physical writes independently gated */
+#if MASHINA_SYNTH_ONLY && MASHINA_RENDER_EXPERIMENT
+#include "flat_project_live.c"
+#endif
 #include "project_refs_init.c" /* one-time sector migration reset, separately disabled */
 #endif
 
