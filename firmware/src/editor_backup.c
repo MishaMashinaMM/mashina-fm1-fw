@@ -371,12 +371,130 @@ static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
     memcpy(ED_BK_RAW + ed_bk_pos, ed_bk_buf, count); ed_bk_pos += count;
     return 0;
 }
+#if MASHINA_FLAT_PROJECTS
+/* Distinct command range: old MPR1 clients must never overwrite these
+ * self-contained snapshots. Only logical slots, never raw addresses. */
+#define ED_FLAT_LIST 103u
+#define ED_FLAT_GET 104u
+#define ED_FLAT_PUT 105u
+static uint32_t ed_flat_seq[FLAT_PROJECT_COUNT];
+static uint8_t ed_flat_sector[FLAT_PROJECT_COUNT];
+static uint8_t ed_flat_list_valid;
+static uint32_t ed_flat_list_usb;
+static uint32_t ed_flat_write(const uint8_t *a,uint32_t n)
+{
+    if(n<2u || a[0]>3u || a[1]>=FLAT_PROJECT_COUNT)return 1;
+    if(a[0]==0u){
+        if(n!=12u || a[6]>15u || a[11]>15u)return 1;
+        uint32_t len=ed_bk_r32(a+2);
+        if(len>FPC_MAX || (len && len<FPC_SETTINGS_OFF+4u))return 1;
+        if(!flash_ok || !fps_dir.ready || !clean_layout_normal_writes)return 4;
+        if(ed_flash_stop())return 3;
+        ed_flat_list_valid=0;ed_bk_put=1;ed_bk_id=a[1];
+        ed_bk_len=len;ed_bk_crc=ed_bk_r32(a+7);ed_bk_pos=0;
+        ed_bk_gen=++proj_wire_gen;ed_bk_usb=usb.resets;ed_bk_ms=fm1_ms;
+        return 0;
+    }
+    if(!ed_bk_put || ed_bk_id!=a[1] || ed_bk_usb!=usb.resets ||
+       fm1_ms-ed_bk_ms>15000u || ed_bk_gen!=proj_wire_gen){
+        ed_bk_put=0;return 5;
+    }
+    ed_bk_ms=fm1_ms;
+    if(a[0]==3u){ed_bk_put=0;return n==2u?0u:1u;}
+    if(a[0]==2u){
+        if(n!=2u)return 1;
+        ed_bk_put=0;
+        if(ed_flash_stop())return 3;
+        if(ed_bk_pos!=ed_bk_len || st_crc32(ED_BK_RAW,ed_bk_len)!=ed_bk_crc)return 2;
+        uint32_t old;
+        if(!mpr_enter(DBG_MPR_COMMIT,&old))return 3;
+        int rc=FPT_OK;
+        if(ed_bk_len){
+            fpc_meta_t m;
+            uint32_t guard=mpr_audio_guard();
+            rc=fpt_decode(a[1],ED_BK_RAW,ed_bk_len,&proj_scratch,&m);
+            motion_unguard(guard);
+        }
+        if(!rc){
+            rc=fpt_commit(a[1],ED_BK_RAW,ed_bk_len);
+            fpl_catalog_invalidate();proj_wire_gen++;
+            if(!rc && proj_cur==a[1]){proj_cur=PROJ_NO_SLOT;live.cur=-1;}
+            ui.force=1;
+        }
+        mpr_leave(old);
+        return rc==FPT_OK?0u:rc==FPT_INVALID?2u:4u;
+    }
+    if(n<9u || a[6]>15u || ed_bk_r32(a+2)!=ed_bk_pos)return 1;
+    uint32_t count=ed_unpack7(a+7,n-7u,ed_bk_buf,sizeof ed_bk_buf);
+    if(!count || count>ed_bk_len-ed_bk_pos)return 1;
+    if(ed_flash_stop())return 3;
+    memcpy(ED_BK_RAW+ed_bk_pos,ed_bk_buf,count);ed_bk_pos+=count;
+    return 0;
+}
+static int ed_flat_handle(uint32_t cmd,const uint8_t *a,uint32_t n)
+{
+    if(cmd==ED_FLAT_LIST){
+        uint32_t len[FLAT_PROJECT_COUNT],crc[FLAT_PROJECT_COUNT];
+        uint32_t rc=n?1u:!flash_ok||!fps_dir.ready?4u:transport_busy()?3u:0u;
+        ed_flat_list_valid=ed_bk_put=0;
+        if(!rc)for(uint32_t k=0;k<FLAT_PROJECT_COUNT;k++){
+            uint32_t s=fps_dir.sector[k];
+            ed_flat_sector[k]=(uint8_t)s;ed_flat_seq[k]=fps_dir.sequence[k];
+            len[k]=crc[k]=0;
+            if(s!=FPS_NONE){
+                fps_header_t h;
+                if(fps_validate(s,&h)!=1 || h.slot!=k || h.sequence!=ed_flat_seq[k]){
+                    rc=4;break;
+                }
+                len[k]=h.length;crc[k]=h.crc;
+            }
+            fm1_wdt_feed();
+        }
+        ed_b(1);ed_b(rc);ed_b(rc?0u:FLAT_PROJECT_COUNT);
+        ed_b(!rc && clean_layout_normal_writes);
+        if(!rc){
+            ed_flat_list_valid=1;ed_flat_list_usb=usb.resets;
+            for(uint32_t k=0;k<FLAT_PROJECT_COUNT;k++){
+                ed_b(k);ed_bk_u32(len[k]);ed_bk_u32(crc[k]);
+            }
+        }
+        return 1;
+    }
+    if(cmd==ED_FLAT_GET){
+        uint32_t k=n?a[0]:127u,off=n>=6u?ed_bk_r32(a+1):0u;
+        uint32_t count=n==8u?(uint32_t)a[6]|(uint32_t)a[7]<<7:0u;
+        uint32_t rc=n!=8u || k>=FLAT_PROJECT_COUNT || a[5]>15u ||
+            !count || count>sizeof ed_bk_buf?1u:0u;
+        if(!rc){
+            if(!ed_flat_list_valid || ed_flat_list_usb!=usb.resets || !fps_dir.ready ||
+               fps_dir.sector[k]!=ed_flat_sector[k] || fps_dir.sequence[k]!=ed_flat_seq[k])rc=5;
+            else if(transport_busy())rc=3;
+            else if(fps_dir.sector[k]==FPS_NONE)rc=1;
+            else{
+                fps_header_t h;
+                uint32_t base=fps_address(fps_dir.sector[k]);
+                if(fps_read(base,&h,sizeof h) || h.magic!=FPS_MAGIC ||
+                   h.slot!=k || h.sequence!=ed_flat_seq[k] ||
+                   h.header_crc!=fps_crc(&h,28u) || h.length>FPC_MAX)rc=4;
+                else if(off>h.length || count>h.length-off)rc=1;
+                else if(fps_read(base+FPS_PAYLOAD_OFF+off,ed_bk_buf,count))rc=4;
+            }
+        }
+        ed_b(k);ed_b(rc);ed_bk_u32(off);ed_b(rc?0u:count&127u);ed_b(rc?0u:count>>7);
+        if(!rc)ed_bk_pack(ed_bk_buf,count);
+        return 1;
+    }
+    if(cmd==ED_FLAT_PUT){
+        uint32_t rc=ed_flat_write(a,n);
+        ed_b(n?a[0]:127u);ed_b(n>=2u?a[1]:127u);ed_b(rc);return 1;
+    }
+    return 0;
+}
+#endif
 static int ed_backup_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
 #if MASHINA_FLAT_PROJECTS
-    /* Old archives cannot represent this layout. Fail closed until the
-     * flat archive protocol and matching Web Library are enabled. */
-    (void)cmd;(void)a;(void)n;return 0;
+    return ed_flat_handle(cmd,a,n);
 #endif
     if (cmd == ED_BACKUP_LIST) {
         uint32_t rc = n ? 1u : ed_bk_capture();

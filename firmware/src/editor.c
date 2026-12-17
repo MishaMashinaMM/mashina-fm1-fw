@@ -406,7 +406,11 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     const param_desc_t *d;
     if (!ed_args_ok(cmd, a, na))
         return;
-    if (cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT)
+    if ((cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT)
+#if MASHINA_FLAT_PROJECTS
+        || (cmd>=ED_FLAT_LIST && cmd<=ED_FLAT_PUT)
+#endif
+        )
         autosave_hold();                                /* (a transfer: no autosave meanwhile, project.c) */
     ed_begin(cmd);
 #if FELUCCA_LIB32
@@ -450,7 +454,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(FELUCCA_NO_SEQUENCER ? 0u : CHAIN_ROWS);         /* live: no song arranger */
         ed_b(0x55); ed_b(1); ed_b(ed_ui_caps());             /* tagged preferences v1: commands 34..38 */
         ed_b(0x4d); ed_b(1); ed_b(FELUCCA_NO_SEQUENCER ? 0u : MOTION_MAX); ed_b(FELUCCA_NO_SEQUENCER ? 0u : 1u); /* step automation + chance */
-        ed_b(0x42); ed_b(1); ed_b(3); /* bounded full-backup read + restore */
+        ed_b(0x42); ed_b(1); ed_b(MASHINA_FLAT_PROJECTS?0u:3u); /* old archive not supported by flat layout */
         ed_b(0x46); ed_b(1); ed_b(FM6_NFACTORY); ed_b(0);   /* FM6 patches: cmds 68..71 (no bank since 1.0.3) */
         ed_b(0x53); ed_b(1); ed_b(3);   /* live sync: bit 0 WATCH while on keeps the shadow, bit 1 no RELOAD echo */
         ed_b(0x50); ed_b(1); ed_b(3);   /* FM6 patches v2: bit 0 no bank (SLOT F1..F8, 8 OWN), bit 1 user preset

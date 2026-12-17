@@ -61,5 +61,39 @@ int main(void)
     uint8_t raw[LIB_ENTRY]={0};
     before=erases;
     bad+=check("factory LIBRARY cannot be overwritten",lib_slot_write(0,raw)&&erases==before);
+    /* Real editor protocol, including independently validated FPC payload. */
+    uint8_t backup[FPC_MAX],args[320];uint32_t bytes=0;
+    ed_rep_n=0;ed_backup_handle(ED_FLAT_LIST,0,0);
+    bad+=check("flat project list reports 27 logical slots",ed_rep_n==4u+27u*11u&&ed_rep[1]==0&&ed_rep[2]==27&&ed_rep[3]==1);
+    uint32_t size=ed_bk_r32(ed_rep+4+11+1),crc=ed_bk_r32(ed_rep+4+11+6);
+    for(uint32_t off=0;off<size;){
+        uint32_t count=size-off;if(count>256u)count=256u;
+        args[0]=1;for(uint32_t j=0;j<5;j++)args[1+j]=(off>>(7*j))&127u;
+        args[6]=count&127u;args[7]=count>>7;
+        ed_rep_n=0;ed_backup_handle(ED_FLAT_GET,args,8);
+        if(ed_rep[1]||ed_unpack7(ed_rep+9,ed_rep_n-9,backup+off,count)!=count)break;
+        off+=count;bytes=off;
+    }
+    bad+=check("chunked GET exports exact project CRC",bytes==size&&size>0&&st_crc32(backup,size)==crc);
+    /* Erase stored slot, then restore it via BEGIN / CHUNK / COMMIT. */
+    bad+=check("clear before restore",!project_clear_slot(1));
+    args[0]=0;args[1]=1;
+    for(uint32_t j=0;j<5;j++){args[2+j]=(size>>(7*j))&127u;args[7+j]=(crc>>(7*j))&127u;}
+    ed_rep_n=0;ed_backup_handle(ED_FLAT_PUT,args,12);
+    int ok=ed_rep_n==3&&ed_rep[2]==0;
+    for(uint32_t off=0;ok&&off<size;){
+        uint32_t count=size-off;if(count>256u)count=256u;
+        args[0]=1;args[1]=1;
+        for(uint32_t j=0;j<5;j++)args[2+j]=(off>>(7*j))&127u;
+        ed_rep_n=0;ed_bk_pack(backup+off,count);uint32_t packed=ed_rep_n;
+        memcpy(args+7,ed_rep,packed);
+        ed_rep_n=0;ed_backup_handle(ED_FLAT_PUT,args,7+packed);
+        ok=ed_rep_n==3&&ed_rep[2]==0;off+=count;
+    }
+    args[0]=2;args[1]=1;ed_rep_n=0;ed_backup_handle(ED_FLAT_PUT,args,2);
+    bad+=check("chunked PUT restores independent snapshot",ok&&ed_rep[2]==0&&project_used(1));
+    project_load(1);bad+=check("restored project still has its own sound",trk[0].p[P_ATK]==51);
+    /* Old protocol is not an alias for the new project store. */
+    ed_rep_n=0;bad+=check("legacy archive command refused",!ed_backup_handle(ED_BACKUP_LIST,0,0));
     return !!bad;
 }
