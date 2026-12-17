@@ -51,6 +51,7 @@ jobs:
           node tests/emu_flat_project_test.mjs
           node tests/flat_projects_backup_test.mjs
           node tests/flat_user_backup_test.mjs
+          node tests/flat_device_backup_test.mjs
           node --check web/flat-library-manager.mjs
           python -m py_compile web/make_site.py
           mv build/emu build/emu-flat

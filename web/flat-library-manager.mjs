@@ -4,9 +4,10 @@ import {captureUser,capability,libraryBackupFile} from "./presets-library-sync.m
 import {decodeRecord} from "./presets-library-codec.mjs";
 import {captureFlatProjects,flatProjectManifest,decodeFlatProject,placeFlatProject,flatProjectCollection,importFlatProjectCollection,readFlatProjects,stageFlatProjectChanges,applyFlatProjectChanges} from "./flat-projects-backup.mjs";
 import {flatUserRecord,flatUserBank,userCollection,importUserCollection,applyFlatUserChanges,renameSoundRecord} from "./flat-user-backup.mjs";
+import {captureFlatDevice,restoreFlatDevice,validateFlatDevice} from "./flat-device-backup.mjs";
 const $=id=>document.getElementById(id),equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b),number=(i,n=2)=>String(i).padStart(n,"0");
 let dev=null,busy=false,base=null,users=null,writable=false,queue=new Map(),collection=[],picked=-1,factory=[];
-let userQueue=new Map(),userRecords=[],userPicked=-1;
+let userQueue=new Map(),userRecords=[],userPicked=-1,fullSource=null;
 const status=(msg,error=false)=>{$("status").textContent=msg;$("status").dataset.state=error?"error":"ok";};
 function download(name,value){
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"})),a=document.createElement("a");
@@ -73,6 +74,10 @@ function render(){
     $("connection").textContent=dev?dev.name+(writable?" · Writable":" · Read-only"):"Disconnected";
     $("connect").disabled=busy||!!dev;$("disconnect").disabled=busy||!dev;
     $("project-refresh").disabled=busy||!dev;
+    $("full-export").disabled=busy||!dev||!base;
+    $("full-import").disabled=busy;
+    $("full-restore").disabled=busy||!dev||!writable||!base||!fullSource||!!queue.size||!!userQueue.size;
+    $("full-summary").textContent=fullSource?fullSource.projects.filter(Boolean).length+" projects · "+fullSource.userPresets.filter(Boolean).length+" USER presets · live state and settings":"No backup selected.";
     for(const id of ["project-export","backup-export","collection-capture"])$(id).disabled=busy||!base;
     $("project-stage-export").disabled=busy||!base||!queue.size;
     $("user-export").disabled=busy||!users;$("library-export").disabled=busy||!factory.length;
@@ -171,6 +176,22 @@ $("user-apply").onclick=()=>{if(!confirm("Write "+userQueue.size+" USER slot cha
         try{const after=await applyFlatUserChanges(c.request,old,changes,(n,total)=>status("Writing USER "+n+"/"+total));
             if(dev!==c||!c.connected)throw Error("Connection lost");users=after;userQueue.clear();status("USER changes written and verified. Projects unchanged.");
         }catch(e){users=null;userQueue.clear();writable=false;throw Error(e.message+" — Refresh device data before another write.");}
+    });
+};
+const fullProgress=(phase,n,total)=>status(phase+" "+n+"/"+total);
+$("full-export").onclick=()=>run(async()=>{
+    const c=dev,full=await captureFlatDevice(c.request,fullProgress);
+    if(dev!==c||!c.connected)throw Error("Connection lost");
+    download("mashina-complete-device.json",full);status("Complete device backup saved. Staged edits are not included.");
+});
+input("full-import",file=>{fullSource=validateFlatDevice(file);status("Complete backup validated. Review before restoring.");});
+$("full-restore").onclick=()=>{if(!confirm("Replace the device's USER presets, projects, settings and live performance? Save the current complete backup first."))return;
+    run(async()=>{const c=dev;writable=false;
+        try{const after=await restoreFlatDevice(c.request,fullSource,fullProgress);
+            if(dev!==c||!c.connected)throw Error("Connection lost");
+            base=readFlatProjects({format:"mashina-flat-projects",version:1,projects:after.projects});users=after.userPresets;writable=true;
+            status("Complete device restored and verified.");
+        }catch(e){base=users=null;throw Error(e.message+" — Refresh before writing again. Keep your backup.");}
     });
 };
 input("project-import",file=>{addCollection(importFlatProjectCollection(file).entries);status("Offline projects imported. Select a destination or drag to a device slot.");});

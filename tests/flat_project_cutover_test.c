@@ -128,5 +128,31 @@ int main(void)
         ed_rep[1]!=0&&!up_used(4)&&up_used(3)&&
         !memcmp(upf.e[3].pk,rec+sizeof(up_rec_t),UPF_PK));
     project_load(1);bad+=check("USER writes and failure leave project sound untouched",trk[0].p[P_ATK]==51);
+    /* State backup must capture a detached unsaved live performance without
+     * writing a project or silently turning it into slot 01. */
+    proj_cur=PROJ_NO_SLOT;live.cur=-1;trk[0].p[P_ATK]=83;
+    ed_rep_n=0;ed_backup_handle(ED_FLAT_STATE_LIST,0,0);
+    bad+=check("state LIST captures live and settings",ed_rep_n==25u&&ed_rep[1]==0&&ed_rep[2]==2);
+    uint32_t live_len=ed_bk_r32(ed_rep+4),live_crc=ed_bk_r32(ed_rep+9);
+    bad+=check("detached backup keeps active-slot sentinel",live_len>0&&
+        ED_BK_RAW[live_len-1]==255&&st_crc32(ED_BK_RAW,live_len)==live_crc);
+    uint8_t live_backup[FPC_MAX+1u];memcpy(live_backup,ED_BK_RAW,live_len);
+    before=erases;trk[0].p[P_ATK]=17;
+    args[0]=0;args[1]=0;
+    for(uint32_t j=0;j<5;j++){args[2+j]=(live_len>>(7*j))&127u;args[7+j]=(live_crc>>(7*j))&127u;}
+    ed_rep_n=0;ed_backup_handle(ED_FLAT_STATE_PUT,args,12);ok=ed_rep[2]==0;
+    for(uint32_t off=0;ok&&off<live_len;){
+        uint32_t count=live_len-off;if(count>256u)count=256u;
+        args[0]=1;args[1]=0;for(uint32_t j=0;j<5;j++)args[2+j]=(off>>(7*j))&127u;
+        ed_rep_n=0;ed_bk_pack(live_backup+off,count);uint32_t packed=ed_rep_n;
+        memcpy(args+7,ed_rep,packed);ed_rep_n=0;ed_backup_handle(ED_FLAT_STATE_PUT,args,7+packed);
+        ok=ed_rep[2]==0;off+=count;
+    }
+    args[0]=2;args[1]=0;ed_rep_n=0;ed_backup_handle(ED_FLAT_STATE_PUT,args,2);
+    bad+=check("state restore commits unsaved live separately",ok&&ed_rep[2]==0&&
+        proj_cur==PROJ_NO_SLOT&&trk[0].p[P_ATK]==83&&erases>before);
+    ui_prefs|=PREF_RESTORE_ON;trk[0].p[P_ATK]=12;
+    bad+=check("detached live state restored after boot",autosave_boot(1)&&proj_cur==PROJ_NO_SLOT&&trk[0].p[P_ATK]==83);
+    project_load(1);bad+=check("live backup restore did not touch stored project",trk[0].p[P_ATK]==51);
     return !!bad;
 }

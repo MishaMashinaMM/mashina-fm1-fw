@@ -378,6 +378,114 @@ static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
 #define ED_FLAT_GET 104u
 #define ED_FLAT_PUT 105u
 #define ED_FLAT_USER_PUT 106u
+#define ED_FLAT_STATE_LIST 107u
+#define ED_FLAT_STATE_GET 108u
+#define ED_FLAT_STATE_PUT 109u
+static uint32_t ed_flat_state_len,ed_flat_state_usb;
+static uint8_t ed_flat_state_gen,ed_flat_state_valid;
+static int ed_flat_settings_valid(const persist_t *p,uint32_t n)
+{
+    return n==sizeof *p && p->magic==PERSIST_MAGIC &&
+        palette_stored_ok(p->palette) && p->lowcut<=2u &&
+        leds_stored_ok(p->zoom) && hold_stored_ok(p->bold) &&
+        p->favorites.filter<=1u && ed_bk_panel_valid(&p->panel);
+}
+static uint32_t ed_flat_state_commit(uint32_t id,uint32_t n,int dry)
+{
+    if(id==1u){
+        if(!ed_flat_settings_valid((const persist_t *)ED_BK_RAW,n))return 2;
+        if(dry)return 0;
+        /* Reuse the existing validated settings commit, never its MPR1 path. */
+        ed_bk_id=1u;return ed_bk_commit();
+    }
+    uint32_t body,old;
+    if(!flat_live_wire_size(ED_BK_RAW,n,&body))return 2;
+    if(!mpr_enter(DBG_MPR_LOAD,&old))return 3;
+    fpc_meta_t m;uint32_t guard=mpr_audio_guard();
+    int rc=fpt_decode(ED_BK_RAW[5],ED_BK_RAW,body,&proj_scratch,&m);
+    motion_unguard(guard);
+    if(!rc && !dry){
+        /* Commit autosave before publishing the new sound. */
+        if(st_save(OBJ_AUTOSAVE,ED_BK_RAW,n))rc=FPT_IO;
+        else{
+            fpl_publish(&proj_scratch,&m);
+            if(n!=body){proj_cur=PROJ_NO_SLOT;live.cur=-1;}
+            as.saved=as.seen=autosave_sig();as.t=as.last=fm1_ms;
+            as.wrote=1;as.err=0;as.restore_enabled=!!(ui_prefs&PREF_RESTORE_ON);
+            proj_wire_gen++;
+        }
+    }
+    mpr_leave(old);
+    return rc==FPT_OK?0u:rc==FPT_INVALID?2u:4u;
+}
+static uint32_t ed_flat_state_write(const uint8_t *a,uint32_t n)
+{
+    if(n<2u || a[0]>4u || a[1]>1u)return 1;
+    if(a[0]==0u){
+        if(n!=12u || a[6]>15u || a[11]>15u)return 1;
+        uint32_t len=ed_bk_r32(a+2);
+        if(a[1]?len!=sizeof(persist_t):len<FPC_SETTINGS_OFF+4u||len>FPC_MAX+1u)return 1;
+        if(!flash_ok || !fps_dir.ready || !clean_layout_normal_writes)return 4;
+        if(ed_flash_stop())return 3;
+        ed_flat_state_valid=0;ed_bk_put=2;ed_bk_id=a[1];ed_bk_len=len;
+        ed_bk_crc=ed_bk_r32(a+7);ed_bk_pos=0;
+        ed_bk_gen=++proj_wire_gen;ed_bk_usb=usb.resets;ed_bk_ms=fm1_ms;
+        return 0;
+    }
+    if(ed_bk_put!=2 || ed_bk_id!=a[1] || ed_bk_usb!=usb.resets ||
+       fm1_ms-ed_bk_ms>15000u || ed_bk_gen!=proj_wire_gen){ed_bk_put=0;return 5;}
+    ed_bk_ms=fm1_ms;
+    if(a[0]==3u){ed_bk_put=0;return n==2u?0u:1u;}
+    if(a[0]==2u || a[0]==4u){
+        if(n!=2u)return 1;
+        ed_bk_put=0;
+        if(ed_bk_pos!=ed_bk_len || st_crc32(ED_BK_RAW,ed_bk_len)!=ed_bk_crc)return 2;
+        if(ed_flash_stop())return 3;
+        return ed_flat_state_commit(a[1],ed_bk_len,a[0]==4u);
+    }
+    if(n<9u || a[6]>15u || ed_bk_r32(a+2)!=ed_bk_pos)return 1;
+    uint32_t count=ed_unpack7(a+7,n-7u,ed_bk_buf,sizeof ed_bk_buf);
+    if(!count || count>ed_bk_len-ed_bk_pos)return 1;
+    if(ed_flash_stop())return 3;
+    memcpy(ED_BK_RAW+ed_bk_pos,ed_bk_buf,count);ed_bk_pos+=count;return 0;
+}
+static int ed_flat_state_handle(uint32_t cmd,const uint8_t *a,uint32_t n)
+{
+    if(cmd==ED_FLAT_STATE_LIST){
+        uint32_t rc=n?1u:!flash_ok||!fps_dir.ready?4u:transport_busy()?3u:0u;
+        ed_flat_state_valid=ed_bk_put=0;
+        if(!rc){
+            ed_flat_state_len=flat_live_capture_unsaved();
+            if(!ed_flat_state_len)rc=2;
+            else{
+                ed_bk_settings=persist_saved;settings_export(&ed_bk_settings);
+                ed_flat_state_gen=proj_wire_gen;ed_flat_state_usb=usb.resets;ed_flat_state_valid=1;
+            }
+        }
+        ed_b(1);ed_b(rc);ed_b(rc?0u:2u);
+        if(!rc){
+            ed_b(0);ed_bk_u32(ed_flat_state_len);ed_bk_u32(st_crc32(ED_BK_RAW,ed_flat_state_len));
+            ed_b(1);ed_bk_u32(sizeof ed_bk_settings);ed_bk_u32(st_crc32(&ed_bk_settings,sizeof ed_bk_settings));
+        }
+        return 1;
+    }
+    if(cmd==ED_FLAT_STATE_GET){
+        uint32_t id=n?a[0]:127u,off=n>=6u?ed_bk_r32(a+1):0u;
+        uint32_t count=n==8u?(uint32_t)a[6]|(uint32_t)a[7]<<7:0u;
+        uint32_t len=id==0?ed_flat_state_len:sizeof ed_bk_settings;
+        uint32_t rc=n!=8u||id>1u||a[5]>15u||!count||count>256u||off>len||count>len-off?1u:0u;
+        if(!rc && (!ed_flat_state_valid || ed_flat_state_gen!=proj_wire_gen || ed_flat_state_usb!=usb.resets))rc=5;
+        if(!rc && transport_busy())rc=3;
+        ed_b(id);ed_b(rc);ed_bk_u32(off);ed_b(rc?0u:count&127u);ed_b(rc?0u:count>>7);
+        if(!rc)ed_bk_pack((id==0?ED_BK_RAW:(const uint8_t *)&ed_bk_settings)+off,count);
+        return 1;
+    }
+    if(cmd==ED_FLAT_STATE_PUT){
+        uint32_t rc=ed_flat_state_write(a,n);
+        ed_b(n?a[0]:127u);ed_b(n>=2u?a[1]:127u);ed_b(rc);return 1;
+    }
+    return 0;
+}
 /* Complete 304-byte sound, not the legacy parameter-only UP_PUT.
  * A/B commits protect each bank; the base record and FM6 sidecar are
  * separate objects. Best-effort rollback if the companion write fails.
@@ -446,7 +554,7 @@ static uint32_t ed_flat_write(const uint8_t *a,uint32_t n)
         ed_bk_gen=++proj_wire_gen;ed_bk_usb=usb.resets;ed_bk_ms=fm1_ms;
         return 0;
     }
-    if(!ed_bk_put || ed_bk_id!=a[1] || ed_bk_usb!=usb.resets ||
+    if(ed_bk_put!=1 || ed_bk_id!=a[1] || ed_bk_usb!=usb.resets ||
        fm1_ms-ed_bk_ms>15000u || ed_bk_gen!=proj_wire_gen){
         ed_bk_put=0;return 5;
     }
@@ -484,6 +592,7 @@ static uint32_t ed_flat_write(const uint8_t *a,uint32_t n)
 }
 static int ed_flat_handle(uint32_t cmd,const uint8_t *a,uint32_t n)
 {
+    if(cmd>=ED_FLAT_STATE_LIST && cmd<=ED_FLAT_STATE_PUT)return ed_flat_state_handle(cmd,a,n);
     if(cmd==ED_FLAT_USER_PUT){
         uint32_t rc=ed_flat_user_write(a,n);
         ed_b(n?a[0]:127u);ed_b(rc);return 1;

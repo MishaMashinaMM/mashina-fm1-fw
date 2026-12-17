@@ -290,18 +290,32 @@ static uint32_t flat_live_capture_unsaved(void)
     mpr_capture_settings_mode(&proj_scratch,1);
     proj_wire_gen++;
     n=fpc_encode(&proj_scratch,&m,proj_wire_u.raw,sizeof proj_wire_u.raw);
+    /* A detached performance is not project 01. Only the autosave/backup
+     * object may have this one-byte suffix, protected by its outer CRC. */
+    if(n && proj_cur==PROJ_NO_SLOT)proj_wire_u.raw[n++]=255u;
     mpr_leave(old);
     return n;
+}
+static int flat_live_wire_size(const uint8_t *raw,uint32_t n,uint32_t *body)
+{
+    if(!raw || n<FPC_HEAD || n>FPC_MAX+1u)return 0;
+    uint32_t len=FPC_SETTINGS_OFF+(uint32_t)raw[6]+((uint32_t)raw[7]<<8);
+    if(len>FPC_MAX || (n!=len && (n!=len+1u || raw[len]!=255u)))return 0;
+    *body=len;return 1;
 }
 static int flat_live_restore_unsaved(const uint8_t *raw,uint32_t n)
 {
     uint32_t old;
-    if(!raw || n<FPC_HEAD || !mpr_enter(DBG_MPR_LOAD,&old))return FPT_INVALID;
+    uint32_t body;
+    if(!flat_live_wire_size(raw,n,&body) || !mpr_enter(DBG_MPR_LOAD,&old))return FPT_INVALID;
     fpc_meta_t m;
     uint32_t guard=mpr_audio_guard();
-    int rc=fpt_decode(raw[5],raw,n,&proj_scratch,&m);
+    int rc=fpt_decode(raw[5],raw,body,&proj_scratch,&m);
     motion_unguard(guard);
-    if(!rc)fpl_publish(&proj_scratch,&m);
+    if(!rc){
+        fpl_publish(&proj_scratch,&m);
+        if(n!=body){proj_cur=PROJ_NO_SLOT;live.cur=-1;}
+    }
     mpr_leave(old);
     return rc;
 }

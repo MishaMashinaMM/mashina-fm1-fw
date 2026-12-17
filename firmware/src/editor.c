@@ -408,7 +408,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         return;
     if ((cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT)
 #if MASHINA_FLAT_PROJECTS
-        || (cmd>=ED_FLAT_LIST && cmd<=ED_FLAT_USER_PUT)
+        || (cmd>=ED_FLAT_LIST && cmd<=ED_FLAT_STATE_PUT)
 #endif
         )
         autosave_hold();                                /* (a transfer: no autosave meanwhile, project.c) */
