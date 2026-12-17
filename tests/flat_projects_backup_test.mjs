@@ -35,11 +35,11 @@ assert.equal(flatProjectCollection([raw,placeFlatProject(raw,0)]).entries.length
 assert.equal(importFlatProjectCollection(file).entries.length,1);
 assert.throws(()=>placeFlatProject(raw,27),/destination/);
 assert.throws(()=>placeFlatProject(raw,0,"INVALID LONG NAME"),/printable/);
-const staged=stageFlatProjectChanges(file,[{slot:0,record:raw},{slot:26,record:null}]);
-assert.equal(decodeFlatProject(staged.projects[0],0).name,"TEST");
-assert.equal(staged.projects[26],null);
-assert.deepEqual(await applyFlatProjectChanges(request,file,[{slot:0,record:raw},{slot:26,record:null}]),staged);
+const arrangement=stageFlatProjectChanges(file,[{slot:0,record:raw},{slot:26,record:null}]);
+assert.equal(decodeFlatProject(arrangement.projects[0],0).name,"TEST");
+assert.equal(arrangement.projects[26],null);
+assert.deepEqual(await applyFlatProjectChanges(request,file,[{slot:0,record:raw},{slot:26,record:null}]),arrangement);
 const oldWrites=writes;
 await assert.rejects(applyFlatProjectChanges(request,file,[{slot:1,record:raw}]),/changed since/);
 assert.equal(writes,oldWrites);
-console.log("PASS: rename/rebase preserves sound data, offline deduplication, selective staged writes and stale-device protection");
+console.log("PASS: rename/rebase preserves sound data, offline deduplication, selective arrangement writes and stale-device protection");
