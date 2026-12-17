@@ -295,6 +295,9 @@ static void up_boot(void)                      /* persist_boot: the banks from f
 
 /* record k = *r (0: erase), then the bank to flash: 0 ok, 1 bad slot, 2 flash error or the transport runs (nothing
  * written), 3 no flash (kept in RAM) */
+#if MASHINA_FLAT_PROJECTS
+static void fpl_preserve_user_names(uint32_t slot);
+#endif
 static int up_put(uint32_t k, const up_rec_t *r)
 {
     up_bank_t *bk;
@@ -312,6 +315,9 @@ static int up_put(uint32_t k, const up_rec_t *r)
         ui_message("STOP TO SAVE");
         return 2;
     }
+#if MASHINA_FLAT_PROJECTS
+    fpl_preserve_user_names(k);
+#endif
     bk = &up_bank[k / UP_PER_BANK];
 #if FELUCCA_FLASH
     old = *up_rec(k);
@@ -341,10 +347,12 @@ static int up_put(uint32_t k, const up_rec_t *r)
 #ifdef FELUCCA_FAVORITES
         if (favorite_set(NENGINES, k, 0)) settings_save();
 #endif
+#if !MASHINA_FLAT_PROJECTS
         uint32_t i;
         for (i = 0; i < NTRK; i++)
             if (trk[i].user == k + 1u)
                 trk[i].user = 0;
+#endif /* Flat snapshots retain missing-source provenance and the asterisk. */
     }
     up_gen++;
 #if FELUCCA_FLASH

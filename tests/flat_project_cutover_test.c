@@ -95,5 +95,38 @@ int main(void)
     project_load(1);bad+=check("restored project still has its own sound",trk[0].p[P_ATK]==51);
     /* Old protocol is not an alias for the new project store. */
     ed_rep_n=0;bad+=check("legacy archive command refused",!ed_backup_handle(ED_BACKUP_LIST,0,0));
+    /* Complete USER editor operations must not touch the live sound or
+     * the embedded project copy, even when the source slot is deleted. */
+    uint8_t rec[LIB_ENTRY]={0},packet[1+LIB_WIRE_PAYLOAD];
+    memcpy(rec,up_rec(0),sizeof(up_rec_t));
+    up_rec_t changed;memcpy(&changed,rec,sizeof changed);
+    up_set_value(&changed,P_ATK,64);memcpy(rec,&changed,sizeof changed);
+    packet[0]=0;lib_pack7(rec,LIB_ENTRY,packet+1);
+    ed_rep_n=0;ed_backup_handle(ED_FLAT_USER_PUT,packet,sizeof packet);
+    bad+=check("complete USER PUT preserves independent live sound",ed_rep_n==2&&ed_rep[1]==0&&
+        up_value(up_rec(0),P_ATK)==64&&trk[0].p[P_ATK]==51&&fpl_preset_modified(&trk[0]));
+    before=erases;packet[0]=UP_SLOTS;ed_rep_n=0;ed_backup_handle(ED_FLAT_USER_PUT,packet,sizeof packet);
+    bad+=check("invalid USER destination cannot erase flash",ed_rep[1]!=0&&erases==before);
+    packet[0]=0;ed_rep_n=0;ed_backup_handle(ED_FLAT_USER_PUT,packet,1);
+    bad+=check("USER erase retains original live name and provenance",ed_rep[1]==0&&!up_used(0)&&
+        trk[0].user==1&&fpl_snapshot_name(&trk[0],title)&&!strcmp(title,"SHARED")&&fpl_preset_modified(&trk[0]));
+    project_load(1);bad+=check("saved project unaffected by USER erase",trk[0].p[P_ATK]==51&&trk[0].user==1);
+    /* Exercise a complete canonical FM6 companion, not just analog. */
+    song.sel=2;set_engine_of(TSEL,ENGI_FM6);
+    uint8_t init_voice[FP_SIZE+1u];fm6_unpack(FM6_INIT,init_voice);fm6_set_patch(2,init_voice);
+    bad+=check("save FM6 source",!up_store(2,"FM6 SOURCE"));
+    memset(rec,0,sizeof rec);memcpy(rec,up_rec(2),sizeof(up_rec_t));memcpy(rec+sizeof(up_rec_t),upf.e[2].pk,UPF_PK);
+    packet[0]=3;lib_pack7(rec,LIB_ENTRY,packet+1);
+    ed_rep_n=0;ed_backup_handle(ED_FLAT_USER_PUT,packet,sizeof packet);
+    bad+=check("USER PUT retains FM6 companion bytes",ed_rep[1]==0&&up_used(3)&&
+        upf.e[3].tag==upf_tag(up_rec(3))&&!memcmp(upf.e[3].pk,rec+sizeof(up_rec_t),UPF_PK));
+    /* A failed second-object write must not silently report success or
+     * leave a newly inserted FM6 sound without its companion. */
+    packet[0]=4;fail_erase_at=erases+1u;
+    ed_rep_n=0;ed_backup_handle(ED_FLAT_USER_PUT,packet,sizeof packet);
+    bad+=check("FM6 companion failure reports error and rolls back empty slot",
+        ed_rep[1]!=0&&!up_used(4)&&up_used(3)&&
+        !memcmp(upf.e[3].pk,rec+sizeof(up_rec_t),UPF_PK));
+    project_load(1);bad+=check("USER writes and failure leave project sound untouched",trk[0].p[P_ATK]==51);
     return !!bad;
 }

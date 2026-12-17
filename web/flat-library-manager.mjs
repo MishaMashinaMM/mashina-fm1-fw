@@ -3,8 +3,10 @@ import {connectLibraryMidi} from "./presets-library-midi.mjs";
 import {captureUser,capability,libraryBackupFile} from "./presets-library-sync.mjs";
 import {decodeRecord} from "./presets-library-codec.mjs";
 import {captureFlatProjects,flatProjectManifest,decodeFlatProject,placeFlatProject,flatProjectCollection,importFlatProjectCollection,readFlatProjects,stageFlatProjectChanges,applyFlatProjectChanges} from "./flat-projects-backup.mjs";
+import {flatUserRecord,flatUserBank,userCollection,importUserCollection,applyFlatUserChanges,renameSoundRecord} from "./flat-user-backup.mjs";
 const $=id=>document.getElementById(id),equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b),number=(i,n=2)=>String(i).padStart(n,"0");
 let dev=null,busy=false,base=null,users=null,writable=false,queue=new Map(),collection=[],picked=-1,factory=[];
+let userQueue=new Map(),userRecords=[],userPicked=-1;
 const status=(msg,error=false)=>{$("status").textContent=msg;$("status").dataset.state=error?"error":"ok";};
 function download(name,value){
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"})),a=document.createElement("a");
@@ -25,6 +27,48 @@ function stage(i,raw){
     if(equal(next,base.projects[i]))queue.delete(i);else queue.set(i,next);
 }
 function currentArrangement(){return stageFlatProjectChanges(base,[...queue].map(([slot,record])=>({slot,record})));}
+function userAt(i){return userQueue.has(i)?userQueue.get(i):users?.[i]??null;}
+function stageUser(i,raw){
+    if(!users)throw Error("Read USER slots first");
+    const r=raw===null?null:flatUserRecord(raw);
+    if(equal(r,users[i]))userQueue.delete(i);else userQueue.set(i,r);
+}
+function addUserRecords(records){userRecords=userCollection([...userRecords,...records]);userPicked=-1;}
+function renderUser(){
+    $("user-refresh").disabled=busy||!dev;
+    $("user-add-factory").disabled=busy||!factory.length;$("user-add-device").disabled=busy||!users;
+    $("user-save-collection").disabled=busy||!userRecords.length;$("user-import").disabled=busy;
+    $("user-place").disabled=busy||!users||userPicked<0;$("user-remove").disabled=busy||userPicked<0;
+    $("user-apply").disabled=busy||!dev||!writable||!users||!userQueue.size;
+    $("user-clear").disabled=busy||!userQueue.size;
+    $("user-queue-info").textContent=userQueue.size?userQueue.size+" staged USER change(s). Saved projects are unaffected.":"No changes staged.";
+    const ur=$("user-rows");ur.replaceChildren();
+    for(let i=0;i<32;i++){
+        const row=document.createElement("tr"),r=userAt(i),p=r&&decodeRecord(r);
+        td(row,number(i+1,3));const c=td(row,p?p.name+" · "+p.engine:users?"Empty":"Not inspected");
+        if(userQueue.has(i)){c.classList.add("pending");c.textContent="→ "+c.textContent;}
+        const actions=document.createElement("div");actions.className="row";
+        actions.append(button("Rename",()=>{const name=prompt("Preset name (1–12 characters)",p.name);if(name!==null)try{stageUser(i,renameSoundRecord(r,name));render();}catch(e){status(e.message,true);}},busy||!p),
+            button("Clear",()=>{stageUser(i,null);render();},busy||!p),
+            button("Undo",()=>{userQueue.delete(i);render();},busy||!userQueue.has(i)));
+        td(row,actions);
+        row.draggable=!!p&&!busy;
+        row.ondragstart=e=>e.dataTransfer.setData("text/plain","user-slot:"+i);
+        row.ondragover=e=>{if(users&&!busy)e.preventDefault();};
+        row.ondrop=e=>{e.preventDefault();if(!users||busy)return;try{
+            const [kind,n]=e.dataTransfer.getData("text/plain").split(":"),j=Number(n);
+            if(kind==="user-slot"&&Number.isInteger(j)&&j>=0&&j<32&&j!==i){const a=userAt(j),b=userAt(i);if(a){stageUser(i,a);stageUser(j,b);}}
+            else if(kind==="user-collection"&&userRecords[j])stageUser(i,userRecords[j]);
+            render();
+        }catch(err){status(err.message,true);}};
+        ur.append(row);
+    }
+    const list=$("user-collection");list.replaceChildren();const query=$("user-search").value.trim().toLowerCase();
+    userRecords.forEach((r,i)=>{const p=decodeRecord(r);if(query&&!p.name.toLowerCase().includes(query))return;
+        const b=button(p.name+" · "+p.engine,()=>{userPicked=i;render();},busy);
+        if(i===userPicked)b.classList.add("selected");b.draggable=!busy;b.ondragstart=e=>e.dataTransfer.setData("text/plain","user-collection:"+i);list.append(b);
+    });
+}
 function render(){
     $("connection").textContent=dev?dev.name+(writable?" · Writable":" · Read-only"):"Disconnected";
     $("connect").disabled=busy||!!dev;$("disconnect").disabled=busy||!dev;
@@ -73,11 +117,7 @@ function render(){
     $("apply").disabled=busy||!dev||!writable||!base||!queue.size;$("clear").disabled=busy||!queue.size;
     $("queue-info").textContent=queue.size?queue.size+" staged slot change(s). No flash writes until confirmed.":"No changes staged.";
     for(const id of ["project-import","bank-import"])$(id).disabled=busy;
-    const ur=$("user-rows");ur.replaceChildren();
-    for(let i=0;i<32;i++){
-        const row=document.createElement("tr"),p=users?.find(x=>x.slot===i);
-        td(row,number(i+1,3));td(row,p?.name??(users?"Empty":"Not inspected"));td(row,p?String(p.engine):"—");ur.append(row);
-    }
+    renderUser();
     const lr=$("library-rows");lr.replaceChildren();const q=$("library-search").value.trim().toLowerCase();
     for(let i=0;i<factory.length;i++){const p=decodeRecord(factory[i]);if(q&&!p.name.toLowerCase().includes(q))continue;const row=document.createElement("tr");td(row,number(i+33,3));td(row,p.name);td(row,String(p.engine));lr.append(row);}
 }
@@ -92,18 +132,18 @@ async function inspect(connection){
     const projects=await captureFlatProjects(connection.request,(n,total)=>status("Reading projects "+n+"/"+total));
     const u=await captureUser(connection.request,(n,total)=>status("Reading USER "+n+"/"+total));
     if(!connection.connected||dev!==connection)throw Error("Connection lost");
-    base=projects;users=u;writable=manifest.writable;queue.clear();
+    base=projects;users=flatUserBank(u);writable=manifest.writable;queue.clear();userQueue.clear();
     status("Device projects and USER presets verified. Factory LIBRARY is read-only.");
 }
 function disconnect(){
-    dev?.close();dev=null;writable=false;base=null;users=null;queue.clear();render();
+    dev?.close();dev=null;writable=false;base=null;users=null;queue.clear();userQueue.clear();render();
 }
 $("connect").onclick=()=>run(async()=>{
     let c;c=await connectLibraryMidi({onDisconnect:()=>{if(dev===c){disconnect();status("Disconnected. Refresh before any further writes.",true);}}});
     dev=c;try{await inspect(c);}catch(e){disconnect();throw e;}
 });
-$("disconnect").onclick=()=>{if(!queue.size||confirm("Discard staged project changes and disconnect?")){disconnect();status("Disconnected.");}};
-$("project-refresh").onclick=()=>{if(!queue.size||confirm("Discard staged project changes and refresh?"))run(async()=>{base=null;writable=false;queue.clear();await inspect(dev);});};
+$("disconnect").onclick=()=>{if(!(queue.size||userQueue.size)||confirm("Discard staged changes and disconnect?")){disconnect();status("Disconnected.");}};
+$("project-refresh").onclick=()=>{if(!(queue.size||userQueue.size)||confirm("Discard staged changes and refresh?"))run(async()=>{base=null;writable=false;queue.clear();await inspect(dev);});};
 for(let i=0;i<27;i++){const o=document.createElement("option");o.value=i;o.textContent=number(i+1);$("destination").append(o);}
 $("place").onclick=()=>{try{stage(Number($("destination").value),collection[picked]);render();}catch(e){status(e.message,true);}};
 $("remove").onclick=()=>{if(picked>=0){collection.splice(picked,1);picked=-1;render();}};
@@ -113,9 +153,26 @@ $("collection-capture").onclick=()=>{addCollection(base.projects.filter(Boolean)
 $("collection-export").onclick=()=>download("mashina-project-collection.json",flatProjectCollection(collection));
 $("project-export").onclick=$("backup-export").onclick=()=>download("mashina-projects-27.json",base);
 $("project-stage-export").onclick=()=>download("mashina-projects-arrangement.json",currentArrangement());
-$("user-export").onclick=()=>download("mashina-user-presets.json",libraryBackupFile(users,"user",32));
+$("user-export").onclick=()=>download("mashina-user-presets.json",libraryBackupFile(users.flatMap((r,slot)=>r?[{slot,...decodeRecord(r)}]:[]),"user",32));
 $("library-export").onclick=()=>download("mashina-factory-presets.json",libraryBackupFile(factory.map((r,slot)=>({slot,...decodeRecord(r)})),"library",96));
 function input(id,fn){$(id).onchange=e=>{const file=e.target.files?.[0];e.target.value="";if(file)run(async()=>fn(JSON.parse(await file.text())));};}
+for(let i=0;i<32;i++){const o=document.createElement("option");o.value=i;o.textContent=number(i+1,3);$("user-destination").append(o);}
+$("user-search").oninput=render;
+$("user-add-factory").onclick=()=>{addUserRecords(factory);render();};
+$("user-add-device").onclick=()=>{addUserRecords(users.filter(Boolean));render();};
+$("user-save-collection").onclick=()=>download("mashina-user-collection.json",{format:"mashina-user-collection",version:1,records:userRecords});
+$("user-place").onclick=()=>{try{stageUser(Number($("user-destination").value),userRecords[userPicked]);render();}catch(e){status(e.message,true);}};
+$("user-remove").onclick=()=>{if(userPicked>=0){userRecords.splice(userPicked,1);userPicked=-1;render();}};
+$("user-clear").onclick=()=>{userQueue.clear();render();};
+$("user-refresh").onclick=()=>{if(!userQueue.size||confirm("Discard staged USER changes and refresh?"))run(async()=>{users=null;userQueue.clear();users=flatUserBank(await captureUser(dev.request));status("USER slots refreshed.");});};
+input("user-import",file=>{addUserRecords(importUserCollection(file));status("Preset collection imported. Select a USER destination.");});
+$("user-apply").onclick=()=>{if(!confirm("Write "+userQueue.size+" USER slot change(s)? Saved project sounds will remain unchanged."))return;
+    run(async()=>{const c=dev,old=users,changes=[...userQueue].map(([slot,record])=>({slot,record}));
+        try{const after=await applyFlatUserChanges(c.request,old,changes,(n,total)=>status("Writing USER "+n+"/"+total));
+            if(dev!==c||!c.connected)throw Error("Connection lost");users=after;userQueue.clear();status("USER changes written and verified. Projects unchanged.");
+        }catch(e){users=null;userQueue.clear();writable=false;throw Error(e.message+" — Refresh device data before another write.");}
+    });
+};
 input("project-import",file=>{addCollection(importFlatProjectCollection(file).entries);status("Offline projects imported. Select a destination or drag to a device slot.");});
 input("bank-import",file=>{const bank=readFlatProjects(file);if(!base)throw Error("Connect FM1 before staging a complete bank restore");
     if(!confirm("Stage all 27 positions, including empty-slot clears? No device writes yet."))return;
@@ -130,6 +187,6 @@ $("apply").onclick=()=>{if(!confirm("Write "+queue.size+" project slot change(s)
         }catch(e){base=null;writable=false;queue.clear();throw Error(e.message+" — Refresh device data before another write. Keep your offline backup.");}
     });
 };
-window.addEventListener("beforeunload",e=>{if(busy||queue.size){e.preventDefault();e.returnValue="";}else dev?.close();});
+window.addEventListener("beforeunload",e=>{if(busy||queue.size||userQueue.size){e.preventDefault();e.returnValue="";}else dev?.close();});
 render();
 (async()=>{try{const r=await fetch("./factory-final-library.json");if(!r.ok)throw Error("Factory catalog unavailable");const j=await r.json();if(j.records.length!==96)throw Error("Invalid factory geometry");factory=j.records.map(r=>decodeRecord(r).recordBytes);render();}catch(e){status(e.message,true);}})();

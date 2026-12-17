@@ -51,6 +51,17 @@ static void fpl_invalidate_name(uint32_t track)
  * fingerprint (no full per-track copy and no repeated NOR scans).
  * USER records are always read from their current RAM bank, including
  * an overwrite made on another track or an erased source. */
+/* Cache the live name BEFORE a shared USER template is replaced/erased.
+ * A later explicit sound load/save invalidates this snapshot name. */
+static void fpl_preserve_user_names(uint32_t slot)
+{
+    if(!up_used(slot))return;
+    for(uint32_t k=0;k<NTRK;k++)if(trk[k].user==slot+1u &&
+       (fpl_name_source[k]!=trk[k].user || !fpl_track_name[k][0])){
+        fpl_name_source[k]=trk[k].user;
+        up_name(slot,fpl_track_name[k]);
+    }
+}
 static uint32_t fpl_lib_hash[LIB_SLOTS];
 static uint8_t fpl_lib_state[LIB_SLOTS]; /* 0 unknown, 1 valid, 2 unreadable */
 static void fpl_baseline_reset(void)

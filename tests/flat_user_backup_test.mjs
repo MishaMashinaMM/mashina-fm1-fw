@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import {encodeRecord,pack7,unpack7,renameSoundRecord} from "../web/presets-library-codec.mjs";
+import {bkU32} from "../web/fm1backup.js";
+import {flatUserBank,stageFlatUserChanges,applyFlatUserChanges,importUserCollection,USER_PUT} from "../web/flat-user-backup.mjs";
+const raw=Array.from(encodeRecord({name:"TEST",engine:0,params:Array(127).fill(0)}));
+const fm=Array.from(encodeRecord({name:"FM6",engine:12,params:Array(127).fill(0),fm6:Array(128).fill(0)}));
+let slots=Array(32).fill(null),writes=0;
+const request=async(cmd,a)=>{
+ if(cmd===103)return [1,0,27,1,...Array.from({length:27},(_,i)=>[i,...bkU32(0),...bkU32(0)]).flat()];
+ if(cmd===94)return slots[a[0]]?[a[0],0,...pack7(slots[a[0]])]:[a[0],1];
+ assert.equal(cmd,USER_PUT);slots[a[0]]=a.length===1?null:Array.from(unpack7(a.slice(1)));writes++;return [a[0],0];
+};
+const base=slots.slice();
+const changes=[{slot:0,record:raw},{slot:31,record:fm}];
+const expected=stageFlatUserChanges(base,changes);
+assert.deepEqual(await applyFlatUserChanges(request,base,changes),expected);
+assert.equal(writes,2);
+assert.deepEqual(await applyFlatUserChanges(request,expected,[]),expected);
+assert.equal(writes,2);
+await assert.rejects(applyFlatUserChanges(request,base,changes),/changed since/);
+assert.equal(writes,2);
+const moved=await applyFlatUserChanges(request,expected,[{slot:0,record:null},{slot:1,record:renameSoundRecord(raw,"NEW")}]);
+assert.equal(moved[0],null);assert.deepEqual(moved[31],fm);
+assert.equal(importUserCollection({format:"mashina-user-collection",version:1,records:[raw,raw,fm]}).length,2);
+assert.throws(()=>stageFlatUserChanges(moved,[{slot:32,record:raw}]));
+console.log("PASS: USER full sound records, FM6 sidecar, verified selective writes, erase, stale baseline and deduplication");

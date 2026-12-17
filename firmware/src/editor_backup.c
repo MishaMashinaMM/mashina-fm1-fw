@@ -377,6 +377,57 @@ static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
 #define ED_FLAT_LIST 103u
 #define ED_FLAT_GET 104u
 #define ED_FLAT_PUT 105u
+#define ED_FLAT_USER_PUT 106u
+/* Complete 304-byte sound, not the legacy parameter-only UP_PUT.
+ * A/B commits protect each bank; the base record and FM6 sidecar are
+ * separate objects. Best-effort rollback if the companion write fails.
+ * No live engine reload, no project write, no source identity removal. */
+static uint32_t ed_flat_user_write(const uint8_t *a,uint32_t n)
+{
+    if(!n || a[0]>=UP_SLOTS || (n!=1u && n!=1u+LIB_WIRE_PAYLOAD))return 1;
+    uint32_t slot=a[0];
+    up_rec_t next,old;
+    uint8_t pk[FM6_PACKED],raw[LIB_ENTRY];
+    if(n>1u){
+        if(lib_unpack7(a+1,n-1u,raw)!=LIB_ENTRY || !lib_record_valid(raw))return 2;
+        memcpy(&next,raw,sizeof next);
+        if(!up_valid(&next) || !fpc_engine_ok(next.engine))return 2;
+        if(next.engine==ENGI_FM6){
+            upf_pk_get(raw+sizeof next,pk);
+            if(!fpc_fm_valid(pk))return 2;
+        }else for(uint32_t i=sizeof next;i<LIB_ENTRY;i++)if(raw[i])return 2;
+    }
+    if(!flash_ok || !fps_dir.ready || !clean_layout_normal_writes)return 4;
+    if(ed_flash_stop())return 3;
+    if(n==1u){
+        if(!up_used(slot))return 0;
+        uint32_t rc=up_put(slot,0)?4u:0u;
+        ui.force=1;return rc;
+    }
+    old=*up_rec(slot);
+    int old_valid=up_used(slot),side_valid=upf_valid(&upf);
+    uint32_t old_used=upf.used;
+    upf_ent_t old_side=upf.e[slot];
+    /* Renames with unchanged tagged FM6 data need no companion write. */
+    int need_side=next.engine==ENGI_FM6 &&
+        (!side_valid || !(old_used&(1u<<slot)) ||
+         old_side.tag!=upf_tag(&next) || memcmp(old_side.pk,raw+sizeof next,UPF_PK));
+    if(up_put(slot,&next))return 4;
+    if(need_side){
+        upf_set(slot,pk);
+        if(upf_save()){
+            /* Preserve the prior RAM entry and try to restore its flash
+             * object. Failure remains visible even if rollback succeeds. */
+            if(side_valid){upf.used=old_used;upf.e[slot]=old_side;}
+            else upf_empty();
+            (void)upf_save();
+            (void)up_put(slot,old_valid?&old:0);
+            ui.force=1;return 4;
+        }
+    }
+    ui.force=1;
+    return 0;
+}
 static uint32_t ed_flat_seq[FLAT_PROJECT_COUNT];
 static uint8_t ed_flat_sector[FLAT_PROJECT_COUNT];
 static uint8_t ed_flat_list_valid;
@@ -433,6 +484,10 @@ static uint32_t ed_flat_write(const uint8_t *a,uint32_t n)
 }
 static int ed_flat_handle(uint32_t cmd,const uint8_t *a,uint32_t n)
 {
+    if(cmd==ED_FLAT_USER_PUT){
+        uint32_t rc=ed_flat_user_write(a,n);
+        ed_b(n?a[0]:127u);ed_b(rc);return 1;
+    }
     if(cmd==ED_FLAT_LIST){
         uint32_t len[FLAT_PROJECT_COUNT],crc[FLAT_PROJECT_COUNT];
         uint32_t rc=n?1u:!flash_ok||!fps_dir.ready?4u:transport_busy()?3u:0u;
