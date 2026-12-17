@@ -22,6 +22,11 @@ static int ed_library_handle(uint32_t cmd, const uint8_t *args, uint32_t n)
     if (cmd == 95u) { /* MPR1_CAP: 32 project sections, separate write gate */
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
         if(n) {ed_b(127u);ed_b(1u);return 1;}
+#if MASHINA_FLAT_PROJECTS
+        ed_b(2u);ed_b(FLAT_PROJECT_COUNT);
+        ed_b(flash_ok && fps_dir.ready && clean_layout_normal_writes ? 1u : 0u);
+        ed_b(0u);return 1;
+#endif
         ed_b(1u);ed_b(32u);
 #if FELUCCA_PROJECT_REFS_WRITE
 #if FELUCCA_INITIALIZED_UPDATE || FELUCCA_PUBLIC_LAYOUT

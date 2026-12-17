@@ -184,7 +184,7 @@ dialog[data-state=error]{border-color:#df694d}dialog[data-state=error] h2{color:
 </style></head><body><main>
 <header><div><h1>MASHINA</h1><small>FM1 PERFORMANCE FW / WEB LIBRARY</small></div><div class="row"><a id="initialize-link" href="initialize.html" hidden>Initialize storage</a><span id="connection" class="muted">Disconnected</span><span id="write-state" class="muted" aria-live="polite">No verified device data</span><button id="connect" class="primary">Connect FM1</button><button id="disconnect" disabled>Disconnect</button></div></header>
 <div id="status" class="status" role="status">Connect FM1 to automatically read and verify its data. Offline collections can be edited without connecting.</div>
-<nav aria-label="Library sections"><button data-tab="user" aria-selected="false">USER</button><button data-tab="library" aria-selected="false">LIBRARY</button><button data-tab="projects" aria-selected="false">PROJECTS</button><button data-tab="backup" aria-selected="true">BACKUP</button></nav>
+<nav aria-label="Library sections"><a href="./flat-library.html">27-project firmware</a><button data-tab="user" aria-selected="false">USER</button><button data-tab="library" aria-selected="false">LIBRARY</button><button data-tab="projects" aria-selected="false">PROJECTS</button><button data-tab="backup" aria-selected="true">BACKUP</button></nav>
 <section id="tab-user" hidden><div class="section-head"><h2>USER <span class="muted">001–032</span></h2><p>Drag sounds to numbered slots; drag slots to move or swap. Changes are staged until written. Double-click a name to edit inline; Enter saves, Escape cancels.</p></div>
 <div class="workspace">
 <div class="panel slot-panel"><h3>FM1 USER slots <span class="fine">Drag to arrange · orange = pending</span></h3><div class="dual-tables"><div class="scroll"><table class="slots"><thead><tr><th scope="col">Slot</th><th scope="col">Sound</th><th scope="col">References</th></tr></thead><tbody id="user-slots"></tbody></table></div><div class="scroll"><table class="slots"><thead><tr><th scope="col">Slot</th><th scope="col">Sound</th><th scope="col">References</th></tr></thead><tbody id="user-slots-second"></tbody></table></div></div></div>
@@ -882,7 +882,12 @@ $("connect").onclick=()=>run(async()=>{
   offlineWorkspace=false;clearStaging();invalidate();snapshot=null;
   let candidate;
   candidate=await connectLibraryMidi({choosePort:async(choices,initial)=>askConfirmation({title:"Choose FM1 MIDI ports",message:"Select the MIDI input/output pair connected to your FM1.",action:"CONNECT",choices,initial}),onDisconnect:()=>disconnected(candidate)});
-  try{const l=await capability(candidate.request),p=await projectCapability(candidate.request);
+  try{const l=await capability(candidate.request);
+    const projectInfo=Uint8Array.from(await candidate.request(95,[]));
+    if(projectInfo[0]===2&&projectInfo[1]===27){
+      candidate.close();location.assign("./flat-library.html"+location.search);return;
+    }
+    const p=await projectCapability(candidate.request);
     if(!candidate.connected)throw Error("FM1 disconnected during connection.");
     dev=candidate;connectedLibraryCount=l.slots;writable=l.writable&&p.writable&&!p.canInitialize;needsInitialization=p.canInitialize&&!p.writable;tab("backup");
     if(needsInitialization)status("First installation required. Disconnect, then open Initialize storage.");

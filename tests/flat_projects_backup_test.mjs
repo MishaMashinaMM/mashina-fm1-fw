@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {bkCrc,bkU32,bkR32,bkPack,bkUnpack} from "../web/fm1backup.js";
-import {FLAT_CMD,decodeFlatProject,flatProjectsBackup,captureFlatProjects,restoreFlatProjects} from "../web/flat-projects-backup.mjs";
+import {FLAT_CMD,decodeFlatProject,flatProjectsBackup,captureFlatProjects,restoreFlatProjects,placeFlatProject,flatProjectCollection,importFlatProjectCollection,stageFlatProjectChanges,applyFlatProjectChanges} from "../web/flat-projects-backup.mjs";
 const raw=new Uint8Array(1860);
 raw.set([70,80,67,49,1,26,4,0]);raw.fill(255,8,14);raw.set([84,69,83,84],14);raw[26]=127;raw[27]=6;
 const covered=new Uint8Array(raw.length-4);covered.set(raw.slice(0,28));covered.set(raw.slice(32),28);
@@ -27,3 +27,19 @@ await restoreFlatProjects(request,file);assert.equal(writes,1);
 await assert.rejects(restoreFlatProjects(request,{...file,projects:Array(27).fill([])}));
 assert.equal(writes,1);
 console.log("PASS: flat browser archive geometry, CRC, chunked restore, read-back verification, unchanged-slot skip");
+
+const moved=placeFlatProject(raw,0,"RENAMED");
+assert.equal(decodeFlatProject(moved,0).name,"RENAMED");
+assert.deepEqual(moved.slice(32),Array.from(raw.slice(32)));
+assert.equal(flatProjectCollection([raw,placeFlatProject(raw,0)]).entries.length,1);
+assert.equal(importFlatProjectCollection(file).entries.length,1);
+assert.throws(()=>placeFlatProject(raw,27),/destination/);
+assert.throws(()=>placeFlatProject(raw,0,"INVALID LONG NAME"),/printable/);
+const staged=stageFlatProjectChanges(file,[{slot:0,record:raw},{slot:26,record:null}]);
+assert.equal(decodeFlatProject(staged.projects[0],0).name,"TEST");
+assert.equal(staged.projects[26],null);
+assert.deepEqual(await applyFlatProjectChanges(request,file,[{slot:0,record:raw},{slot:26,record:null}]),staged);
+const oldWrites=writes;
+await assert.rejects(applyFlatProjectChanges(request,file,[{slot:1,record:raw}]),/changed since/);
+assert.equal(writes,oldWrites);
+console.log("PASS: rename/rebase preserves sound data, offline deduplication, selective staged writes and stale-device protection");

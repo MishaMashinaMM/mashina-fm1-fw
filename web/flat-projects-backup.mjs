@@ -21,6 +21,19 @@ export function decodeFlatProject(input,slot){
     const tracks=Array.from({length:6},(_,k)=>({name:readName(34+k*304),source:sources[k]}));
     return {slot:b[5],name:readName(14),tracks,recordBytes:Array.from(b)};
 }
+/* Only slot identity/name and checksum change. Embedded sounds stay byte exact. */
+export function placeFlatProject(raw,slot,name){
+    const p=decodeFlatProject(raw);
+    check(Number.isInteger(slot)&&slot>=0&&slot<27,"Invalid project destination");
+    const b=Uint8Array.from(p.recordBytes);b[5]=slot;
+    if(name!==undefined){
+        check(typeof name==="string"&&/^[\x20-\x7e]{1,12}$/.test(name),"Use 1–12 printable ASCII characters");
+        b.fill(0,14,26);b.set(Array.from(name,c=>c.charCodeAt(0)),14);
+    }
+    const covered=new Uint8Array(b.length-4);covered.set(b.slice(0,28));covered.set(b.slice(32),28);
+    new DataView(b.buffer).setUint32(28,bkCrc(covered),true);
+    return decodeFlatProject(b,slot).recordBytes;
+}
 export function flatProjectsBackup(projects){
     check(Array.isArray(projects)&&projects.length===27,"Expected 27 project positions");
     return {format:"mashina-flat-projects",version:1,projects:projects.map((p,i)=>p===null?null:decodeFlatProject(p,i).recordBytes)};
@@ -53,6 +66,8 @@ export async function captureFlatProjects(request,progress=()=>{}){
         check(bkCrc(data)===crc,"Project changed or was damaged during backup");
         projects.push(decodeFlatProject(data,slot).recordBytes);progress(slot+1,27);
     }
+    const after=await flatProjectManifest(request);
+    check(JSON.stringify(after.objects)===JSON.stringify(objects),"Project bank changed during backup; refresh");
     return flatProjectsBackup(projects);
 }
 export async function writeFlatProject(request,slot,raw){
@@ -82,4 +97,33 @@ export async function restoreFlatProjects(request,file,progress=()=>{}){
     const actual=await captureFlatProjects(request);
     check(JSON.stringify(actual.projects)===JSON.stringify(projects),"Restore verification failed; retain the offline backup");
     return actual;
+}
+
+export function flatProjectCollection(entries){
+    check(Array.isArray(entries),"Invalid project collection");
+    const unique=new Map();
+    for(const entry of entries){
+        const record=placeFlatProject(entry?.recordBytes??entry,0);
+        unique.set(JSON.stringify(record),record);
+    }
+    return {format:"mashina-flat-project-collection",version:1,entries:[...unique.values()]};
+}
+export function importFlatProjectCollection(file){
+    if(file?.format==="mashina-flat-projects")return flatProjectCollection(readFlatProjects(file).projects.filter(Boolean));
+    check(file?.format==="mashina-flat-project-collection"&&file.version===1,"Unsupported project collection (legacy A–D archives are incompatible)");
+    return flatProjectCollection(file.entries);
+}
+export function stageFlatProjectChanges(base,changes){
+    const projects=readFlatProjects(base).projects.slice(),seen=new Set();
+    for(const {slot,record} of changes){
+        check(Number.isInteger(slot)&&slot>=0&&slot<27&&!seen.has(slot),"Duplicate or invalid project destination");
+        seen.add(slot);projects[slot]=record===null?null:placeFlatProject(record,slot);
+    }
+    return flatProjectsBackup(projects);
+}
+export async function applyFlatProjectChanges(request,base,changes,progress=()=>{}){
+    const expected=stageFlatProjectChanges(base,changes);
+    const fresh=await captureFlatProjects(request);
+    check(JSON.stringify(fresh)===JSON.stringify(readFlatProjects(base)),"Device changed since last inspection; refresh before writing");
+    return restoreFlatProjects(request,expected,progress);
 }
