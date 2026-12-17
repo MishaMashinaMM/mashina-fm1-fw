@@ -45,6 +45,7 @@ static void fixture(void)
     }
 }
 static void checksum(uint8_t *b,uint32_t n){mpr_u32(b+28,fpc_crc(b,n));}
+#ifndef FLAT_PROJECT_IO_FIXTURE
 int main(void)
 {
     int bad=0,ok=1;
@@ -93,3 +94,5 @@ int main(void)
     printf("FPC %s: full fixture %u bytes; hard maximum %u / 3840 bytes\n",bad?"FAIL":"PASS",n,FPC_MAX);
     return !!bad;
 }
+
+#endif

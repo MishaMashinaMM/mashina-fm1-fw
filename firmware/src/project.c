@@ -218,6 +218,12 @@ _Static_assert(sizeof(dx_lane_t[8]) == 88u && PROJ_DX_OFF == 3216u, "the kit's p
 #include "project_refs_store.c"
 #undef MASHINA_MPRS_IN_POOL
 #include "project_refs_hw.c"
+/* Compile the flat transaction backend alongside the old implementation.
+ * Do not mount or write it until the layout cutover is complete. */
+#include "flat_project_codec.c"
+#include "flat_project_store.c"
+#include "flat_project_hw.c"
+#include "flat_project_io.c"
 #endif
 #define PROJ_GX_OFF (PROJ_PFX_OFF + 37u)        /* (FUNB) after the lane, its tracks and the macros: 1, then the globals */
 #define G_GX_END G_SLMODE                       /* (0.6.3: the SLICER's globals after them, in their own block) */
