@@ -13,6 +13,7 @@
  * = unlocked. Live enforces ANIMATION OFF (2) and LARGE ON (32) on import/export; all other flag bits remain as saved. */
 #include "midi_rx.h"
 #include "audio_output.h"
+#include "master_leveler.h"
 
 typedef struct {
     uint32_t magic, palette, lowcut, zoom;
@@ -57,7 +58,9 @@ static int settings_import(persist_t *p, int n)
             p->midi_rx[i] = (uint8_t)(i + 1u);
         midi_rx[i] = p->midi_rx[i];
     }
-    memset(p->rx_reserved, 0, sizeof p->rx_reserved);
+    master_leveler = leveler_from_stored(current || old5 ? p->rx_reserved[0] : 0u);
+    p->rx_reserved[0] = leveler_to_stored(master_leveler);
+    p->rx_reserved[1] = 0;
 #ifdef FELUCCA_MIDI_LEARN
     /* Old settings kept ten entries in reserved favorites row.
      * PER6 adds the other 22; a PER5 import must not read beyond its length. */
@@ -132,6 +135,7 @@ static void settings_jiant_once(persist_t *p)
 static void settings_fresh(void)
 {
     audio_out_mono = 0;
+    master_leveler = LEVELER_FULL;
     for (uint32_t i = 0; i < 6u; i++) midi_rx[i] = (uint8_t)(i + 1u);
 #ifdef FELUCCA_MIDI_LEARN
     memset(ml_table, 0, sizeof ml_table);
@@ -150,7 +154,8 @@ static void settings_export(persist_t *p)
 {
     p->magic = PERSIST_MAGIC;
     for (uint32_t i = 0; i < 6u; i++) p->midi_rx[i] = (uint8_t)midi_rx_channel(i);
-    memset(p->rx_reserved, 0, sizeof p->rx_reserved);
+    p->rx_reserved[0] = leveler_to_stored(master_leveler);
+    p->rx_reserved[1] = 0;
 #ifdef FELUCCA_MIDI_LEARN
     memcpy(p->ml_extra, ml_table + 3u * ML_OLD_N, sizeof p->ml_extra);
 #endif

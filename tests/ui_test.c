@@ -2456,7 +2456,7 @@ static int test_menu_tabs(void)
               str_eq(menu_short(MI_PANEL), "CALIB") && str_eq(menu_short(MI_CLOCK), "CPU MHZ") &&
               str_eq(menu_short(MI_SERIAL), "USB AUD");
     }
-    bad += check("Live MENU: 21 active options on six pages, five legacy editor tabs; metronome and RX rows hidden",
+    bad += check("Live MENU: 22 active options on six pages, five legacy editor tabs; metronome and RX rows hidden",
                  ok && n == MP_COUNT && MP_COUNT == 6u && MTAB_COUNT == 5u &&
                  str_eq(MTAB_NAME[0], "SCREEN") && str_eq(MTAB_NAME[MTAB_SYSTEM], "SYSTEM") &&
                  mtab_pages(MTAB_SCREEN) == 1u && mtab_pages(MTAB_AUDIO) == 1u &&
@@ -2466,7 +2466,7 @@ static int test_menu_tabs(void)
                  mi_tab(MI_LCLEAR) == MTAB_MIDI && mi_tab(MI_SERIAL) == MTAB_USB &&
                  mi_tab(MI_USB) == MTAB_USB && mi_tab(MI_CLICK) == MTAB_AUDIO &&
                  mi_tab(MI_CPU) == MTAB_SYSTEM && mi_tab(MI_CLOCK) == MTAB_SYSTEM &&
-                 mi_tab(MI_BPMLOCK) == MTAB_AUDIO && mi_tab(MI_SCLLED) == MTAB_SCREEN &&
+                 mi_tab(MI_BPMLOCK) == MTAB_MIDI && mi_tab(MI_LEVELER) == MTAB_AUDIO && mi_tab(MI_SCLLED) == MTAB_SCREEN &&
                  mi_tab(MI_PANEL) == MTAB_SYSTEM);
     {   /* (0.9.12) CPU CORES, CPU CLOCK (cpu_safe.c): values of their own, set through menu_put (the editor's MENU_SET too),
          * from the next start */
@@ -2683,7 +2683,7 @@ static int test_menu_tabs(void)
     turn(EN_SELECT, 1); frame();
     ok &= lz_crumb_is("MENU \xB7 SYSTEM") && lz_count_is("6/6");
     menu_close();
-    bad += check("Live MENU: five tabs, six pages, current breadcrumb and knob values", ok && MI_COUNT == 35u);
+    bad += check("Live MENU: five tabs, six pages, current breadcrumb and knob values", ok && MI_COUNT == 36u);
     return bad;
 }
 

@@ -7,6 +7,7 @@
  * at the full rate while TIME fits, at half or a quarter of it for times up to twice / four times as long (dly_lo):
  * the longest at full rate (DLY_LEN - DLY_EDGE) / FS, the longest of all four times that */
 #include "prof.c"                         /* (0.9.14) MENU > ABOUT > PROFILE's measurements */
+#include "master_leveler.h"
 #include "track_eq_dsp.c"                /* shared three-band EQ; synth-only build filters the final stereo mix */
 static eq_dsp_t global_eq_state;
 static uint16_t global_eq_tail;         /* allow the low shelf's state to decay after the last note */
@@ -432,6 +433,19 @@ static __attribute__((noinline)) void lev_block(uint32_t n)
 {
     uint32_t i;
     int32_t pk = 0, g1;
+    const uint8_t mode = master_leveler;
+    if (mode == LEVELER_OFF) {
+        /* Drop detector history; glide to unity on the audio owner. No
+         * peak scan or square root once bypassed. Land exactly at unity. */
+        lev_env = 0;
+        int32_t d = 32768 - lev_g;
+        int32_t step = d / 32;
+        if (d && !step) step = d;
+        lev_cur = lev_g;
+        lev_dg = step / (int32_t)n;
+        lev_g += step;
+        return;
+    }
     for (i = 0; i < n; i++) {
         int32_t l = mix_l[i] + wet[i], r = mix_r[i] + wet[i];
         l = l < 0 ? -l : l;
@@ -453,6 +467,8 @@ static __attribute__((noinline)) void lev_block(uint32_t n)
             b >>= 2;
         }
         g1 = clamp((int32_t)rt << 5, 11500, 65536);     /* Q15: x0.35 .. x2 */
+        if (mode == LEVELER_LITE)
+            g1 = clamp(32768 + (g1 - 32768) / 2, 23198, 41252); /* -3 / +2 dB */
     }
     g1 = lev_g + ((g1 - lev_g) >> (lev_env > LEV_GATE && pk > LEV_GATE ? 8 : 5));   /* (smoothed: ~190 ms; gated, under -38 dB: ~25 ms
                                                          * back to unity, no gain left on a tail's offset) */
@@ -2841,7 +2857,8 @@ static __attribute__((noinline)) int master_rest(uint32_t n)
 #if MASHINA_SYNTH_ONLY
         global_eq_tail ||
 #endif
-        dc_l || dc_r || (lev_env >> 11) || ((32768 - lev_g) >> 5) || lev_dg || lim_env > LIM_T || song.g[G_DJF] ||
+        dc_l || dc_r || (lev_env >> 11) || ((32768 - lev_g) >> 5) || lev_dg ||
+        (master_leveler == LEVELER_OFF && lev_g != 32768) || lim_env > LIM_T || song.g[G_DJF] ||
         djf.mode)
         return 0;
     if (fx_lowcut)                                      /* (SPEAKER EQ LOWCUT / BASS+: their states can settle off 0, */

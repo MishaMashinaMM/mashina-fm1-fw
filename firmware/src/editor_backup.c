@@ -218,7 +218,8 @@ static uint32_t ed_bk_commit(void)
         for (uint32_t i = 0; i < 6u; i++)
             if (old4 || p->midi_rx[i] < 1u || p->midi_rx[i] > 16u)
                 p->midi_rx[i] = (uint8_t)(i + 1u);
-        memset(p->rx_reserved, 0, sizeof p->rx_reserved);
+        p->rx_reserved[0] = leveler_to_stored(leveler_from_stored(old4 ? 0u : p->rx_reserved[0]));
+        p->rx_reserved[1] = 0;
         /* Normalize the staged record before its single write, without changing live state
          * until the write succeeds. Keep the historical layout and every unrelated byte. */
         p->palette = palette_to_stored(UI_JIANT_INDEX);

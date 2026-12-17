@@ -78,6 +78,21 @@ int main(void)
         p = original; assert(settings_import(&p, sizeof p) == 1);
     }
 #endif
+    {   /* Tagged reserved byte: preserve PER6 size and legacy defaults. */
+        persist_t q = original;
+        assert(settings_import(&q, sizeof q) && master_leveler == LEVELER_FULL);
+        for (uint32_t m=0; m<3u; m++) {
+            master_leveler = (uint8_t)m;
+            settings_export(&q);
+            master_leveler = LEVELER_FULL;
+            assert(settings_import(&q, sizeof q) && master_leveler == m);
+        }
+        q.rx_reserved[0] = 0xff;
+        assert(settings_import(&q, sizeof q) && master_leveler == LEVELER_FULL && !q.rx_reserved[0]);
+        settings_fresh();
+        assert(master_leveler == LEVELER_FULL);
+        p = original; assert(settings_import(&p, sizeof p) == 1);
+    }
     settings.lowcut = 0;
     settings_export(&p);
     assert(!p.lowcut && p.bold == 1 && p.favorites.user == (1u << 31));   /* bold: kept as saved */
