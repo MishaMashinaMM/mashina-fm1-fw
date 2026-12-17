@@ -15,7 +15,9 @@ int main(void)
         trk[k].user=0;trk[k].p[P_ATK]=(int16_t)(20u+k);
     }
     song.sel=0;clean_layout_normal_writes=1;
-    bad+=check("format commits FPS ownership, not MPR1",!clean_layout_initialize()&&!fpt_mount_owned());
+    bad+=check("format commits FPS ownership, not MPR1",!clean_layout_initialize()&&!fpl_layout_owned());
+    bad+=check("redundant witness is in retired index sectors",fpl_owner_probe()==FPT_OK &&
+        fpl_owner_address(0)==0xD8000u && fpl_owner_address(1)==0xD9000u);
     char name[13];
     bad+=check("blank layout exposes no stored projects",!project_used(0)&&!project_used(26));
     TSEL->p[P_ATK]=31;bad+=check("ordinary project save 01",!project_save_as(0,"FIRST"));
@@ -154,5 +156,27 @@ int main(void)
     ui_prefs|=PREF_RESTORE_ON;trk[0].p[P_ATK]=12;
     bad+=check("detached live state restored after boot",autosave_boot(1)&&proj_cur==PROJ_NO_SLOT&&trk[0].p[P_ATK]==83);
     project_load(1);bad+=check("live backup restore did not touch stored project",trk[0].p[P_ATK]==51);
+    /* Corrupt one independent witness: the other still proves ownership.
+     * Destroy every project header: a previously initialized device must
+     * not automatically erase anything, including USER/auxiliary data. */
+    uint32_t owner_a=fpl_owner_address(0),owner_b=fpl_owner_address(1);
+    nor[owner_a]^=1u;
+    bad+=check("one damaged ownership witness leaves layout readable",fpl_layout_owned()==FPT_OK);
+    for(uint32_t i=0;i<FPS_SECTORS;i++)memset(nor+fps_address(i),0,32u);
+    before=erases;uint32_t writes_before=writes;
+    bad+=check("corrupt pool never authorizes a clean format",
+        fpl_layout_owned()==FPT_IO && clean_layout_initialize()!=0 &&
+        erases==before && writes==writes_before && !fps_dir.ready);
+    nor[owner_b]^=1u;
+    bad+=check("two damaged witnesses still fail closed",
+        fpl_layout_owned()==FPT_IO && clean_layout_initialize()!=0 &&
+        erases==before && writes==writes_before);
+    /* Interrupted initial commit: even with neither witness written, FPS
+     * magic from an incomplete header blocks a new destructive format. */
+    memset(nor+owner_a,255,4096);memset(nor+owner_b,255,4096);
+    uint32_t torn_magic=FPS_MAGIC|0xFF000000u;
+    memcpy(nor+FPS_BASE,&torn_magic,sizeof torn_magic);
+    bad+=check("torn FPS header blocks format without witness",
+        fpl_layout_owned()==FPT_IO && clean_layout_initialize()!=0 && erases==before);
     return !!bad;
 }

@@ -239,6 +239,83 @@ static int clean_public_readable(uint32_t address)
     return 1;
 }
 #endif
+#if MASHINA_FLAT_PROJECTS
+/* Independent, redundant ownership witness in the retired song-index pair.
+ * Neither project rotation nor any normal st_save may erase these sectors.
+ * The witness is written ONLY after the entire clean layout and initial FPS
+ * tombstone have committed. Damage to the project pool must not turn into
+ * authorization to erase USER presets, settings or the remaining projects. */
+#define FPL_OWNER_MAGIC 0x314F5046u /* FPO1 */
+typedef struct {
+    uint32_t magic, inverse, base, end, slots, version, reserved, crc;
+} fpl_owner_t;
+_Static_assert(sizeof(fpl_owner_t)==32u,"flat ownership witness ABI");
+static uint32_t fpl_owner_address(uint32_t copy)
+{
+    return st_sector(OBJ_SONGIDX,copy);
+}
+static void fpl_owner_record(fpl_owner_t *h)
+{
+    h->magic=FPL_OWNER_MAGIC;h->inverse=~FPL_OWNER_MAGIC;
+    h->base=FPS_BASE;h->end=FPS_END;h->slots=FLAT_PROJECT_COUNT;
+    h->version=1u;h->reserved=0u;
+    h->crc=st_crc32(h,sizeof *h-4u);
+}
+/* Recognize even partly programmed magic (NOR can only clear bits).
+ * All-ones is blank, not a witness. A damaged magic may still retain the
+ * inverse or the remaining fields. Conservative false positives lock
+ * writes rather than risk erasing somebody's saved data. */
+static int fpl_magic_possible(uint32_t word,uint32_t magic)
+{
+    return word!=0xFFFFFFFFu && (word&magic)==magic;
+}
+static int fpl_owner_probe(void)
+{
+    fpl_owner_t expected,h;
+    int valid=0,suspect=0;
+    fpl_owner_record(&expected);
+    for(uint32_t copy=0;copy<2u;copy++){
+        if(fpl_owner_address(copy)!=0xD8000u+copy*4096u ||
+           st_read(fpl_owner_address(copy),&h,sizeof h))return FPT_IO;
+        if(!memcmp(&h,&expected,sizeof h))valid=1;
+        else if(fpl_magic_possible(h.magic,FPL_OWNER_MAGIC) ||
+                fpl_magic_possible(h.inverse,~FPL_OWNER_MAGIC) ||
+                (h.base==FPS_BASE && h.end==FPS_END &&
+                 h.slots==FLAT_PROJECT_COUNT && h.version==1u))suspect=1;
+    }
+    if(valid)return FPT_OK;
+    return suspect?FPT_IO:FPT_INVALID;
+}
+static int fpl_layout_owned(void)
+{
+    int owner=fpl_owner_probe();
+    int pool=fpt_mount_owned();
+    if(owner==FPT_OK && pool==FPT_OK)return FPT_OK;
+    fps_dir.ready=0;
+    if(owner!=FPT_INVALID || pool!=FPT_INVALID)return FPT_IO;
+    /* A torn initial header or a record with damaged payload/CRC is not
+     * an old layout. Look for FPS magic independently of its CRC. */
+    for(uint32_t i=0;i<FPS_SECTORS;i++){
+        uint32_t magic;
+        if(fps_read(fps_address(i),&magic,sizeof magic))return FPT_IO;
+        if(fpl_magic_possible(magic,FPS_MAGIC))return FPT_IO;
+    }
+    return FPT_INVALID; /* no evidence of an existing flat layout */
+}
+static int fpl_owner_commit(void)
+{
+    fpl_owner_t expected,verify;
+    fpl_owner_record(&expected);
+    for(uint32_t copy=0;copy<2u;copy++){
+        uint32_t off=fpl_owner_address(copy);
+        if(off!=0xD8000u+copy*4096u || !clean_aux_erased_sector(2u+copy) ||
+           st_prog(off,&expected,sizeof expected) ||
+           st_read(off,&verify,sizeof verify) ||
+           memcmp(&verify,&expected,sizeof verify))return FPT_IO;
+    }
+    return fpl_layout_owned();
+}
+#endif
 static int clean_layout_preflight(void)
 {
 #if FELUCCA_CLEAN_INSTALL_LAYOUT
@@ -253,7 +330,7 @@ static int clean_layout_preflight(void)
        MPRS_BASE+MPRS_BANKS*2u*MPRS_SECTOR!=LIB_BASE || LIB_BASE!=0xC0000u)return 2;
 #if FELUCCA_PUBLIC_LAYOUT
 #if MASHINA_FLAT_PROJECTS
-    int owned=fpt_mount_owned();
+    int owned=fpl_layout_owned();
     if(owned==FPT_OK)return 1;
     if(owned!=FPT_INVALID)return 2;
 #else
@@ -273,7 +350,7 @@ static int clean_layout_preflight(void)
     return 0;
 #else
 #if MASHINA_FLAT_PROJECTS
-    int owned=fpt_mount_owned();
+    int owned=fpl_layout_owned();
     if(owned==FPT_OK)return 1;
     if(owned!=FPT_INVALID)return 2;
 #endif
@@ -345,7 +422,7 @@ static int clean_layout_initialize(void)
      * If the final commit is interrupted, reject unknown partial data and
      * require explicit recovery rather than silently erasing it. */
 #if MASHINA_FLAT_PROJECTS
-    if(fpt_initialize_blank())return 2;
+    if(fpt_initialize_blank() || fpl_owner_commit())return 2;
 #else
     memset(proj_wire_u.raw,0,MPR_MAX_RECORD);
     if(mprs_save(0u,proj_wire_u.raw))return 2;
@@ -369,13 +446,13 @@ static int clean_layout_boot(uint8_t *writes)
 {
     *writes=0u;
 #if MASHINA_FLAT_PROJECTS
-    int owned=fpt_mount_owned();
+    int owned=fpl_layout_owned();
     if(owned==FPT_OK){*writes=1u;return 0;}
     if(owned!=FPT_INVALID)return 2; /* never format after an I/O failure */
     *writes=1u;
     int rc=clean_layout_initialize();
     *writes=0u;
-    if(rc || fpt_mount_owned())return 2;
+    if(rc || fpl_layout_owned())return 2;
 #else
     mprs_head_t marker;
     if(mprs_valid(0u,0u,&marker)||mprs_valid(0u,1u,&marker)){

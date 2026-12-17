@@ -3344,7 +3344,8 @@ static void persist_boot(void)                    /* before settings_init / pane
 #if FELUCCA_LIB96 && FELUCCA_PUBLIC_LAYOUT
     if(clean_layout_boot(&clean_layout_normal_writes)){
         /* No partial or incompatible state is loaded after a failed init.
-         * Reboot retries; the normal update service remains accessible. */
+         * Flat ownership failures are fail-closed: reboot must not erase
+         * an already initialized layout. Update service remains accessible. */
         flash_ok=0;
         settings_fresh();
         return;
