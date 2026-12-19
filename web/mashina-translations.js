@@ -15,11 +15,11 @@
     "editor": "Web editor",
     "editorDesc": "Edit sounds live over USB MIDI.",
     "webLibrary": "Web Library",
-    "webLibraryDesc": "32 USER + 96 LIBRARY presets, eight A–D projects, drag-and-drop collections and complete performance backups.",
+    "webLibraryDesc": "32 USER presets, 96 factory sounds, 27 independent projects and complete device backups.",
     "manual": "User manual",
     "manualDesc": "Complete instructions, sound parameters and MIDI controls.",
     "presetsTitle": "Factory presets inspired by history",
-    "presets": "32 USER and 96 replaceable LIBRARY positions; 96 melodic factory sounds.",
+    "presets": "32 writable USER and 96 read-only factory LIBRARY presets.",
     "features": "MASHINA performance features",
     "midiTitle": "Six MIDI-routed tracks",
     "midi": "Each track has its own MIDI receive channel, volume and pan. Share a channel to layer sounds or use separate channels for different controllers. Connect up to two compatible Bluetooth MIDI controllers directly to FM1. Both are remembered and reconnect independently.",
@@ -39,7 +39,7 @@
     "credit": "MASHINA by Misha Mashina, based on JIANT by Juan Jiant and Felucca. GPL-3.0-only.",
     "source": "Source and licenses",
     "projectTitle": "Projects and live recall",
-    "project": "Eight projects, four A–D sections each: shared numbered sound references and independent performance settings. RESTORE LAST remembers eligible performance adjustments after idle time."
+    "project": "27 independent projects store all six sounds and performance settings. Hold REC, then press a key to recall a project. RESTORE LAST remembers unsaved performance changes after idle."
   },
   "es": {
     "polyTitle": "Polifonía dinámica",
@@ -54,11 +54,11 @@
     "editor": "Editor web",
     "editorDesc": "Editá sonidos en vivo por USB MIDI.",
     "webLibrary": "Biblioteca web",
-    "webLibraryDesc": "32 USER + 96 LIBRARY, ocho proyectos A–D, colecciones por arrastrar y soltar y respaldos completos.",
+    "webLibraryDesc": "32 USER, 96 sonidos de fábrica, 27 proyectos independientes y copias completas.",
     "manual": "Manual de usuario",
     "manualDesc": "Instrucciones, parámetros de sonido y controles MIDI.",
     "presetsTitle": "Presets de fábrica inspirados en la historia",
-    "presets": "32 USER y 96 LIBRARY reemplazables; 96 sonidos melódicos de fábrica.",
+    "presets": "32 USER editables y 96 LIBRARY de fábrica de solo lectura.",
     "features": "Funciones de interpretación de MASHINA",
     "midiTitle": "Seis pistas MIDI independientes",
     "midi": "Cada pista tiene su propio canal MIDI, volumen y panorama. Compartí un canal para superponer sonidos o usá varios para otros controladores. Conectá hasta dos controladores MIDI Bluetooth compatibles directamente al FM1. Se recuerdan y se reconectan de forma independiente.",
@@ -78,7 +78,7 @@
     "credit": "MASHINA de Misha Mashina, basada en JIANT de Juan Jiant y Felucca. GPL-3.0-only.",
     "source": "Código fuente y licencias",
     "projectTitle": "Proyectos y acceso rápido",
-    "project": "Ocho proyectos, cuatro secciones A–D con referencias a sonidos y ajustes independientes. RESTORE LAST recuerda los ajustes de interpretación guardables tras un período de reposo."
+    "project": "27 proyectos independientes guardan los seis sonidos y los ajustes. Mantené REC y pulsá una tecla para recuperar un proyecto. RESTORE LAST recuerda cambios sin guardar tras un período de reposo."
   },
   "ja": {
     "polyTitle": "動的なポリフォニー",
@@ -93,11 +93,11 @@
     "editor": "ウェブエディター",
     "editorDesc": "USB MIDI で音色をリアルタイム編集します。",
     "webLibrary": "ウェブライブラリ",
-    "webLibraryDesc": "32 USER + 96 LIBRARY、8 プロジェクト A–D、ドラッグ＆ドロップ、完全バックアップ。",
+    "webLibraryDesc": "32 USER、96 ファクトリー音色、27 独立プロジェクト、完全バックアップ。",
     "manual": "ユーザーマニュアル",
     "manualDesc": "操作方法、音色パラメーター、MIDI操作。",
     "presetsTitle": "歴史に由来するファクトリープリセット",
-    "presets": "32 USERと96 LIBRARY。96のメロディー音色。",
+    "presets": "32 USER（書き込み可）と96 LIBRARY（読み取り専用）。",
     "features": "MASHINA の演奏機能",
     "midiTitle": "6 つの MIDI トラック",
     "midi": "各トラックに受信 MIDI チャンネル、音量、パンを設定。チャンネルを共有するとレイヤー演奏ができます。 対応する Bluetooth MIDI コントローラーを最大2台まで FM1 に直接接続できます。両方の接続先を記憶し、それぞれ自動再接続します。",
@@ -117,7 +117,7 @@
     "credit": "Misha Mashina による MASHINA。Juan Jiant の JIANT と Felucca を基にしています。GPL-3.0-only。",
     "source": "ソースとライセンス",
     "projectTitle": "プロジェクトとライブ呼び出し",
-    "project": "8 プロジェクト各 A–D、音色番号を共有し独立した演奏設定を保存。 RESTORE LAST は待機中に保存可能な演奏設定を記憶します。"
+    "project": "27 の独立プロジェクトに6音色と演奏設定を保存します。REC を長押しして鍵盤で呼び出します。RESTORE LAST は待機後に未保存の変更も記憶します。"
   },
   "ru": {
     "polyTitle": "Динамическая полифония",
@@ -132,11 +132,11 @@
     "editor": "Веб-редактор",
     "editorDesc": "Редактируйте звуки в реальном времени по USB MIDI.",
     "webLibrary": "Веб-библиотека",
-    "webLibraryDesc": "32 USER + 96 LIBRARY, восемь проектов A–D, перетаскивание коллекций и полные резервные копии.",
+    "webLibraryDesc": "32 USER, 96 заводских звуков, 27 независимых проектов и полные резервные копии.",
     "manual": "Руководство пользователя",
     "manualDesc": "Инструкции, параметры звука и управление MIDI.",
     "presetsTitle": "Заводские пресеты, вдохновлённые историей",
-    "presets": "32 USER и 96 заменяемых LIBRARY; 96 мелодических звуков.",
+    "presets": "32 редактируемых USER и 96 заводских LIBRARY только для чтения.",
     "features": "Возможности MASHINA для выступлений",
     "midiTitle": "Шесть независимых MIDI-дорожек",
     "midi": "У каждой дорожки свой входной MIDI-канал, громкость и панорама. Общий канал позволяет накладывать звуки. Подключайте к FM1 до двух совместимых Bluetooth MIDI-контроллеров напрямую. Устройства запоминаются и восстанавливают соединение независимо.",
@@ -156,7 +156,7 @@
     "credit": "MASHINA — работа Misha Mashina на основе JIANT от Juan Jiant и Felucca. GPL-3.0-only.",
     "source": "Исходный код и лицензии",
     "projectTitle": "Проекты и быстрый вызов",
-    "project": "Восемь проектов по четыре секции A–D с общими ссылками на звуки и независимыми настройками. RESTORE LAST запоминает доступные настройки исполнения после периода покоя."
+    "project": "27 независимых проектов содержат все шесть звуков и настройки. Удерживайте REC, затем нажмите клавишу для вызова проекта. RESTORE LAST запоминает несохранённые изменения после простоя."
   },
   "sr": {
     "polyTitle": "Динамичка полифонија",
@@ -171,11 +171,11 @@
     "editor": "Веб-едитор",
     "editorDesc": "Мењајте звукове уживо преко USB MIDI везе.",
     "webLibrary": "Веб библиотека",
-    "webLibraryDesc": "32 USER + 96 LIBRARY, осам A–D пројеката, превлачење колекција и комплетне резервне копије.",
+    "webLibraryDesc": "32 USER пресета, 96 фабричких звукова, 27 независних пројеката и комплетне резервне копије.",
     "manual": "Корисничко упутство",
     "manualDesc": "Упутство, параметри звука и MIDI команде.",
     "presetsTitle": "Фабрички пресети инспирисани историјом",
-    "presets": "32 USER и 96 заменљивих LIBRARY позиција; 96 мелодијских звукова.",
+    "presets": "32 USER пресета за упис и 96 фабричких LIBRARY пресета само за читање.",
     "features": "MASHINA функције за наступ уживо",
     "midiTitle": "Шест независних MIDI трака",
     "midi": "Свака трака има свој MIDI пријемни канал, јачину и панораму. Исти канал омогућава слојевито свирање. Повежите до два компатибилна Bluetooth MIDI контролера директно са FM1. Оба се памте и поново повезују независно.",
@@ -195,7 +195,7 @@
     "credit": "MASHINA је рад Мише Машине, заснован на JIANT фирмверу Хуана Џијанта и Felucca. GPL-3.0-only.",
     "source": "Изворни код и лиценце",
     "projectTitle": "Пројекти и брзо позивање",
-    "project": "Осам пројеката са по четири A–D секције, заједничким референцама и независним подешавањима. RESTORE LAST памти подешавања наступа која могу да се сачувају после мировања."
+    "project": "27 независних пројеката чува свих шест звукова и подешавања. Држите REC, затим притисните дирку за учитавање пројекта. RESTORE LAST памти несачуване измене после мировања."
   },
   "hi": {
     "polyTitle": "डायनैमिक पॉलीफोनी",
@@ -210,11 +210,11 @@
     "editor": "वेब एडिटर",
     "editorDesc": "USB MIDI से लाइव ध्वनि संपादित करें।",
     "webLibrary": "वेब लाइब्रेरी",
-    "webLibraryDesc": "32 USER + 96 LIBRARY, आठ A–D प्रोजेक्ट, ड्रैग-ड्रॉप संग्रह और पूर्ण बैकअप।",
+    "webLibraryDesc": "32 USER प्रीसेट, 96 फ़ैक्टरी ध्वनियाँ, 27 स्वतंत्र प्रोजेक्ट और पूर्ण बैकअप।",
     "manual": "उपयोगकर्ता मार्गदर्शिका",
     "manualDesc": "निर्देश, साउंड पैरामीटर और MIDI नियंत्रण।",
     "presetsTitle": "इतिहास से प्रेरित फ़ैक्टरी प्रीसेट",
-    "presets": "32 USER और 96 बदलने योग्य LIBRARY; 96 मेलोडिक फ़ैक्टरी ध्वनियाँ।",
+    "presets": "32 लिखने योग्य USER और 96 केवल पढ़ने योग्य फ़ैक्टरी LIBRARY प्रीसेट।",
     "features": "MASHINA की लाइव प्रदर्शन सुविधाएँ",
     "midiTitle": "छह स्वतंत्र MIDI ट्रैक",
     "midi": "हर ट्रैक का अपना MIDI रिसीव चैनल, वॉल्यूम और पैन है। ध्वनियों की परत बनाने के लिए एक चैनल साझा करें। FM1 से सीधे दो तक संगत Bluetooth MIDI कंट्रोलर जोड़ें। दोनों याद रहते हैं और स्वतंत्र रूप से फिर जुड़ते हैं।",
@@ -234,7 +234,7 @@
     "credit": "MASHINA को Misha Mashina ने Juan Jiant के JIANT और Felucca के आधार पर बनाया है। GPL-3.0-only।",
     "source": "स्रोत कोड और लाइसेंस",
     "projectTitle": "प्रोजेक्ट और लाइव रिकॉल",
-    "project": "आठ प्रोजेक्ट, प्रत्येक में चार A–D सेक्शन, साझा ध्वनि संदर्भ और स्वतंत्र प्रदर्शन सेटिंग। RESTORE LAST निष्क्रिय समय के बाद सहेजने योग्य प्रदर्शन सेटिंग याद रखता है।"
+    "project": "27 स्वतंत्र प्रोजेक्ट सभी छह ध्वनियाँ और प्रदर्शन सेटिंग सहेजते हैं। REC दबाकर रखें, फिर किसी कुंजी से प्रोजेक्ट बुलाएँ। RESTORE LAST निष्क्रिय समय के बाद असहेजे बदलाव याद रखता है।"
   }
 };
   const lang = window.MashinaLocale?.code || "en";

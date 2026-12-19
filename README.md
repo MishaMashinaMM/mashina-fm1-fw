@@ -21,13 +21,13 @@ Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan 
 | **Keyboard splits and velocity layers** | Independent note and velocity zones per track; fixed velocity OFF or 1–127, transpose ±36 semitones, fine tuning ±50 cents and note delay 0–50 ms. |
 | **Sound shaping** | Engine-specific EDIT, envelopes, LFO, modulation, scales, chords and arpeggios. |
 | **Effects and EQ** | Distortion, chorus, delay and reverb with independent global OFF / LITE / FULL quality settings and individual track sends. Three-band EQ shapes the complete mix, including effects; a master DJ Filter is available on MIXER. Track pan and stereo/mono analog output remain available. |
-| **Performance monitor** | Hold PLAY to view all six tracks, voice activity and CPU load. Select a track with ALGORITHM; turn K1 left for FULL or right for 22K when the track is silent. Available for all ten engines, including VOICE with WORDS. Use FULL for the original sound or 22K for more playing headroom and a potentially different tonal character. SAVE PROJECT stores these choices alongside FX quality, EQ, track count, mutes, levels and MIDI routing for each A–D section. |
+| **Performance monitor** | Hold PLAY to view all six tracks, voice activity and CPU load. Select a track with ALGORITHM; turn K1 left for FULL or right for 22K when the track is silent. Available for all ten engines, including VOICE with WORDS. Use FULL for the original sound or 22K for more playing headroom and a potentially different tonal character. SAVE PROJECT stores these choices alongside FX quality, EQ, track count, mutes, levels and MIDI routing for each project. |
 | **Master leveler** | Hold HOME → AUDIO → K4 LEVELER. OFF preserves natural playing dynamics, LITE gently balances loudness, FULL (default) retains the original automatic gain compensation. Peak protection remains active in all modes. |
 | **Hands-on MIDI control** | 32 project-specific CC macros, MIDI Learn, sound variation/reset and live channel switching for T1–T3. |
-| **128 replaceable presets** | 32 USER (001–032) and 96 LIBRARY (033–128), with a complete melodic factory bank. MIDI Program Change 0–127. |
-| **8 projects × 4 sections (A–D)** | Each section references up to six preset slots and saves its own mixer, MIDI routing, zones, tuning, CC macros, FX QUALITY, EQ, TRACKS (4/6), latched mutes and per-track FULL/22K modes. Recall A–D with REC + FX / SEL / ENV / LFO. |
-| **RESTORE LAST** | Resume your latest saved performance setup. Leave FM1 idle before powering off and save important sounds and projects explicitly. |
-| **Web Library** | Drag, multi-select, swap, rename and replace sounds and projects. Save collections or complete performance backups and restore them when needed. |
+| **128 preset positions** | 32 writable USER (001–032) and 96 read-only factory LIBRARY (033–128). MIDI Program Change 0–127. |
+| **27 independent projects** | Each includes all six sound snapshots and its own mixer, MIDI routing, zones, tuning, CC macros, FX QUALITY, EQ, TRACKS (4/6), latched mutes and per-track FULL/22K modes. Hold REC to enter Live Recall, then press one of the 27 keys. |
+| **RESTORE LAST** | ON resumes the last performance, including unsaved sound edits after idle; OFF starts at project 01 (factory startup if empty). Leave FM1 idle before powering off and save important projects explicitly. |
+| **Web Library** | Manage USER presets and 27 independent projects; browse factory sounds, stage changes, and export or restore collections and complete device backups. |
 | **Live interface** | High-contrast controls, bright active buttons and GLO + OCT− panic shortcut. USB MIDI identity: MASHINA. |
 
 MASHINA focuses on melodic synthesis rather than drum kits or song sequencing. For dedicated finger drumming, use [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw).
@@ -42,17 +42,17 @@ For consistent note dynamics when playing chords or layers, hold **HOME → AUDI
 
 ## Presets and projects
 
-The [Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/) lets you arrange the 32 USER and 96 LIBRARY sounds, import and export JSON collections, and manage eight projects with A–D sections. Many factory sounds are named after philosophers and thinkers.
+The [Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/) manages 32 editable USER presets, 96 read-only factory sounds and 27 independent projects. Many factory sounds are named after philosophers and thinkers.
 
-Each A–D section saves its own performance setup: preset references, track levels and pan, active track count (4/6), latched mutes and MIDI routing (GLO → MAP, including CC88–90 overrides), note/velocity zones, fixed velocity, transpose, fine tuning, note delay, CC macros, all four FX QUALITY settings (OFF / LITE / FULL), the three EQ gains and EQ ON/OFF, and each track's FULL/22K mode. LOAD and LIVE RECALL restore these settings together; momentary SOLO is not saved.
+Each project stores all six sounds, including edits, plus mixer, MIDI routing (including CC88–90 overrides), TRACKS (4/6), latched mutes, zones, velocity, tuning, delay, CC macros, FX QUALITY, EQ and per-track FULL/22K mode. Momentary SOLO is not saved.
 
-Projects reference numbered sound slots rather than embedding edited sounds. Save sound edits to USER before saving a project. Replacing a referenced slot changes the sound in every project that uses it.
+Saving a project never requires saving sound edits as a USER preset first. Changes to a preset do not alter a saved project; an asterisk identifies a sound differing from its source preset.
 
 ## Install or try in a browser
 
 Use the [FM1 web installer](https://mishamashinamm.github.io/mashina-fm1-fw/webapp/installer/), [emulator](https://mishamashinamm.github.io/mashina-fm1-fw/emu/) or [web editor](https://mishamashinamm.github.io/mashina-fm1-fw/webapp/editor/). Read the [User Manual](https://mishamashinamm.github.io/mashina-fm1-fw/manual/) in English, Serbian, Spanish, Russian, Japanese or Hindi.
 
-**Back up before updating.** Installing from another firmware or an incompatible older version clears saved data. Compatible updates retain supported data, but old drum sounds are no longer playable, and projects referencing replaced factory positions may sound different. Do not blindly restore an older complete backup; restore compatible melodic sounds and check your projects. Keep FM1 powered until it finishes starting.
+**Back up before updating.** First installation of the 27-project layout from the old A–D layout or another firmware clears incompatible USER presets, projects, settings, Bluetooth pairings and the unsaved session. Use the [legacy Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/legacy-library.html) with the old firmware before flashing. Old full-device and project backups are not compatible; keep the old backup separately. Compatible flat-project updates retain data. Keep the FM1 powered until initialization finishes.
 
 **Current version:** v1.0.
 

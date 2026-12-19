@@ -42,9 +42,9 @@ for lang in ("es", "ja", "ru", "sr", "hi"):
     # Japanese expresses the same instructions in fewer Unicode characters;
     # enforce both topic parity and structural coverage, not English length.
     assert len(content) >= len(english_text) * (0.58 if lang == "ja" else 0.66), f"{lang}: manual is unexpectedly abridged"
-    for token in ("001–032", "033–128", "A–D", "Ctrl", "Shift", "Save collection",
-                  "Connect FM1", "Save complete performance", "Write complete backup",
-                  "Save complete backup", "web-library/"):
+    for token in ("001–032", "033–128", "01–27", "Save collection",
+                  "Connect FM1", "Save complete device backup", "Restore complete backup",
+                  "Save 27-project backup", "Web Library"):
         assert token in content, f"{lang}: missing v0.15 preset topic {token}"
     for token in ("MIXER", "ROUTE", "ZONES", "TUNING", "ATMOS", "BRASS",
                   "INDUSTRIAL", "FX QUALITY", "22K", "BLUETOOTH INIT", "SEQ",

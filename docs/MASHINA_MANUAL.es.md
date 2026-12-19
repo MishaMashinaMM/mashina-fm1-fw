@@ -54,7 +54,7 @@ HOME sale del menú. **LEARN CLEAR** elimina asignaciones MIDI: confirmá solame
 
 **LEVELER (K4 en AUDIO):** OFF desactiva la compensación automática de ganancia y conserva la dinámica natural de notas y acordes. LITE aplica una compensación suave (aprox. −3 a +2 dB); FULL (predeterminado) mantiene el comportamiento original (aprox. −9 a +6 dB). El limitador de picos y la saturación suave siguen activos en todos los modos: los acordes muy fuertes aún pueden atenuarse. El cambio se aplica durante la interpretación. Salí con HOME para guardar el ajuste global, que se conserva al reiniciar y no depende del proyecto. **BPM LOCK** está ahora en K4 de MIDI.
 
-**RESTORE LAST (SYSTEM):** al activarlo, el FM1 recuerda la última configuración de interpretación que puede guardar, incluidos mezclador, EQ, FX QUALITY, TRACKS (4/6), mutes persistentes, ruteo MIDI, modos FULL/22K por pista, afinación, tiempos y macros, cuando dejás de tocar y el equipo queda en reposo. Dale tiempo para guardar antes de apagarlo. Guardá los sonidos editados en USER y los proyectos importantes de forma explícita. No sustituye una copia completa.
+RESTORE LAST ON recupera el último estado, incluso cambios sin guardar después del reposo. OFF carga el proyecto 01 si existe.
 
 
 ## 2. MIDI externo, mezclador y capas
@@ -187,7 +187,7 @@ Estos motores siguen disponibles junto a los nuevos. Elegí un preset para escuc
 
 ### Monitor de interpretación
 
-Mantené **PLAY** para abrir el monitor de interpretación. Se ven las seis pistas con su preset, motor, calidad, voces mantenidas/activas (H/V) y carga de CPU. Las pistas 5 y 6 muestran OFF si solo hay cuatro habilitadas. Girá **ALGORITHM** para elegir una pista habilitada; la marca naranja indica la selección. No cambia la pista que estabas editando antes de abrir el monitor. Girá **K1** a la izquierda para **FULL**, a la derecha para **22K**. Los diez motores admiten ambos modos, incluso VOICE con WORDS. FULL conserva el sonido original. Algunos sonidos o notas pueden pasar automáticamente a FULL cuando sea necesario. Soltá todas las notas y esperá a que se apague el sonido antes de cambiar. 22K facilita las capas densas, con menos detalle en los agudos o un carácter sonoro distinto. Si se cortan notas, probá 22K en las pistas más exigentes y luego reducí la calidad de efectos en GLO > FX QUALITY o desactivá los efectos y el EQ que no necesites. La polifonía disponible depende de los sonidos y ajustes; no es una cifra fija. El ajuste es independiente por pista. SAVE PROJECT guarda los seis modos junto con FX QUALITY, EQ, TRACKS (4/6), silencios, niveles, panorámica y enrutamiento MIDI (incluido el enrutamiento en vivo CC88–90) para la sección A–D elegida. LOAD y LIVE RECALL restauran estos ajustes juntos. RESTORE LAST también los recuerda. Las secciones antiguas sin modos guardados se cargan en FULL y mantienen la cantidad de pistas actual. El SOLO momentáneo no se guarda. Pulsá PLAY u otro botón de sección para salir.
+Mantené **PLAY** para abrir el monitor de interpretación. Se ven las seis pistas con su preset, motor, calidad, voces mantenidas/activas (H/V) y carga de CPU. Las pistas 5 y 6 muestran OFF si solo hay cuatro habilitadas. Girá **ALGORITHM** para elegir una pista habilitada; la marca naranja indica la selección. No cambia la pista que estabas editando antes de abrir el monitor. Girá **K1** a la izquierda para **FULL**, a la derecha para **22K**. Los diez motores admiten ambos modos, incluso VOICE con WORDS. FULL conserva el sonido original. Algunos sonidos o notas pueden pasar automáticamente a FULL cuando sea necesario. Soltá todas las notas y esperá a que se apague el sonido antes de cambiar. 22K facilita las capas densas, con menos detalle en los agudos o un carácter sonoro distinto. Si se cortan notas, probá 22K en las pistas más exigentes y luego reducí la calidad de efectos en GLO > FX QUALITY o desactivá los efectos y el EQ que no necesites. La polifonía disponible depende de los sonidos y ajustes; no es una cifra fija. El ajuste es independiente por pista. En SAVE → PROJECT, elegí 01–27 con K1; K3 LOAD o K4 SAVE, confirmá con OCT+. Cada proyecto contiene los seis sonidos con sus cambios y los ajustes de interpretación (mixer, MIDI, zonas, afinación, macros, FX QUALITY, EQ y FULL/22K). No hace falta guardar los sonidos en USER primero. Un asterisco indica un preset modificado; cambiar un preset no altera proyectos guardados.
 
 MASHINA se centra en síntesis melódica. Para baterías y percusión usá [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw).
 
@@ -248,9 +248,9 @@ Para **CC85–87**, utilizá **canal 13 para T1, 14 para T2, 15 para T3**. Un va
 
 Las barras verticales ecualizan **la mezcla final, incluidos los efectos**. K1 LOW, K2 MID y K3 HIGH (±15 dB); K4 ON/OFF. Guardá el proyecto.
 
-En **SAVE** guardá sonidos y proyectos. Cada sección A–D conserva referencias a presets, mezcla, MIDI, zonas, afinación, tiempos, macros, FX QUALITY, EQ, ajustes de GLO → MAP y modos FULL/22K por pista. **SAVE → LIBRARY → TOOLS** ofrece: **K1 INIT SOUND**, **K2 CLEAR SLOT** (borra permanentemente después de confirmar), **K3 NEW PROJECT** y **K4 CPU TEST**.
+En SAVE → PROJECT, elegí 01–27 con K1; K3 LOAD o K4 SAVE, confirmá con OCT+. Cada proyecto contiene los seis sonidos con sus cambios y los ajustes de interpretación (mixer, MIDI, zonas, afinación, macros, FX QUALITY, EQ y FULL/22K). No hace falta guardar los sonidos en USER primero. Un asterisco indica un preset modificado; cambiar un preset no altera proyectos guardados.
 
-Para **Live Recall**, mantené presionado **REC**. Después tocá **FX, SEL, ENV o LFO** para cargar los proyectos **A, B, C o D**. Mantené REC otra vez para salir.
+Mantené REC para entrar en Live Recall; pulsá una de las 27 teclas para cargar el proyecto 01–27. Mantené REC otra vez para tocar normalmente.
 
 Para detener inmediatamente las notas y los efectos (**PANIC**), mantené **GLO** y presioná **OCT−**. No borra el proyecto.
 
@@ -283,7 +283,7 @@ Cada sección guarda referencias a presets, mezcla, MIDI, zonas, afinación, tie
 
 ### Live Recall
 
-Mantené pulsado **REC** para entrar. Luego tocá **FX / SEL / ENV / LFO** para cargar slots **A / B / C / D**. Mantené REC otra vez para salir. Las notas anteriores se detienen al cambiar de proyecto, aunque las colas de delay/reverb pueden terminar naturalmente.
+Mantené REC para entrar en Live Recall; pulsá una de las 27 teclas para cargar el proyecto 01–27. Mantené REC otra vez para tocar normalmente.
 
 ### PANIC y respaldo
 
@@ -295,36 +295,27 @@ Mantené pulsado **REC** para entrar. Luego tocá **FX / SEL / ENV / LFO** para 
 
 ### 128 posiciones fijas de presets
 
-**USER 001–032** (Program Change 0–31): sonidos editables que se guardan en FM1. **LIBRARY 033–128** (PC 32–127): 96 sonidos de fábrica reemplazables desde la biblioteca web; se pueden restablecer. Abrí **SAVE → PRESETS**; K4 elige BANK: ALL / USER / LIB, K1 y el encoder PRESETS recorren posiciones, K2 selecciona el motor; K3 marca o desmarca el favorito. Las posiciones USER vacías conservan su número. Guardá cualquier sonido editado primero en USER. El catálogo offline contiene 96 sonidos melódicos, incluidas voces FM6.
+USER 001–032 se puede editar y guardar; LIBRARY 033–128 contiene 96 sonidos de fábrica de solo lectura.
 
 ### Guardar un preset editado en FM1
 
-Elegí una pista y editá el sonido. Abrí **SAVE → USER** (SOUND). K1 elige 001–032, K2 LOAD carga, K3 ERASE borra con confirmación y K4 SAVE guarda el sonido. Elegí la acción y pulsá OCT+; introducí el nombre y confirmá. Una posición ocupada pide confirmar la sustitución. Guardar asigna USER a la pista. **T1: ASSIGN PRESET** pide cargar un preset numerado; **T1: SAVE PRESET** pide guardar primero el sonido editado. El número identifica la pista.
+Elegí una pista y editá el sonido. Abrí **SAVE → USER** (SOUND). K1 elige 001–032, K2 LOAD carga, K3 ERASE borra con confirmación y K4 SAVE guarda el sonido. Elegí la acción y pulsá OCT+; introducí el nombre y confirmá. Una posición ocupada pide confirmar la sustitución. Guardar asigna USER a la pista.
 
-### Ocho proyectos con secciones A–D
+### 27 proyectos independientes (01–27)
 
-Al guardar un proyecto, Tn: SAVE SOUND! indica cambios de sonido sin guardar en la pista n. Guardá el sonido primero; SAVE TO USER SLOT indica que el sonido LIBRARY editado debe guardarse en USER. Usá posiciones distintas para sonidos diferentes en cada proyecto. El mezclador, ruteo y otros ajustes del proyecto se guardan directamente.
+En SAVE → PROJECT, elegí 01–27 con K1; K3 LOAD o K4 SAVE, confirmá con OCT+. Cada proyecto contiene los seis sonidos con sus cambios y los ajustes de interpretación (mixer, MIDI, zonas, afinación, macros, FX QUALITY, EQ y FULL/22K). No hace falta guardar los sonidos en USER primero. Un asterisco indica un preset modificado; cambiar un preset no altera proyectos guardados.
 
+Mantené REC para entrar en Live Recall; pulsá una de las 27 teclas para cargar el proyecto 01–27. Mantené REC otra vez para tocar normalmente.
 
-Cada proyecto tiene cuatro secciones, hasta seis referencias a presets numerados y ajustes independientes: niveles y panorama, TRACKS (4/6), mutes persistentes y enrutamiento MIDI (GLO → MAP, incluidos los cambios en vivo CC88–90), zonas de notas y velocidad, velocidad fija, transposición, afinación fina, retardo de notas, macros CC, los cuatro ajustes FX QUALITY (OFF / LITE / FULL), las tres ganancias de EQ y EQ ON/OFF, y el modo FULL/22K de cada pista. LOAD y LIVE RECALL restauran estos ajustes juntos. El SOLO momentáneo no se guarda. Los sonidos no se duplican en los proyectos: reemplazar un preset modifica todos los proyectos que lo referencian. Para conservar variantes, guardalas en posiciones USER distintas. No se guardan cambios de sonido sin guardar primero el preset. **REC (mantener) + FX / SEL / ENV / LFO** llama A / B / C / D del proyecto elegido. No se permite borrar USER si deja una referencia sin sonido.
+RESTORE LAST ON recupera el último estado, incluso cambios sin guardar después del reposo. OFF carga el proyecto 01 si existe.
 
 ### Biblioteca web y copias completas
 
-[MASHINA Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/) — Chrome / Edge, USB MIDI.
-
-En BACKUP pulsá **Connect FM1**. El diálogo muestra la lectura y verificación automáticas. Esperá a que termine. No se descarga ningún archivo salvo que pulses **Save complete backup**. Después de escribir, los datos se actualizan automáticamente. Usá **Refresh device data** si modificaste el FM1 fuera del navegador.
-
-Usá **Add factory sounds** o **Add device sounds** para añadir sonidos a Available presets. **Import JSON** combina colecciones y **Open collection** reemplaza la lista. Quitá con × o **Remove selected**. **Save collection** pide un nombre y guarda toda la lista restante. Una colección de sonidos sirve tanto en USER como en LIBRARY. Doble clic sobre un nombre permite editarlo directamente; Enter o clic fuera guarda, Escape cancela. Nombres de 1–12 caracteres ASCII imprimibles. Las ediciones del dispositivo se preparan hasta **Write USER changes**, **Write LIBRARY changes** o **Write PROJECT changes**; las offline son inmediatas. Cambiar el nombre del proyecto renombra las secciones A–D ocupadas.
-
-En USER/LIBRARY importá JSON, buscá y filtrá fuentes o elegí sonidos de fábrica/del dispositivo. Arrastrá a una posición para reemplazarla o entre posiciones para mover/intercambiar. Ctrl-clic selecciona elementos, Shift-clic un rango, Ctrl+A todos los resultados del filtro (también otras páginas) o posiciones ocupadas, Escape limpia la selección. Arrastrá un grupo a posiciones consecutivas: si no entra entero, no se prepara ningún cambio. Los elementos desplazados van a las posiciones liberadas. Arrastrá elementos del dispositivo a la colección derecha y usá **Save collection** para guardar miles de sonidos o proyectos en JSON. Revisá la cola y referencias antes de Write; los sonidos activos se recargan al reemplazarlos.
-
-En PROJECTS arrastrá proyectos A–D completos o una sección por su chip. Las referencias siguen siendo numéricas; instalá los sonidos necesarios. En BACKUP, **Save complete performance** guarda USER, LIBRARY, ocho proyectos, estado actual y ajustes, incluso cambios pendientes; se puede abrir y ordenar offline y restaurar después en FM1 con **Write complete backup**. Sólo Write escribe. Una colección de presets o proyectos no es una copia completa. Consultá la [guía](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/guide.html). El puerto USB se llama **MASHINA**; volvé a seleccionarlo en el DAW si es necesario.
+Abrí Web Library en Chrome o Edge, conectá por USB MIDI y pulsá Connect FM1. En USER usá Add factory sounds / Add device sounds, elegí destino, encolá y pulsá Write USER changes. En PROJECTS importá JSON o Add device projects, elegí destino, encolá y pulsá Write PROJECT changes. Save collection exporta la colección. En BACKUP, Save 27-project backup exporta todos los proyectos y Save complete device backup incluye también los 32 USER, ajustes y estado sin guardar. Restore complete backup restaura los objetos uno a uno; no desconectes el USB.
 
 ### Instalación inicial
 
-Usá el [instalador](https://mishamashinamm.github.io/mashina-fm1-fw/webapp/installer/) y mantené el FM1 encendido hasta que arranque. Instalar v1.0 desde otro firmware o una versión anterior incompatible (incluida v0.14) borra automáticamente presets, proyectos y ajustes. Guardá lo que quieras conservar primero. Las actualizaciones compatibles conservan datos. No hace falta inicializar por separado.
-
-Hacé una copia antes de actualizar. Los sonidos de batería antiguos ya no se reproducen; los proyectos que usan posiciones LIBRARY reemplazadas pueden sonar distinto. Restaurá sonidos melódicos compatibles y revisá tus proyectos.
+La primera instalación desde el sistema antiguo A–D u otro firmware borra los datos incompatibles, incluidos USER, proyectos, ajustes y conexiones Bluetooth. Guardá una copia con la antigua biblioteca antes de instalar. Los respaldos completos y proyectos antiguos no se pueden restaurar directamente. Las actualizaciones compatibles conservan datos.
 
 ## 8. Ejemplos para tocar en vivo
 
