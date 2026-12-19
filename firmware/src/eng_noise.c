@@ -243,6 +243,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 #if MASHINA_RENDER_EXPERIMENT
 static __attribute__((noinline)) void noise_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    uint32_t stride=render_stride(t);
     const int16_t *p = t->p;
     uint32_t mode = (uint32_t)p[P_E0] & 3u, sel = ((uint32_t)p[P_E5] >> 4) & 7u, i;
     int32_t res = p[P_E3], drft = p[P_E6], crsh = mode < NZ_LFSR ? p[P_E7] : 0;
@@ -269,7 +270,7 @@ static __attribute__((noinline)) void noise_render_half(track_t *t, voice_t *v, 
     /* FREQ (+ FLT), key-tracked by TRK around C4, the drift: SVF cutoff units (256 an index, 0.86 st) */
     cut = (p[P_E2] << 8) + m->cutoff + (((m->pitch16 - 60 * 16) * p[P_E4] * 151) >> 10) + ((d16 * 4785) >> 8);
     cut = clamp(cut, 0, 127 << 8);
-    tsvf_t coef;tsvf_coef_half(&coef,cut,res);
+    tsvf_t coef;tsvf_coef_reduced(&coef,cut,res,stride);
     k=8192-res*7600/127;
     a1=coef.a1;a2=coef.a2;a3=coef.a3;
     bpg = (int32_t)isqrt32((uint32_t)k << 12);        /* band-pass x 1.5 sqrt(damping): its level holds with the Q */
@@ -307,8 +308,8 @@ static __attribute__((noinline)) void noise_render_half(track_t *t, voice_t *v, 
         inc = p[P_E7] || d16 ? fine_pitch_inc(noise_inc(m->pitch16 + p[P_E7] * 16 + d16), m->fine) : m->inc;
     }
     int32_t last=*fmt_half_history(t,v);
-    thr=clamp(thr*2,0,65535);
-    for (i = 0; i < n; i+=2u) {
+    thr=clamp(thr*(int32_t)stride,0,65535);
+    for (i = 0; i < n; i+=stride) {
         int32_t w, x, v1, v2, v3, y;
         switch (mode) {
         case NZ_DUST:
@@ -322,17 +323,16 @@ static __attribute__((noinline)) void noise_render_half(track_t *t, voice_t *v, 
             break;
         }
         case NZ_LFSR: {
-            uint32_t o = ph;
-            ph += inc;
-            if(ph<o)reg=(reg>>1)^(-(reg&1u)&taps);
-            o=ph;ph+=inc;
-            if(ph<o)reg=(reg>>1)^(-(reg&1u)&taps);
+            for(uint32_t step=0;step<stride;step++){
+                uint32_t o=ph;ph+=inc;
+                if(ph<o)reg=(reg>>1)^(-(reg&1u)&taps);
+            }
             w = (reg & 1u) ? 12000 : -12000;
             break;
         }
         default: {
             uint32_t j = ((ph >> 16) * NOISE_SEQ[sel].len) >> 16;
-            ph += inc*2u;
+            ph += inc*stride;
             w = (NOISE_SEQ[sel].w[j >> 5] >> (j & 31u)) & 1u ? NOISE_SEQ[sel].hi : NOISE_SEQ[sel].lo;
             break;
         }
@@ -368,15 +368,15 @@ static __attribute__((noinline)) void noise_render_half(track_t *t, voice_t *v, 
             y -= (int32_t)reg >> 8;
         }
         if (crsh) {                                   /* hold 1..16 samples, 16 .. 4 bits */
-            ph-=2u;
+            ph-=stride;
             if ((int32_t)ph <= 0 || ph > 16u) {
                 ph = 1u + (uint32_t)crsh / 8u;
-                if(ph<2u)ph=2u;
+                if(ph<stride)ph=stride;
                 reg = (uint32_t)(y >> (crsh / 11) << (crsh / 11));
             }
             y = (int32_t)reg;
         }
-        half_emit(out,i,voice_amp(y,m,i),&last);
+        rate_emit(out,i,voice_amp(y,m,i),&last,stride);
     }
     v->s[0] = ic1;
     v->s[1] = ic2;
@@ -388,7 +388,7 @@ static __attribute__((noinline)) void noise_render_half(track_t *t, voice_t *v, 
     v->ph[0] = ph;
     v->ph[1] = reg;
     v->ph[2] = (uint32_t)drift;
-    *fmt_half_history(t,v)=last;v->vjit=1;
+    *fmt_half_history(t,v)=last;v->vjit=render_stride_mark(stride);
 }
 
 static void noise_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)

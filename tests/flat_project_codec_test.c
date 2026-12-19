@@ -57,6 +57,16 @@ int main(void)
     bad+=ck("project settings preserved",!memcmp(src.g,dst.g,sizeof src.g)&&
         !memcmp(src.lyr,dst.lyr,sizeof src.lyr)&&!memcmp(src.cm_rows,dst.cm_rows,sizeof src.cm_rows)&&
         !memcmp(src.fixed_vel,dst.fixed_vel,NTRK)&&src.rsv==dst.rsv&&src.performance==dst.performance);
+    uint32_t old_performance=src.performance;
+    src.performance|=(1u<<16)|(2u<<22);
+    uint32_t ext=fpc_encode(&src,&meta,other,sizeof other);
+    bad+=ck("v6 quarter mask and fallback policy survive snapshot",ext==n+1u &&
+        fpc_decode(other,ext,&dst,&decoded) && src.performance==dst.performance);
+    src.performance|=1u<<22;
+    bad+=ck("invalid fallback policy rejected",!fpc_encode(&src,&meta,other,sizeof other));
+    src.performance=old_performance|(1u<<17);
+    bad+=ck("quarter mask without reduced-rate bit rejected",!fpc_encode(&src,&meta,other,sizeof other));
+    src.performance=old_performance;
     /* Same source slot can have different project copies; no preset read. */
     src.t[0].p[P_ATK]=127;meta.slot=2;
     uint32_t m=fpc_encode(&src,&meta,other,sizeof other);

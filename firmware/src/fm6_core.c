@@ -406,19 +406,19 @@ static int fm6_core_render(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb
 }
 
 #if MASHINA_RENDER_EXPERIMENT
-/* Operator buses contain 16 samples for the same 32-sample control tick. */
+/* Operator buses contain 16 or 8 samples for the same 32-sample control tick. */
 #define FM6_OP_HALF_LOOP(PH, STORE)                                                    \
-    for (i = 0; i < (FM6_N/2); i++) {                                               \
+    for (i = 0; i < (FM6_N/stride); i++) {                                               \
         g += dg;                                                                \
         out[i] STORE (int32_t)(((int64_t)fm6_sin(PH) * g) >> 15);               \
         phase = (int32_t)((uint32_t)phase + (uint32_t)freq);                    \
     }
 static __attribute__((noinline)) void fm6_op_run_half(int32_t *out, const int32_t *in, int32_t phase, int32_t freq,
-                                                 int32_t g1, int32_t g2, int add)
+                                                 int32_t g1, int32_t g2, int add,uint32_t stride)
 {
-    int32_t dg = (g2 - g1 + ((FM6_N/2) >> 1)) >> (FM6_LG_N-1), g = g1;
+    int32_t dg = (g2 - g1 + ((FM6_N/stride) >> 1)) >> (FM6_LG_N-(stride==4u?2u:1u)), g = g1;
     uint32_t i;
-    freq=(int32_t)((uint32_t)freq*2u);
+    freq=(int32_t)((uint32_t)freq*stride);
     if (in && add)
         FM6_OP_HALF_LOOP((int32_t)((uint32_t)phase+(uint32_t)in[i]), +=)
     else if (in)
@@ -432,12 +432,12 @@ static __attribute__((noinline)) void fm6_op_run_half(int32_t *out, const int32_
 
 #undef FM6_OP_HALF_LOOP
 static __attribute__((noinline)) void fm6_op_fb_half(int32_t *out, int32_t phase, int32_t freq, int32_t g1, int32_t g2,
-                                                int32_t *fb, int32_t shift, int add)
+                                                int32_t *fb, int32_t shift, int add,uint32_t stride)
 {
-    int32_t dg = (g2 - g1 + ((FM6_N/2) >> 1)) >> (FM6_LG_N-1), g = g1, y0 = fb[0], y = fb[1];
+    int32_t dg = (g2 - g1 + ((FM6_N/stride) >> 1)) >> (FM6_LG_N-(stride==4u?2u:1u)), g = g1, y0 = fb[0], y = fb[1];
     uint32_t i;
-    freq=(int32_t)((uint32_t)freq*2u);
-    for (i = 0; i < (FM6_N/2); i++) {
+    freq=(int32_t)((uint32_t)freq*stride);
+    for (i = 0; i < (FM6_N/stride); i++) {
         int32_t s = (y0 + y) >> (shift + 1);
         g += dg;
         y0 = y;
@@ -449,7 +449,7 @@ static __attribute__((noinline)) void fm6_op_fb_half(int32_t *out, int32_t phase
     fb[1] = y;
 }
 
-static int fm6_core_render_half(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb, int32_t fb_shift,uint8_t *ops)
+static int fm6_core_render_rate(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb, int32_t fb_shift,uint8_t *ops,uint32_t stride)
 {
     int32_t (*fm6_bus)[FM6_N] = fm6_bus_c[MC_CPU() & 1u];
     const uint8_t *a = FM6_ALG[alg & 31u];
@@ -468,11 +468,11 @@ static int fm6_core_render_half(int32_t *out, fm6_op_t *op, uint32_t alg, int32_
                 add = 0;
             if (inbus == 0u || !has[inbus]) {
                 if ((f & 0xc0u) == 0xc0u && fb_shift < 16)
-                    fm6_op_fb_half(o, op[k].phase, op[k].freq, g1, g2, fb, fb_shift, add);
+                    fm6_op_fb_half(o, op[k].phase, op[k].freq, g1, g2, fb, fb_shift, add,stride);
                 else
-                    fm6_op_run_half(o, 0, op[k].phase, op[k].freq, g1, g2, add);
+                    fm6_op_run_half(o, 0, op[k].phase, op[k].freq, g1, g2, add,stride);
             } else {
-                fm6_op_run_half(o, fm6_bus[inbus - 1u], op[k].phase, op[k].freq, g1, g2, add);
+                fm6_op_run_half(o, fm6_bus[inbus - 1u], op[k].phase, op[k].freq, g1, g2, add,stride);
             }
             has[outbus] = 1;
         } else if (!add) {
@@ -482,6 +482,9 @@ static int fm6_core_render_half(int32_t *out, fm6_op_t *op, uint32_t alg, int32_
     }
     return has[0];
 }
+
+static inline int fm6_core_render_half(int32_t *out,fm6_op_t *op,uint32_t alg,int32_t *fb,int32_t fb_shift,uint8_t *ops)
+{ return fm6_core_render_rate(out,op,alg,fb,fb_shift,ops,2u); }
 
 #endif
 
@@ -626,7 +629,7 @@ static int fm6_note_compute(fm6_note_t *n, const uint8_t *p, int32_t *out, int32
 
 #if MASHINA_RENDER_EXPERIMENT
 static int fm6_note_compute_half(fm6_note_t *n, const uint8_t *p, int32_t *out, int32_t lfo_val, int32_t lfo_delay,
-                             int32_t logfreq, uint32_t alg, int32_t fb, const int32_t *dt, int32_t modlvl,uint8_t *ops)
+                             int32_t logfreq, uint32_t alg, int32_t fb, const int32_t *dt, int32_t modlvl,uint8_t *ops,uint32_t stride)
 {
     uint32_t pmd = (uint32_t)((p[FP_LPMD] % 100u) * 165u >> 6) * (uint32_t)lfo_delay;   /* Q32 */
     int32_t senslfo = FM6_PMS[p[FP_LPMS] & 7u] * (lfo_val - (1 << 23));
@@ -651,7 +654,7 @@ static int fm6_note_compute_half(fm6_note_t *n, const uint8_t *p, int32_t *out, 
             level += modlvl;
         n->op[k].level_in = level < 0 ? 0 : level > (17 << 24) ? 17 << 24 : level;
     }
-    return fm6_core_render_half(out, n->op, alg, n->fb, fb ? 8 - fb : 16,ops);
+    return fm6_core_render_rate(out,n->op,alg,n->fb,fb?8-fb:16,ops,stride);
 }
 
 #endif

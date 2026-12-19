@@ -20,19 +20,29 @@ int main(void)
         fpl_owner_address(0)==0xD8000u && fpl_owner_address(1)==0xD9000u);
     char name[13];
     bad+=check("blank layout exposes no stored projects",!project_used(0)&&!project_used(26));
+    bad+=check("new flat firmware defaults to strict rate",render_rate_fallback==RATE_FB_OFF);
+    render_half_request[0]=RATE_11K;render_half_request[1]=RATE_22K;
     TSEL->p[P_ATK]=31;bad+=check("ordinary project save 01",!project_save_as(0,"FIRST"));
+    render_rate_fallback=RATE_FB_22K;render_half_request[0]=RATE_FULL;render_half_request[3]=RATE_11K;
     TSEL->p[P_ATK]=99;bad+=check("ordinary project save 27",!project_save_as(26,"LAST"));
     bad+=check("slot 27 named",project_name(26,name)&&!strcmp(name,"LAST"));
     project_load(0);bad+=check("ordinary project load 01",TSEL->p[P_ATK]==31&&proj_cur==0);
+    bad+=check("project 01 restores strict 11K and 22K",render_rate_fallback==RATE_FB_OFF &&
+        render_half_request[0]==RATE_11K && render_half_request[1]==RATE_22K);
     project_load(26);bad+=check("ordinary project load 27",TSEL->p[P_ATK]==99&&proj_cur==26);
+    bad+=check("project 27 restores independent rate policy",render_rate_fallback==RATE_FB_22K &&
+        render_half_request[0]==RATE_FULL && render_half_request[3]==RATE_11K);
     bad+=check("rename 27 leaves sounds intact",!project_rename(26,"RENAMED")&&
         project_name(26,name)&&!strcmp(name,"RENAMED")&&TSEL->p[P_ATK]==99);
     TSEL->p[P_ATK]=77;
+    render_rate_fallback=RATE_FB_FULL;render_half_request[2]=RATE_11K;
     uint32_t n=flat_live_capture_unsaved();
     bad+=check("separate full autosave object",n>0&&!st_save(OBJ_AUTOSAVE,proj_wire_u.raw,n));
-    TSEL->p[P_ATK]=11;ui_prefs|=PREF_RESTORE_ON;
+    TSEL->p[P_ATK]=11;render_rate_fallback=RATE_FB_OFF;render_half_request[2]=RATE_FULL;
+    ui_prefs|=PREF_RESTORE_ON;
     bad+=check("RESTORE LAST ON restores active 27 and unsaved edits",autosave_boot(1)&&
         proj_cur==26&&TSEL->p[P_ATK]==77);
+    bad+=check("RESTORE LAST retains unsaved rate changes",render_rate_fallback==RATE_FB_FULL&&render_half_request[2]==RATE_11K);
     project_load(26);bad+=check("autosave did not overwrite stored 27",TSEL->p[P_ATK]==99);
     ui_prefs&=~PREF_RESTORE_ON;
     bad+=check("RESTORE LAST OFF loads 01",autosave_boot(1)&&proj_cur==0&&TSEL->p[P_ATK]==31);

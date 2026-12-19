@@ -237,6 +237,7 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 #if MASHINA_RENDER_EXPERIMENT
 static __attribute__((noinline)) void phase_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    uint32_t stride=render_stride(t);
     const int16_t *p = t->p;
     uint32_t w1 = (uint32_t)p[P_E0] & 7u, w2 = (uint32_t)p[P_E1], i;
     int32_t depth = (p[P_E2] << 8) + m->cutoff + mulq15(m->envq15, p[P_E3] * 256);
@@ -278,24 +279,24 @@ static __attribute__((noinline)) void phase_render_half(track_t *t, voice_t *v, 
     /* 22K is deliberately bandwidth-limited: keep half rate even with
      * bright waves, ring, feedback and extreme pitches. Preserve parity
      * of the two original phase wraps if a doubled increment overflows. */
-    uint32_t wrap0=inc>>31,wrap1=inc2>>31;
-    uint32_t substep=(inc>>1)*2u;
-    inc*=2u;inc2*=2u;
+    uint32_t wrap0=(inc>>(stride==4u?30:31))&1u,wrap1=(inc2>>(stride==4u?30:31))&1u;
+    uint32_t substep=(inc>>1)*stride;
+    inc*=stride;inc2*=stride;
     int32_t last=v->s[7];
     const int feedback=fb||dfb;
-    for (i = 0; i < n; i+=2u) {
+    for (i = 0; i < n; i+=stride) {
         uint32_t old = ph0;
         int32_t s;
         {
             uint32_t pp=ph0>>16;
             if(feedback){
                 pp=(pp+(uint32_t)((((f1+f2)>>1)*(fb>>8))>>8))&0xffffu;
-                fb+=dfb*2;
+                fb+=dfb*(int32_t)stride;
             }
             s = pd_wave(tg0 ? alt : &b1, pp);
             if (mf && !tg0)
                 s += ((pd_wave(&bm, pp) - s) * (mf >> 8)) >> 8;
-            mf += dmf*2;
+            mf += dmf*(int32_t)stride;
         }
         f2 = f1;
         f1 = s;
@@ -312,7 +313,7 @@ static __attribute__((noinline)) void phase_render_half(track_t *t, voice_t *v, 
             ph2 += substep;
             s += mulq15(osc_sine(ph2), sub);
         }
-        half_emit(out,i,voice_amp(s,m,i)*2,&last);
+        rate_emit(out,i,voice_amp(s,m,i)*2,&last,stride);
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -322,7 +323,7 @@ static __attribute__((noinline)) void phase_render_half(track_t *t, voice_t *v, 
     v->s[2] = f1;
     v->s[3] = f2;
     v->s[4] = p[P_E7] << 8;
-    v->s[7]=last;v->vjit=1;
+    v->s[7]=last;v->vjit=render_stride_mark(stride);
 }
 
 static void phase_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)

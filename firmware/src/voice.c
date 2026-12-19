@@ -454,7 +454,7 @@ static inline uint32_t voice_fm6_half_weight(const track_t *t,const voice_t *v,u
     /* Share the existing per-slot VOICE flags byte, never concurrently:
      * FM6 stores active operators+1, 0 = no valid completed count.
      * Don't trust a count across a patch/algorithm change. */
-    if(v->vjit==1 && ti<NPART && fm6_eff[ti].ok &&
+    if((v->vjit==1 || v->vjit==3) && ti<NPART && fm6_eff[ti].ok &&
        fm6_eff[ti].gen==fm6_pgen[ti] && fm6_eff[ti].e[0]==t->p[P_E0]){
         uint32_t ops=*fmt_half_flag(t,v);
         if(ops && ops<=4u && w>3u)--w;
@@ -462,11 +462,26 @@ static inline uint32_t voice_fm6_half_weight(const track_t *t,const voice_t *v,u
     return w;
 }
 #endif
+#if MASHINA_RENDER_EXPERIMENT
+static inline int voice_budget_quarter(const track_t *t,const voice_t *v)
+{
+    return render_actual_rate(t,v)==RATE_11K ||
+           (voice_half_guaranteed(t) && v->vjit==2 && render_rate(t)==RATE_11K);
+}
+static inline uint32_t voice_rate_weight(const track_t *t,const voice_t *v,uint32_t base)
+{
+    uint32_t w=t->engine==ENGI_FM6?voice_fm6_half_weight(t,v,base):voice_half_weight(t,base);
+    return voice_budget_quarter(t,v) && w>2u?w-1u:w;
+}
+#endif
 static uint32_t voice_admission_weight(const track_t *t)
 {
     uint32_t w=voice_weight(t);
 #if MASHINA_RENDER_EXPERIMENT
-    if(voice_half_discount(t) && voice_half_guaranteed(t))w=voice_half_weight(t,w);
+    if(voice_half_discount(t) && voice_half_guaranteed(t)){
+        w=voice_half_weight(t,w);
+        if(render_rate(t)==RATE_11K && w>2u)--w;
+    }
 #endif
     return w;
 }
@@ -475,7 +490,7 @@ static uint32_t voice_actual_weight(const track_t *t,const voice_t *v)
     uint32_t w=voice_weight(t);
 #if MASHINA_RENDER_EXPERIMENT
     if(voice_half_discount(t) && voice_budget_half(t,v))
-        w=t->engine==ENGI_FM6?voice_fm6_half_weight(t,v,w):voice_half_weight(t,w);
+        w=voice_rate_weight(t,v,w);
 #else
     (void)v;
 #endif
@@ -489,8 +504,9 @@ static voice_work_t voice_work(const voice_t *exclude)
         const track_t *t=&trk[p];
         uint32_t live=0,work=0;
 #if MASHINA_RENDER_EXPERIMENT
-        uint32_t hl=0,hw=0,fl=0,fw=0;
-        int discount=voice_half_discount(t),fm=discount && t->engine==ENGI_FM6;
+        uint32_t saving_live=0,saving_work=0;
+        int discount=voice_half_discount(t);
+        uint32_t base=0;
 #endif
         for(uint32_t i=0;i<NVOICE;i++){
             const voice_t *v=&t->v[i];
@@ -499,20 +515,21 @@ static voice_work_t voice_work(const voice_t *exclude)
             if(v->stage!=4u)++live;
 #if MASHINA_RENDER_EXPERIMENT
             if(discount && voice_budget_half(t,v)){
-                ++hw;if(v->stage!=4u)++hl;
-                if(fm){
-                    uint32_t saving=voice_half_weight(t,6u)-voice_fm6_half_weight(t,v,6u);
-                    fw+=saving;if(v->stage!=4u)fl+=saving;
-                }
+                if(!base)base=voice_weight(t);
+                uint32_t saving=base-voice_rate_weight(t,v,base);
+                saving_work+=saving;if(v->stage!=4u)saving_live+=saving;
             }
 #endif
         }
         if(work){
-            uint32_t w=voice_weight(t);
+            uint32_t w=
+#if MASHINA_RENDER_EXPERIMENT
+                base?base:
+#endif
+                voice_weight(t);
             r.work+=work*w;r.live+=live*w;r.count+=live;
 #if MASHINA_RENDER_EXPERIMENT
-            uint32_t saving=w-voice_half_weight(t,w);
-            r.work-=hw*saving+fw;r.live-=hl*saving+fl;
+            r.work-=saving_work;r.live-=saving_live;
 #endif
         }
     }
@@ -1547,10 +1564,10 @@ static __attribute__((noinline)) void voice_split_dispatch(track_t *t, int32_t *
 /* No live state conversion: mode changes only on silent tracks. */
 static int render_half_set(uint32_t k,int enabled)
 {
-    if(k>=NPART)return 0;
+    if(k>=NPART || enabled<0 || enabled>RATE_11K)return 0;
     track_t *t=&trk[k];
     if(enabled && !render_half_available(t))return 0;
-    if(render_half_request[k]==!!enabled)return 1;
+    if(render_half_request[k]==enabled)return 1;
     if(t->xf_on || t->eng_req!=t->engine)return 0;
     for(uint32_t i=0;i<NVOICE;i++)if(t->v[i].active)return 0;
     if(t->engine==ENGI_VOICE){
@@ -1561,7 +1578,7 @@ static int render_half_set(uint32_t k,int enabled)
         for(uint32_t i=0;i<NVOICE;i++)t->v[i].vjit=0;
     }else if(render_half_supported(t->engine))
         for(uint32_t i=0;i<NVOICE;i++){t->v[i].s[7]=0;t->v[i].vjit=0;}
-    render_half_request[k]=(uint8_t)!!enabled;
+    render_half_request[k]=(uint8_t)enabled;
     return 1;
 }
 #endif

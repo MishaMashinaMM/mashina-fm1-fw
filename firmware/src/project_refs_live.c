@@ -467,8 +467,9 @@ static void mpr_apply_project_settings_mode(const project_t *p,const uint8_t ref
         motion_rebase(t);
     }
     for(k=0;k<NPART;k++)
-        render_half_request[k]=(uint8_t)(((p->performance>>k)&1u) &&
-            render_half_supported(trk[k].eng_req));
+        render_half_request[k]=render_half_supported(trk[k].eng_req)?
+            (uint8_t)((p->performance>>(16u+k))&1u?RATE_11K:(p->performance>>k)&1u):RATE_FULL;
+    render_rate_fallback=MASHINA_FLAT_PROJECTS?(uint8_t)((p->performance>>22)&3u):RATE_FB_FULL;
     if(p->performance&0x8000u)trks_put(!!(p->performance&0x4000u));
     for(k=0;k<NTRK;k++)
         midi_live_rx[k]=(uint8_t)(k<3u?((p->performance>>(6u+2u*k))&3u):0u);

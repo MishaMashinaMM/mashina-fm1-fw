@@ -220,14 +220,15 @@ static __attribute__((noinline)) void analog_morph_half(track_t *t, voice_t *v, 
     int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 2);
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     tsvf_t flt;
-    tsvf_coef_half(&flt, cut, p[P_E5]);
     int32_t dq = ((mpos1 - mpos0) << 8) / (int32_t)(n ? n : 1u);
-    if(inc1>HALF_INC_MAX || inc2>HALF_INC_MAX){
+    uint32_t stride=render_guarded_stride(t,render_max_inc(inc1,inc2));
+    if(stride==1u){
         int32_t before=out[n-1u];analog_morph(t,v,out,n,m,mpos0,mpos1);v->s[7]=out[n-1u]-before;return;
     }
-    inc1<<=1;inc2<<=1;
+    tsvf_coef_reduced(&flt,cut,p[P_E5],stride);
+    inc1*=stride;inc2*=stride;
     int32_t prev=v->s[7];
-    for (i = 0; i < n; i+=2u) {
+    for (i = 0; i < n; i+=stride) {
         int32_t mpos = mpos0 + ((dq * (int32_t)i) >> 8);
         int32_t s=mulq15(an_morph(mpos,ph0,inc1),m1);
         if(m2)s+=mulq15(an_morph(mpos,ph1,inc2),m2);
@@ -237,7 +238,7 @@ static __attribute__((noinline)) void analog_morph_half(track_t *t, voice_t *v, 
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);
-        half_emit(out,i,voice_amp(soft_knee(svf_mode(&flt,s>>1,&ic1,&ic2,ft,kd),16000)*2,m,i)*2,&prev);
+        rate_emit(out,i,voice_amp(soft_knee(svf_mode(&flt,s>>1,&ic1,&ic2,ft,kd),16000)*2,m,i)*2,&prev,stride);
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -245,11 +246,12 @@ static __attribute__((noinline)) void analog_morph_half(track_t *t, voice_t *v, 
     v->s[1] = ic2;
     v->s[2] = nst;
     v->s[7] = prev;
-    v->vjit = 1; /* actual HALF block, not merely requested */
+    v->vjit=render_stride_mark(stride); /* actual HALF block, not merely requested */
 }
 
 static __attribute__((noinline)) void analog_ext_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    uint32_t stride=render_stride(t);
     const int16_t *p = t->p;
     uint32_t wave = (uint32_t)p[P_E0], i, inc1 = m->inc, ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2], r, inc2, inc3;
     uint32_t ft = (uint32_t)p[P_FTYPE] & 3u, pw = an_pw(t, m);
@@ -258,13 +260,10 @@ static __attribute__((noinline)) void analog_ext_half(track_t *t, voice_t *v, in
     int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 2);
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     tsvf_t flt;
-    tsvf_coef_half(&flt, cut, p[P_E5]);
     r = 16u + (uint32_t)det + (wave != AW_SAW3 ? (uint32_t)(mx * 64 / (127 << 8)) : 0u);   /* SYNC / RING: osc 2 at r / 16
                                                          * of osc 1 (1 .. 8.9; 0.6.81: MORPH up to 4 more) */
-    if((wave==AW_SYNC || wave==AW_RING) &&
-        (uint64_t)((p[P_E7]?fine_pitch_inc(cents_inc(m->pitch16+p[P_E7]*16,0,0),m->fine):inc1)>>4)*r>HALF_INC_MAX){
-        int32_t before=out[n-1u];analog_ext(t,v,out,n,m);v->s[7]=out[n-1u]-before;return;
-    }
+    uint64_t ext_inc=(wave==AW_SYNC || wave==AW_RING)?
+        (uint64_t)((p[P_E7]?fine_pitch_inc(cents_inc(m->pitch16+p[P_E7]*16,0,0),m->fine):inc1)>>4)*r:0u;
     inc2 = wave == AW_SAW3 ? fine_pitch_inc(cents_inc(m->pitch16 + p[P_E7] * 16, det, 0), m->fine) : (inc1 >> 4) * r;   /* (SAW3: osc 2 at INT) */
     if (wave != AW_SAW3 && p[P_E7]) {                   /* (JIANT 0.5) SYNC / RING: INT moves osc 2 too, semitones */
         inc2 = (fine_pitch_inc(cents_inc(m->pitch16 + p[P_E7] * 16, 0, 0), m->fine) >> 4) * r;
@@ -274,12 +273,15 @@ static __attribute__((noinline)) void analog_ext_half(track_t *t, voice_t *v, in
     inc3 = wave == AW_SAW3 ? fine_pitch_inc(cents_inc(m->pitch16, -det, 0), m->fine) : 0u;
     if (wave < AW_SYNC)                                 /* (JIANT 0.5: HP BP COMB) the plain WAVEs: osc 2 as analog_render */
         inc2 = det || p[P_E7] ? fine_pitch_inc(cents_inc(m->pitch16 + p[P_E7] * 16, det, 0), m->fine) : inc1;
-    if(inc1>HALF_INC_MAX || inc2>HALF_INC_MAX || inc3>HALF_INC_MAX || (wave==AW_RING && inc1+inc2>HALF_INC_MAX)){
+    stride=render_guarded_stride(t,render_max_inc(ext_inc,render_max_inc(inc3,
+        wave==AW_RING?(uint64_t)inc1+inc2:render_max_inc(inc1,inc2))));
+    if(stride==1u){
         int32_t before=out[n-1u];analog_ext(t,v,out,n,m);v->s[7]=out[n-1u]-before;return;
     }
-    inc1<<=1;inc2<<=1;inc3<<=1;
+    tsvf_coef_reduced(&flt,cut,p[P_E5],stride);
+    inc1*=stride;inc2*=stride;inc3*=stride;
     int32_t prev=v->s[7];
-    for (i = 0; i < n; i+=2u) {
+    for (i = 0; i < n; i+=stride) {
         int32_t a,b=0,s;
         if(wave<AW_SYNC){
             a=wave==4?osc_pulse(ph0,inc1,pw):an_osc(wave,ph0,inc1);
@@ -303,7 +305,7 @@ static __attribute__((noinline)) void analog_ext_half(track_t *t, voice_t *v, in
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);
-        half_emit(out,i,voice_amp(soft_knee(svf_mode(&flt,s>>1,&ic1,&ic2,ft,kd),16000)*2,m,i)*2,&prev);
+        rate_emit(out,i,voice_amp(soft_knee(svf_mode(&flt,s>>1,&ic1,&ic2,ft,kd),16000)*2,m,i)*2,&prev,stride);
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -312,11 +314,12 @@ static __attribute__((noinline)) void analog_ext_half(track_t *t, voice_t *v, in
     v->s[1] = ic2;
     v->s[2] = nst;
     v->s[7] = prev;
-    v->vjit = 1; /* actual HALF block, not merely requested */
+    v->vjit=render_stride_mark(stride); /* actual HALF block, not merely requested */
 }
 
 static __attribute__((noinline)) void analog_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    uint32_t stride=render_stride(t);
     const int16_t *p = t->p;
     uint32_t wave = (uint32_t)p[P_E0], i;
     int32_t det = p[P_E1], mix = p[P_E2], noise = p[P_E3];
@@ -331,13 +334,14 @@ static __attribute__((noinline)) void analog_render_half(track_t *t, voice_t *v,
     int32_t nz = noise * 200, drv = p[P_E6];
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1];                  /* state in locals: out[] may alias v->s[] */
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
-    tsvf_coef_half(&flt, cut, p[P_E5]);
-    if(inc1>HALF_INC_MAX || inc2>HALF_INC_MAX){
+    stride=render_guarded_stride(t,render_max_inc(inc1,inc2));
+    if(stride==1u){
         int32_t before=out[n-1u];analog_render(t,v,out,n,m);v->s[7]=out[n-1u]-before;return;
     }
-    inc1<<=1;inc2<<=1;
+    tsvf_coef_reduced(&flt,cut,p[P_E5],stride);
+    inc1*=stride;inc2*=stride;
     int32_t prev=v->s[7];
-    for (i = 0; i < n; i+=2u) {
+    for (i = 0; i < n; i+=stride) {
         int32_t a=wave==4?osc_pulse(ph0,inc1,pw):an_osc(wave,ph0,inc1);
         int32_t b=m2?(wave==4?osc_pulse(ph1,inc2,pw):an_osc(wave,ph1,inc2)):0;
         int32_t s;
@@ -357,7 +361,7 @@ static __attribute__((noinline)) void analog_render_half(track_t *t, voice_t *v,
             }
             s = y << 1;
         }
-        half_emit(out,i,voice_amp(s,m,i)*2,&prev);
+        rate_emit(out,i,voice_amp(s,m,i)*2,&prev,stride);
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -365,7 +369,7 @@ static __attribute__((noinline)) void analog_render_half(track_t *t, voice_t *v,
     v->s[1] = ic2;
     v->s[2] = nst;
     v->s[7] = prev;
-    v->vjit = 1; /* actual HALF block, not merely requested */
+    v->vjit=render_stride_mark(stride); /* actual HALF block, not merely requested */
 }
 #endif
 

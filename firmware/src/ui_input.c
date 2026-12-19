@@ -2341,10 +2341,12 @@ static void ui_input_frame(void)
                     uint32_t target=monitor_track;
                     fm1_irq_off();
                     uint32_t supported=render_half_available(&trk[target]);
-                    int ok=render_half_set(target,delta>0);
+                    uint32_t rate=(uint32_t)clamp((int32_t)render_rate(&trk[target])+(delta>0?1:-1),
+                        RATE_FULL,MASHINA_FLAT_PROJECTS?RATE_11K:RATE_22K);
+                    int ok=render_half_set(target,rate);
                     fm1_irq_on();
                     monitor_mode_track=(uint8_t)target;
-                    monitor_mode_notice=ok?(delta>0?MON_MODE_HALF:MON_MODE_FULL):
+                    monitor_mode_notice=ok?(rate==RATE_11K?MON_MODE_QUARTER:rate==RATE_22K?MON_MODE_HALF:MON_MODE_FULL):
                         (!supported && delta>0?MON_MODE_UNSUPPORTED:MON_MODE_BUSY);
                     monitor_mode_ms=fm1_ms;
                     /* Only changed rows redraw at the normal refresh cadence. */

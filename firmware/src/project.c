@@ -168,7 +168,7 @@ typedef struct {
     char name[PROJ_NAME_LEN];                  /* the project's name: upper-case ASCII 32..126, 0-padded; "" = none */
     uint8_t fixed_vel[NTRK];                   /* MPR settings v2: 0=OFF */
 #if MASHINA_RENDER_EXPERIMENT
-    uint16_t performance;                     /* MPR settings v5: saved render modes, track count, live RX */
+    uint32_t performance;                     /* MPR settings v5/v6: render rates, fallback, track count, live RX */
 #endif
     uint32_t sum;
 } project_t;
@@ -2157,12 +2157,16 @@ static void proj_fetch(uint32_t slot)
 #endif
 
 #if MASHINA_RENDER_EXPERIMENT && defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
-static uint16_t mpr_performance_capture(void)
+static uint32_t mpr_performance_capture(void)
 {
     uint32_t v=0x8000u | (trk_live==NTRK?0x4000u:0u);
-    for(uint32_t k=0;k<NPART;k++)if(render_half_request[k])v|=1u<<k;
+    for(uint32_t k=0;k<NPART;k++){
+        if(render_half_request[k])v|=1u<<k;
+        if(render_half_request[k]==RATE_11K)v|=1u<<(16u+k);
+    }
+    if(MASHINA_FLAT_PROJECTS)v|=(uint32_t)render_rate_fallback<<22;
     for(uint32_t k=0;k<3u;k++)v|=(uint32_t)(midi_live_rx[k]&3u)<<(6u+2u*k);
-    return (uint16_t)v;
+    return v;
 }
 #endif
 static void project_capture(project_t *p)
@@ -2912,6 +2916,10 @@ static void system_init(void)
     global_eq_on = 1;
 #if MASHINA_RENDER_EXPERIMENT
     fx_quality_unpack(0);
+#if MASHINA_FLAT_PROJECTS
+    memset(render_half_request,0,sizeof render_half_request);
+    render_rate_fallback=RATE_FB_OFF;
+#endif
 #endif
     midi_zone_reset();
     memset(midi_transpose, 0, sizeof midi_transpose);
@@ -3593,7 +3601,7 @@ static uint32_t autosave_sig(void)
 #if MASHINA_RENDER_EXPERIMENT
     h=as_mix(h,fx_quality,sizeof fx_quality);
 #if defined(FELUCCA_PROJECT_REFS) && FELUCCA_PROJECT_REFS
-    uint16_t performance=mpr_performance_capture();
+    uint32_t performance=mpr_performance_capture();
     h=as_mix(h,&performance,sizeof performance);
 #endif
 #endif

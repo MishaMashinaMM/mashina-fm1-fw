@@ -162,6 +162,7 @@ static void brass_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 #if MASHINA_RENDER_EXPERIMENT
 static __attribute__((noinline)) void brass_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    uint32_t stride=render_stride(t);
     const int16_t *p = t->p;
     const int32_t morph = clamp(p[P_E0], 0, 127);
     const int32_t fat = clamp(p[BR_FAT], 0, 127);
@@ -204,27 +205,26 @@ static __attribute__((noinline)) void brass_render_half(track_t *t, voice_t *v, 
     f2 += (m->pitch16 - 60 * 16) / 4;
     f1 = clamp(f1, 200, 1800);
     f2 = clamp(f2, 500, 4800);
-    if(inc>HALF_INC_MAX || (fat && fatinc>HALF_INC_MAX) ||
-       (metal && (uint64_t)inc+fatinc>HALF_INC_MAX)){
+    stride=render_guarded_stride(t,metal?(uint64_t)inc+fatinc:render_max_inc(inc,fat?fatinc:0u));
+    if(stride==1u){
         int32_t before=out[n-1u];brass_render(t,v,out,n,m);
         v->s[7]=out[n-1u]-before;return;
     }
     /* Resonator coefficients depend on F/Fs and BW/Fs. Reuse the
      * existing coefficient builder at twice the normalized frequency. */
-    fres_coef(&r1,(uint32_t)f1*32u,(uint32_t)bw1*32u);
-    fres_coef(&r2,(uint32_t)f2*32u,(uint32_t)bw2*32u);
+    fres_coef(&r1,(uint32_t)f1*16u*stride,(uint32_t)bw1*16u*stride);
+    fres_coef(&r2,(uint32_t)f2*16u*stride,(uint32_t)bw2*16u*stride);
     int32_t last=v->s[7];
-    for (i = 0; i < n; i+=2u) {
+    for (i = 0; i < n; i+=stride) {
         int32_t saw, pulse, src, air, s, a, b;
         /* Breath swell is intentionally slower than the envelope's key-on,
          * while never leaving the note detuned or changing its fundamental. */
-        pressure_env += (breath_target - pressure_env) >> attack_shift;
-        pressure_env += (breath_target - pressure_env) >> attack_shift;
-        saw = osc_saw(ph, inc*2u);
-        pulse = buzz ? (saw-osc_saw(ph+oq,inc*2u))>>1 : 0;
-        subph += (inc>>1)*2u;
-        fatph += fatinc*2u;
-        ph += inc*2u;
+        for(uint32_t k=0;k<stride;k++)pressure_env += (breath_target-pressure_env)>>attack_shift;
+        saw = osc_saw(ph, inc*stride);
+        pulse = buzz ? (saw-osc_saw(ph+oq,inc*stride))>>1 : 0;
+        subph += (inc>>1)*stride;
+        fatph += fatinc*stride;
+        ph += inc*stride;
         /* GROWL introduces gentle subharmonic roughness, without turning the
          * instrument into a noise generator at moderate knob positions. */
         src = ((saw * (32767 - (buzz >> 1))) >> 15) +
@@ -236,8 +236,7 @@ static __attribute__((noinline)) void brass_render_half(track_t *t, voice_t *v, 
         /* Mild air noise follows breath pressure and is smoothed slightly. */
         if (breath) {
             int32_t nz = (int32_t)(noise32(&nst) >> 17) - 16384;
-            airlp += (nz - airlp) >> 2;
-            airlp += (nz - airlp) >> 2;
+            for(uint32_t k=0;k<stride;k++)airlp += (nz-airlp)>>2;
             air = mulq15(airlp, (breath * 215));
             src += mulq15(air, pressure_env);
         }
@@ -260,7 +259,7 @@ static __attribute__((noinline)) void brass_render_half(track_t *t, voice_t *v, 
         /* INDUSTRIAL-inspired optional processing AFTER the instrument body.
          * All zero leaves the original SAX/TRUMPET voice path untouched. */
         if (fat)
-            s += mulq15(osc_saw(fatph, fatinc*2u) - (s >> 1), fatmix);
+            s += mulq15(osc_saw(fatph, fatinc*stride) - (s >> 1), fatmix);
         if (metal)
             s += mulq15(mulq15(s, osc_sine(fatph)) - s, metalmix);
         if (grind) {
@@ -269,7 +268,7 @@ static __attribute__((noinline)) void brass_render_half(track_t *t, voice_t *v, 
         if (crushbits)
             s &= ~((1 << crushbits) - 1); /* signed-safe quantization, no extra RAM */
         s = softclip(s);
-        half_emit(out,i,voice_amp(s,m,i)*2,&last);
+        rate_emit(out,i,voice_amp(s,m,i)*2,&last,stride);
     }
     v->ph[0] = ph;
     v->ph[1] = subph;
@@ -281,7 +280,7 @@ static __attribute__((noinline)) void brass_render_half(track_t *t, voice_t *v, 
     v->s[4] = airlp;
     v->s[5] = pressure_env;
     v->s[6] = nst;
-    v->s[7]=last;v->vjit=1;
+    v->s[7]=last;v->vjit=render_stride_mark(stride);
 }
 
 static void brass_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)

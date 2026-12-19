@@ -18,7 +18,11 @@ enum { MI_COLOR, MI_SKIN, MI_SCOPE, MI_STYLE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCR
        MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TRACKS, MI_LOAD, MI_MIDIOUT,
        MI_T1_RX, MI_T2_RX, MI_T3_RX, MI_T4_RX, MI_T5_RX, MI_T6_RX,
        MI_LEARN, MI_LCLEAR, MI_SERIAL, MI_RESTORE, MI_CPU, MI_CLOCK,
-       MI_AUDIO_OUT, MI_LEVELER, MI_PANEL, MI_ABOUT, MI_COUNT };   /* (1.1: the metronome's rows; 1.2: RESTORE LAST, SCALE LEDS; 0.9.12: MIDI
+       MI_AUDIO_OUT, MI_LEVELER,
+#if MASHINA_FLAT_PROJECTS
+       MI_RATE_FALLBACK,
+#endif
+       MI_PANEL, MI_ABOUT, MI_COUNT };   /* (1.1: the metronome's rows; 1.2: RESTORE LAST, SCALE LEDS; 0.9.12: MIDI
                        * OUT, LEARN, LEARN CLEAR; CPU, CPU CLOCK, cpu_safe.c; 0.9.18: INIT SYSTEM gone, SAVE > TOOLS > NEW
                        * PROJECT is the same) */
 #define MI_VALUES MI_PANEL
@@ -30,7 +34,11 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR", "SKIN", "SCOPE", "STYLE",
                                               "SPEAKER EQ", "USB LEVEL", "CLICK", "CLICK LEVEL", "COUNT-IN", "TRACKS", "LOAD",
                                               "MIDI OUT", "T1 RX CH", "T2 RX CH", "T3 RX CH", "T4 RX CH", "T5 RX CH", "T6 RX CH",
                                               "LEARN", "LEARN CLEAR", "USB AUDIO",
-                                              "RESTORE LAST", "CPU CORES", "CPU CLOCK", "AUDIO OUT", "LEVELER", "CALIBRATION", "ABOUT"};
+                                              "RESTORE LAST", "CPU CORES", "CPU CLOCK", "AUDIO OUT", "LEVELER",
+#if MASHINA_FLAT_PROJECTS
+                                              "RATE FALLBACK",
+#endif
+                                              "CALIBRATION", "ABOUT"};
 /* (0.9.18) the MENU as the rest of the system (rule 1..6): pages of four knobs, KNOB n the page's setting n, SELECT walks
  * the pages, ALGORITHM jumps to the next / previous tab; the tabs the groups (a dot a page), the footer MENU . TAB . page
  * n/N (a page named as its tab, or its tab and a number: MENU . page). Each active row is on one page; Live's immutable
@@ -42,7 +50,7 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR", "SKIN", "SCOPE", "STYLE",
  * but are not displayed. Empty cells use MI_NONE and are already handled by UI. */
 enum { MTAB_SCREEN, MTAB_AUDIO, MTAB_MIDI, MTAB_USB, MTAB_SYSTEM, MTAB_COUNT };
 static const char *const MTAB_NAME[MTAB_COUNT] = {"SCREEN", "AUDIO", "MIDI", "USB", "SYSTEM"};
-#define MP_COUNT 6u
+#define MP_COUNT (6u + MASHINA_FLAT_PROJECTS)
 typedef struct { char name[9]; uint8_t tab, row[4]; } menu_page_t;
 static const menu_page_t MPAGE[MP_COUNT] = {   /* (a page opens on its first setting: a value, never an action) */
     {"SCREEN", MTAB_SCREEN, {MI_SCOPE, MI_SCROFF, MI_AUDIO_OUT, MI_SCLLED}},
@@ -50,6 +58,9 @@ static const menu_page_t MPAGE[MP_COUNT] = {   /* (a page opens on its first set
     {"MIDI", MTAB_MIDI, {MI_MIDIOUT, MI_LEARN, MI_LCLEAR, MI_BPMLOCK}},
     {"USB", MTAB_USB, {MI_SERIAL, MI_USB, MI_NONE, MI_NONE}},
     {"CONTROLS", MTAB_SYSTEM, {MI_HOLD, MI_ACCEL, MI_LATCH, MI_PANEL}},
+#if MASHINA_FLAT_PROJECTS
+    {"RATE", MTAB_SYSTEM, {MI_RATE_FALLBACK, MI_NONE, MI_NONE, MI_NONE}},
+#endif
     {"SYSTEM", MTAB_SYSTEM, {MI_RESTORE, MI_CPU, MI_CLOCK, MI_ABOUT}},   /* (RESTORE LAST, CPU CORES, CPU CLOCK: at power-on) */
 };
 static uint32_t menu_page_of(uint32_t row)             /* the page a row is on */
@@ -167,6 +178,9 @@ static const menu_flag_t *menu_flag(uint32_t row)
 /* a row's value as 0..menu_n(row) - 1 in the order the menu steps it (LEDS: OFF DIM LO DIM HI INV, LEDS_MENU) */
 static uint32_t menu_n(uint32_t row)
 {
+#if MASHINA_FLAT_PROJECTS
+    if(row==MI_RATE_FALLBACK)return 3u;
+#endif
     return row == MI_STYLE ? 1u : (row >= MI_T1_RX && row <= MI_T6_RX) ? 16u : row == MI_COLOR ? UI_JIANT_INDEX + 1u : row == MI_SKIN ? 1u : row == MI_LEVELER || row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD ? 3u :
            row == MI_HOLD || row == MI_MIDIOUT ? 4u : row == MI_USB ? 6u : row == MI_SERIAL ? 5u : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) : 2u;
 }
@@ -185,6 +199,9 @@ static uint32_t menu_get(uint32_t row)
     case MI_STYLE: return ST_FLAT;
     case MI_LOWCUT: return settings.lowcut % 3u;
     case MI_LEVELER: return master_leveler;
+#if MASHINA_FLAT_PROJECTS
+    case MI_RATE_FALLBACK:return render_rate_fallback;
+#endif
     case MI_USB: return (ui_prefs & PREF_USB_FIXED) ? 1u + usb_lvl % 5u : 0u;
     case MI_SERIAL: return usb_out == 3u ? 4u : usb_out == 2u ? 3u : usb_out ? 2u : (ui_prefs & PREF_SERIAL_OFF) ? 1u : 0u;
     case MI_HOLD: return settings_hold % 4u;
@@ -215,6 +232,9 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_SCOPE: case MI_LEARN: return SCOPEOPT_N[v & 1u];
     case MI_STYLE: return "FLAT";
     case MI_LOWCUT: return SPK_EQ[v % 3u];
+#if MASHINA_FLAT_PROJECTS
+    case MI_RATE_FALLBACK: {static const char *const names[]={"OFF","22K","FULL"};return names[v%3u];}
+#endif
     case MI_LEVELER: { static const char *const names[] = {"OFF", "LITE", "FULL"}; return names[v % 3u]; }
     case MI_USB: return USBLVL_N[v % 6u];
     case MI_SERIAL: return USBOUT_N[v % 5u];
@@ -264,6 +284,9 @@ static void menu_put(uint32_t row, uint32_t v)
     case MI_STYLE: ui_style = ST_FLAT; break;             /* immutable compatibility setting */
     case MI_LOWCUT: settings.lowcut = v; fx_lowcut = (uint8_t)v; break;
     case MI_LEVELER: master_leveler = (uint8_t)(v % 3u); break;
+#if MASHINA_FLAT_PROJECTS
+    case MI_RATE_FALLBACK:render_rate_fallback=(uint8_t)(v%3u);break;
+#endif
     case MI_USB:                                   /* (at once; every frame too: ui_input) */
         ui_prefs = (uint8_t)(v ? ui_prefs | PREF_USB_FIXED : ui_prefs & ~PREF_USB_FIXED);
         usb_lvl = (uint8_t)(v ? (v - 1u) % 5u : 0u);

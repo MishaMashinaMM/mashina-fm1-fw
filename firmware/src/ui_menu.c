@@ -388,6 +388,9 @@ static void menu_val(uint32_t row, char *b)          /* the row's value as it re
 }
 static const char *menu_short(uint32_t row)          /* a card's label: a whole word of the row's name (8 characters) */
 {
+#if MASHINA_FLAT_PROJECTS
+    if(row==MI_RATE_FALLBACK)return "RATE FB";
+#endif
     static const struct { uint8_t row; char s[9]; } SH[] = {
         {MI_LOWCUT, "SPEAKER"}, {MI_CPU, "CORES"}, {MI_CLKLVL, "LEVEL"}, {MI_USB, "LEVEL"}, {MI_SERIAL, "USB AUD"},
         {MI_ANIM, "ANIMATE"}, {MI_SCROFF, "SLEEP"}, {MI_HOLD, "HOLD"}, {MI_ACCEL, "SPEEDUP"}, {MI_SCLLED, "SCALE"},
@@ -413,6 +416,11 @@ static const struct { uint8_t row, v; const char *s; } MI_HELP[] = {
     {MI_AUDIO_OUT, 255, "ANALOG OUTPUT ONLY"},
     {MI_SCROFF, 255, "SCREEN DARK AFTER THIS LONG IDLE"},
     {MI_LOWCUT, 255, "EQ FOR THE BUILT-IN SPEAKER"},
+#if MASHINA_FLAT_PROJECTS
+    {MI_RATE_FALLBACK, 0, "KEEP THE SELECTED RATE"},
+    {MI_RATE_FALLBACK, 1, "11K MAY RISE TO 22K ONLY"},
+    {MI_RATE_FALLBACK, 2, "ALLOW UP TO FULL RATE"},
+#endif
     {MI_LEVELER, 0, "FIXED GAIN; LIMITER STAYS ON"},
     {MI_LEVELER, 1, "GENTLE AUTO LEVEL"},
     {MI_LEVELER, 2, "ORIGINAL AUTO LEVEL"},

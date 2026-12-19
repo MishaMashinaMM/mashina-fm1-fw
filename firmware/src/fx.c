@@ -2534,7 +2534,7 @@ static uint32_t mc_cost(const track_t *t)               /* a part's share of the
     for(k=0;k<NVOICE;k++)if(t->v[k].active){
         ++v;
         if(discount && voice_budget_half(t,&t->v[k]))
-            work+=t->engine==ENGI_FM6?voice_fm6_half_weight(t,&t->v[k],w):voice_half_weight(t,w);
+            work+=voice_rate_weight(t,&t->v[k],w);
         else work+=w;
     }
     return v ? 1u+work : 0u;

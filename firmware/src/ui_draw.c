@@ -3293,7 +3293,7 @@ static uint8_t monitor_prof_saved, monitor_prof_seq, monitor_prof_ready;
 #if MASHINA_RENDER_EXPERIMENT
 /* A knob action updates only the changed row and footer, never clears
  * the whole display. Keep feedback visible even if a change is refused. */
-enum { MON_MODE_FULL=1, MON_MODE_HALF, MON_MODE_BUSY, MON_MODE_UNSUPPORTED };
+enum { MON_MODE_FULL=1, MON_MODE_HALF, MON_MODE_QUARTER, MON_MODE_BUSY, MON_MODE_UNSUPPORTED };
 static uint8_t monitor_mode_notice, monitor_mode_track, monitor_track;
 static uint32_t monitor_mode_ms;
 #endif
@@ -3352,6 +3352,9 @@ static void draw_perf_monitor(int full)
     if (!full && now-last_ms<250u) {ui.force=0;return;}
     last_ms=now;
     uint32_t ticks[MON_TRACKS], count[MON_TRACKS]={0}, held[MON_TRACKS]={0};
+#if MASHINA_FLAT_PROJECTS
+    uint32_t rate_count[3]={0};
+#endif
     uint32_t cpu,peak,budget,cap;
     uint32_t tight,dual,configured,mode,automatic,fx;
     uint32_t blocks=0,fxsum=0,winpeak=0;
@@ -3364,6 +3367,9 @@ static void draw_perf_monitor(int full)
             const voice_t *p=&trk[t].v[v];
             if(!p->active || p->stage==4u)continue;
             ++count[t];held[t]+=!!p->gate;
+#if MASHINA_FLAT_PROJECTS
+            if(t<trk_live && (p->env_out || p->stage!=2u))++rate_count[render_actual_rate(&trk[t],p)];
+#endif
         }
         ticks[t]=(t>=trk_live || (!count[t] && mix_msil))?0u:mc_tk[t];
     }
@@ -3382,7 +3388,11 @@ static void draw_perf_monitor(int full)
         lcd_fill(0,0,240,240,T_BG);
         cv_begin(240,20,T_BG);
         cv_text(5,3,&AF_M,"PERFORMANCE",T_VALUE);
+#if MASHINA_FLAT_PROJECTS
+        cv_text_r(235,4,&AF_S,"ALGO: TRACK",T_DIM,T_BG);
+#else
         cv_text_r(235,4,&AF_S,"T1-T6",T_DIM,T_BG);
+#endif
         cv_blit(0,0);
         cv_begin(240,17,T_BG);
         cv_text(4,2,&AF_S,"TR",T_DIM);
@@ -3421,7 +3431,7 @@ static void draw_perf_monitor(int full)
         sig=(sig^pct)*16777619u;sig=(sig^count[t])*16777619u;
         sig=(sig^held[t])*16777619u;sig=(sig^(t<trk_live))*16777619u;
 #if MASHINA_RENDER_EXPERIMENT
-        sig=(sig^render_half(tr))*16777619u;
+        sig=(sig^render_rate(tr))*16777619u;
         sig=(sig^(t==monitor_track))*16777619u;
 #endif
         if(!full && old_row[t]==sig)continue;
@@ -3436,7 +3446,7 @@ static void draw_perf_monitor(int full)
 #if MASHINA_RENDER_EXPERIMENT
         cv_text_in(20,CAP_IN(S,23),65,&AF_S,name,T_TEXT,bg);
         cv_text_in(88,CAP_IN(S,23),59,&AF_S,engine,T_DIM,bg);
-        cv_text_in(150,CAP_IN(S,23),36,&AF_S,t>=trk_live?"OFF":render_half(tr)?"22K":"FULL",t>=trk_live?T_DIM:render_half(tr)?T_ACCENT:T_TEXT,bg);
+        cv_text_in(150,CAP_IN(S,23),36,&AF_S,t>=trk_live?"OFF":render_rate(tr)==RATE_11K?"11K":render_rate(tr)==RATE_22K?"22K":"FULL",t>=trk_live?T_DIM:render_half(tr)?T_ACCENT:T_TEXT,bg);
         monitor_pair(b,held[t],count[t]);
         cv_text_in(189,CAP_IN(S,23),29,&AF_S,b,T_TEXT,bg);
 #else
@@ -3473,11 +3483,19 @@ static void draw_perf_monitor(int full)
         str_cpy(b,"T",sizeof b);fmt_int(b+1,monitor_mode_track+1);
         str_cpy(b+str_len(b),monitor_mode_notice==MON_MODE_BUSY?": RELEASE ALL NOTES":
             monitor_mode_notice==MON_MODE_UNSUPPORTED?": FULL ONLY":
-            monitor_mode_notice==MON_MODE_HALF?": HALF RATE":": FULL",sizeof b-str_len(b));
+            monitor_mode_notice==MON_MODE_QUARTER?": 11K":monitor_mode_notice==MON_MODE_HALF?": 22K":": FULL",sizeof b-str_len(b));
         cv_text(5,30,&AF_S,b,monitor_mode_notice>=MON_MODE_BUSY?T_ACCENT:T_VALUE);
     }else{
+#if MASHINA_FLAT_PROJECTS
+        cv_text(5,30,&AF_S,"K1: RATE",T_VALUE);
+        str_cpy(b,"F/22/11 ",sizeof b);fmt_int(b+str_len(b),rate_count[RATE_FULL]);
+        str_cpy(b+str_len(b),"/",2);fmt_int(b+str_len(b),rate_count[RATE_22K]);
+        str_cpy(b+str_len(b),"/",2);fmt_int(b+str_len(b),rate_count[RATE_11K]);
+        cv_text_r(235,30,&AF_S,b,T_DIM,T_BG);
+#else
         cv_text(5,30,&AF_S,"K1: FULL / 22K",T_VALUE);
         cv_text_r(235,30,&AF_S,"ALGO: TRACK",T_DIM,T_BG);
+#endif
     }
 #else
     cv_text(5,30,&AF_S,"PLAY: EXIT",T_DIM);

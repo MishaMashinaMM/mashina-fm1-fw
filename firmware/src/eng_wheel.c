@@ -245,7 +245,8 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     if (n > CTL)
         n = CTL;
 #if MASHINA_RENDER_EXPERIMENT
-    const int half=render_half(t)&&n==CTL&&m->inc<=HALF_INC_MAX;
+    const uint32_t stride=n==CTL?render_guarded_stride(t,m->inc):1u;
+    const int half=stride>1u;
     if(render_half(t))v->vjit=0;
 #endif
     for (i = 0; i < n; i++)
@@ -271,12 +272,12 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         if(half){
             /* All drawbars fold below ~6 kHz. Compute their sum at odd
              * indices, with exact phase and gain elapsed over two samples. */
-            uint32_t step=inc*2u;
+            uint32_t step=inc*stride;
             if(g0==g1){
-                for(i=1;i<n;i+=2u){ph+=step;acc[i]+=(SINE[ph>>22]*g1)>>15;}
+                for(i=stride-1u;i<n;i+=stride){ph+=step;acc[i]+=(SINE[ph>>22]*g1)>>15;}
             }else{
-                int32_t gq=g0*32,dg=(g1-g0)*2;
-                for(i=1;i<n;i+=2u){ph+=step;gq+=dg;acc[i]+=(SINE[ph>>22]*(gq>>5))>>15;}
+                int32_t gq=g0*32,dg=(g1-g0)*(int32_t)stride;
+                for(i=stride-1u;i<n;i+=stride){ph+=step;gq+=dg;acc[i]+=(SINE[ph>>22]*(gq>>5))>>15;}
             }
         }else
 #endif
@@ -298,8 +299,12 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 #if MASHINA_RENDER_EXPERIMENT
     if(half){
         int32_t last=v->s[7];
-        for(i=0;i<n;i+=2u){acc[i]=(last+acc[i+1u])>>1;last=acc[i+1u];}
-        v->s[7]=last;v->vjit=1;
+        for(i=0;i<n;i+=stride){
+            int32_t sample=acc[i+stride-1u];
+            acc[i+stride-1u]=0;
+            rate_emit(acc,i,sample,&last,stride);
+        }
+        v->s[7]=last;v->vjit=render_stride_mark(stride);
     }else if(render_half(t)&&n)v->s[7]=acc[n-1u];
 #endif
     V->perc = perc1;

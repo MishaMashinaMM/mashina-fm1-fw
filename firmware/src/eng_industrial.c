@@ -129,6 +129,7 @@ static void industrial_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, 
 #if MASHINA_RENDER_EXPERIMENT
 static __attribute__((noinline)) void industrial_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    uint32_t stride=render_stride(t);
     const int16_t *p = t->p;
     uint32_t wave = (uint32_t)p[P_E0], inc = m->inc, i;
     /* FAT is 0..127 cents. A nonzero FAT adds a second band-limited oscillator.
@@ -150,28 +151,28 @@ static __attribute__((noinline)) void industrial_render_half(track_t *t, voice_t
     tsvf_t flt;
     /* Keep pitch and real-time envelope. The native SVF uses half-rate coefficients.
      * Feedback and sample hold are intentionally lower-bandwidth in 22K. */
-    if(inc>HALF_INC_MAX || inc2>HALF_INC_MAX ||
-       (metal && (uint64_t)inc+inc2>HALF_INC_MAX)){
+    stride=render_guarded_stride(t,metal?(uint64_t)inc+inc2:render_max_inc(inc,inc2));
+    if(stride==1u){
         int32_t before=out[n-1u];industrial_render(t,v,out,n,m);
         v->s[7]=out[n-1u]-before;return;
     }
-    tsvf_coef_half(&flt,cut,p[P_E7]);
+    tsvf_coef_reduced(&flt,cut,p[P_E7],stride);
     /* Preserve the exact sub-phase increment even for odd inc. */
-    uint32_t substep=(inc>>1)*2u;
-    inc*=2u;inc2*=2u;
+    uint32_t substep=(inc>>1)*stride;
+    inc*=stride;inc2*=stride;
     int32_t last=v->s[7];
-    if(holdstep<2)holdstep=2;
+    if(holdstep<(int32_t)stride)holdstep=(int32_t)stride;
     uint32_t w1=wave==1?5u:wave==4?3u:wave==5?2u:1u;
     if(!w2)w2=wave==1?5u:wave==2||wave==5?2u:wave==3?4u:wave==4?3u:1u;
     const int use_second=mix||metal;
-    for (i = 0; i < n; i+=2u) {
+    for (i = 0; i < n; i+=stride) {
         int32_t s;
         subph += substep;
         /* With feedback disabled, discarded CRUSH input samples cannot
          * affect the held signal. Still advance every oscillator phase,
          * keep the last pre-hold sample for a later FEED change, and run
          * the filter at full rate. Feedback requires every input sample. */
-        if (feed || count <= 0 || i + 2u == n) {
+        if (feed || count <= 0 || i + stride == n) {
             int32_t a=industrial_osc(w1,ph0,inc);
             int32_t b=use_second?industrial_osc(w2,ph1,inc2):0;
             s = a + mulq15(b - a, mix);
@@ -189,12 +190,12 @@ static __attribute__((noinline)) void industrial_render_half(track_t *t, voice_t
             held=prev;
             count+=holdstep;
         }
-        count-=2;
+        count-=(int32_t)stride;
         s = held;
         /* Existing trapezoidal SVF plus post-filter soft saturation. */
         s = svf_mode(&flt, s >> 1, &ic1, &ic2, mode, fk) << 1;
         s = softclip(s);
-        half_emit(out,i,voice_amp(s,m,i)*2,&last);
+        rate_emit(out,i,voice_amp(s,m,i)*2,&last,stride);
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -204,7 +205,7 @@ static __attribute__((noinline)) void industrial_render_half(track_t *t, voice_t
     v->s[2] = prev;
     v->s[3] = held;
     v->s[4] = count;
-    v->s[7]=last;v->vjit=1;
+    v->s[7]=last;v->vjit=render_stride_mark(stride);
 }
 
 static void industrial_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)

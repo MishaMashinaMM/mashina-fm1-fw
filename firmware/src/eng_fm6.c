@@ -548,6 +548,7 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
 #if MASHINA_RENDER_EXPERIMENT
 static __attribute__((noinline)) void fm6_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t len, const vmod_t *m)
 {
+    uint32_t stride=render_stride(t);
     fm6_note_t *n = fm6_note_of(t, v);
     uint32_t tr = (uint32_t)(t - trk), i;
     const uint8_t *p;
@@ -566,12 +567,12 @@ static __attribute__((noinline)) void fm6_render_half(track_t *t, voice_t *v, in
     lvl = clamp(t->p[P_E2], -64, 63) * 24 + clamp(m->cutoff >> 8, -150, 150) * 16 +   /* microsteps */
           clamp((m->shape - (64 << 8)) >> 8, -150, 150) * 16;   /* (0.6.81) SHAPE: the modulators' depth too (the
                                                          * feedback alone was silent where its operator is quiet) */
-    int sounding=fm6_note_compute_half(n,p,bus,fm6_lfo_v[tr],fm6_lfo_d[tr],lf,fm6_eff[tr].alg,fb,fm6_eff[tr].dt,lvl*65536,&ops);
-    *count=ops+1u;v->vjit=1; /* even a silent carrier block used the 22K core */
+    int sounding=fm6_note_compute_half(n,p,bus,fm6_lfo_v[tr],fm6_lfo_d[tr],lf,fm6_eff[tr].alg,fb,fm6_eff[tr].dt,lvl*65536,&ops,stride);
+    *count=ops+1u;v->vjit=render_stride_mark(stride); /* even a silent carrier block used the reduced-rate core */
     if(!sounding){v->s[7]=0;return;}
     /* the voice's amplitude ramp x VOICE_FS (one carrier at full: VOICE_FS / 2), six voices in unison ~ one */
     k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 2 / 5 : VOICE_FS;
-    for (i = 0; i < FM6_N/2; i++) {                       /* the block's peak first: its trim from this block on */
+    for (i = 0; i < FM6_N/stride; i++) {                       /* the block's peak first: its trim from this block on */
         int32_t x = bus[i] - n->dc, ax = x < 0 ? -x : x;   /* (as it goes out: past the DC blocker) */
         pk = ax > pk ? ax : pk;
     }
@@ -584,16 +585,16 @@ static __attribute__((noinline)) void fm6_render_half(track_t *t, voice_t *v, in
         n->trim = fm6_trim[tr];
     tb = 256u - fm6_trim[tr];                           /* the trim from the note's last block to the track's now */
     a = (mulq15(m->amp0, k) * (int32_t)(256u - n->trim)) >> 8;
-    da = (((mulq15(m->amp1, k) * (int32_t)tb) >> 8) - a) >> (FM6_LG_N-1);
+    da = (((mulq15(m->amp1, k) * (int32_t)tb) >> 8) - a) >> (FM6_LG_N-(stride==4u?2u:1u));
     n->trim = fm6_trim[tr];
     int32_t last=v->s[7];
-    for (i = 0; i < FM6_N/2; i++) {
+    for (i = 0; i < FM6_N/stride; i++) {
         int32_t x = bus[i] - n->dc;
-        n->dc += x >> 9;                                 /* a one-pole high-pass, ~7 Hz: FM puts sidebands at 0 Hz */
+        n->dc += x >> (stride==4u?8:9);                                 /* a one-pole high-pass, ~7 Hz: FM puts sidebands at 0 Hz */
         a += da;
-        half_emit(out,i*2u,(int32_t)(((int64_t)x*a)>>26),&last);
+        rate_emit(out,i*stride,(int32_t)(((int64_t)x*a)>>26),&last,stride);
     }
-    v->s[7]=last;v->vjit=1;
+    v->s[7]=last;v->vjit=render_stride_mark(stride);
 }
 
 static void fm6_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)

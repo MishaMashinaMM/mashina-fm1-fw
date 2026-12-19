@@ -122,17 +122,19 @@ static __attribute__((noinline)) void tsvf_coef_cached(tsvf_t *c,int32_t cut,int
  * Nyquist region, then cap at 0.45*22050 Hz. Reuse the full-rate table.
  * tan(2*x) = 2*tan(x)/(1-tan(x)^2); fixed point Q12.
  * Separate cache key namespace, no additional coefficient buffer. */
-static __attribute__((noinline)) void tsvf_coef_half(tsvf_t *c,int32_t cut,int32_t res)
+static __attribute__((noinline)) void tsvf_coef_reduced(tsvf_t *c,int32_t cut,int32_t res,uint32_t stride)
 {
     cut=clamp(cut,0,127<<8);res=clamp(res,0,127);
-    uint32_t key=0x80000000u| (1u+((uint32_t)cut<<7)+(uint32_t)res);
+    uint32_t key=(stride==4u?0xc0000000u:0x80000000u)| (1u+((uint32_t)cut<<7)+(uint32_t)res);
     render_svf_cache_t *entry=&render_svf_cache[MC_CPU()&1u][((uint32_t)(cut>>8)^(uint32_t)res)&3u];
     if(entry->key!=key){
         int32_t i=cut>>8,g=SVF_G[i];
         if(i<127)g+=((SVF_G[i+1]-g)*(cut&255))>>8;
         /* Avoid division near the pole, keep g*(g+k) within int32. */
-        if(g>=3498)g=25861;
-        else g=clamp((g*8192)/(4096-((g*g)>>12)),0,25861);
+        for(uint32_t step=1u;step<stride;step*=2u){
+            if(g>=3498)g=25861;
+            else g=clamp((g*8192)/(4096-((g*g)>>12)),0,25861);
+        }
          int32_t k=8192-res*7600/127,den=4096+((g*(g+k))>>12);
         entry->coef.a1=(int32_t)((4096u<<13)/(uint32_t)den);
         entry->coef.a2=(entry->coef.a1*g)>>12;
@@ -141,7 +143,13 @@ static __attribute__((noinline)) void tsvf_coef_half(tsvf_t *c,int32_t cut,int32
     }
     *c=entry->coef;
 }
-/* Per-track requested quality. Manual changes require idle; section recall stops voices first. */
+static inline void tsvf_coef_half(tsvf_t *c,int32_t cut,int32_t res)
+{ tsvf_coef_reduced(c,cut,res,2u); }
+/* Per-track requested quality: FULL=0, 22K=1, 11K=2. Manual changes
+ * require idle; project recall stops voices first. */
+enum { RATE_FULL, RATE_22K, RATE_11K };
+enum { RATE_FB_OFF, RATE_FB_22K, RATE_FB_FULL };
+static volatile uint8_t render_rate_fallback=MASHINA_FLAT_PROJECTS?RATE_FB_OFF:RATE_FB_FULL;
 static uint8_t render_half_request[NPART];
 static inline int render_half_supported(uint32_t e)
 {
@@ -153,16 +161,31 @@ static inline int render_half_available(const track_t *t)
 {
     return render_half_supported(t->engine);
 }
-static inline int render_half(const track_t *t)
+static inline uint32_t render_rate(const track_t *t)
 {
     uint32_t k=(uint32_t)(t-trk);
-    return k<NPART && render_half_request[k] && render_half_available(t);
+    return k<NPART && render_half_available(t)?render_half_request[k]:RATE_FULL;
 }
+static inline int render_half(const track_t *t){return render_rate(t)!=RATE_FULL;}
+#define HALF_INC_MAX 0x39999999u /* 0.45 * 22.05 kHz, expressed at full Fs */
+static inline uint32_t render_stride(const track_t *t){return 1u<<render_rate(t);}
+/* max_inc represents the highest guarded partial at full Fs; rate may
+ * only be promoted when the selected policy explicitly permits it. */
+static inline uint32_t render_guarded_stride(const track_t *t,uint64_t max_inc)
+{
+    uint32_t stride=render_stride(t),policy=render_rate_fallback;
+    if(stride==4u && policy!=RATE_FB_OFF && max_inc>HALF_INC_MAX/2u)stride=2u;
+    if(stride==2u && policy==RATE_FB_FULL && max_inc>HALF_INC_MAX)stride=1u;
+    return stride;
+}
+static inline uint64_t render_max_inc(uint64_t a,uint64_t b){return a>b?a:b;}
+static inline int8_t render_stride_mark(uint32_t stride){return stride==4u?3:1;}
+
 /* VOICE owns all generic state slots and uses vjit for WORDS. Keep
  * interpolation history and proof of actual rate separate (no voice ABI
  * or persisted data change). RATE persists across a silent/legato block;
  * ACTUAL is evidence for this block's allocator discount only. */
-enum { FMT_HALF_RATE=1u, FMT_HALF_ACTUAL=2u };
+enum { FMT_HALF_RATE=1u, FMT_HALF_ACTUAL=2u, FMT_QUARTER_RATE=4u };
 static uint8_t fmt_half_flags[NPART][NVOICE];
 static int32_t fmt_half_last[NPART][NVOICE];
 static inline uint8_t *fmt_half_flag(const track_t *t,const voice_t *v)
@@ -175,14 +198,18 @@ static inline int32_t *fmt_half_history(const track_t *t,const voice_t *v)
 }
 static inline int render_half_actual(const track_t *t,const voice_t *v)
 {
-    return t->engine==ENGI_VOICE ? !!(*fmt_half_flag(t,v)&FMT_HALF_ACTUAL) : v->vjit==1;
+    return t->engine==ENGI_VOICE ? !!(*fmt_half_flag(t,v)&FMT_HALF_ACTUAL) : v->vjit==1 || v->vjit==3;
 }
 static inline void render_half_clear_actual(const track_t *t,voice_t *v)
 {
     if(t->engine==ENGI_VOICE)*fmt_half_flag(t,v)&=(uint8_t)~FMT_HALF_ACTUAL;
     else v->vjit=0;
 }
-#define HALF_INC_MAX 0x39999999u /* 0.225*full Fs, 0.45*half Fs */
+static inline uint32_t render_actual_rate(const track_t *t,const voice_t *v)
+{
+    if(!render_half(t) || !render_half_actual(t,v))return RATE_FULL;
+    return (t->engine==ENGI_VOICE ? !!(*fmt_half_flag(t,v)&FMT_QUARTER_RATE) : v->vjit==3)?RATE_11K:RATE_22K;
+}
 /* Evaluate at even full-rate indices and emit the interpolated preceding
  * midpoint plus current sample, a one-output-sample causal delay.
  * Per-voice last output uses an unused engine state slot; no new buffers. */
@@ -190,6 +217,16 @@ static inline void half_emit(int32_t *out,uint32_t i,int32_t sample,int32_t *pre
 {
     out[i]+=(*prev+sample)>>1;
     out[i+1u]+=sample;
+    *prev=sample;
+}
+static inline void rate_emit(int32_t *out,uint32_t i,int32_t sample,int32_t *prev,uint32_t stride)
+{
+    if(stride==2u){half_emit(out,i,sample,prev);return;}
+    int32_t mid=(*prev+sample)>>1;
+    out[i]+=(*prev+mid)>>1;
+    out[i+1u]+=mid;
+    out[i+2u]+=(mid+sample)>>1;
+    out[i+3u]+=sample;
     *prev=sample;
 }
 #else

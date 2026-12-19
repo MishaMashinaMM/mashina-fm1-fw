@@ -103,6 +103,7 @@ static void atmos_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 #if MASHINA_RENDER_EXPERIMENT
 static void atmos_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    uint32_t stride=render_stride(t);
     const int16_t *p = t->p;
     uint32_t ph = v->ph[0], ph2 = v->ph[1], slow = v->ph[2], i;
     uint32_t inc = m->inc;
@@ -126,13 +127,14 @@ static void atmos_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, 
      * rhythmic movement at high settings, without extra modulation voices. */
     uint32_t motion_inc = 1500u + (uint32_t)p[AT_MOTION] * (uint32_t)p[AT_MOTION] * 30u;
     tsvf_t flt;
-    tsvf_coef_half(&flt, ((int32_t)p[P_E4] << 8) + m->cutoff, p[P_E5]);
-    if(inc>HALF_INC_MAX || inc2>HALF_INC_MAX || (shimmer && inc>HALF_INC_MAX/3u)){
+    stride=render_guarded_stride(t,render_max_inc(inc2,shimmer?(uint64_t)inc*3u:inc));
+    if(stride==1u){
         int32_t before=out[n-1u];atmos_render(t,v,out,n,m);v->s[7]=out[n-1u]-before;return;
     }
-    inc<<=1;inc2<<=1;motion_inc<<=1;
+    tsvf_coef_reduced(&flt,((int32_t)p[P_E4]<<8)+m->cutoff,p[P_E5],stride);
+    inc*=stride;inc2*=stride;motion_inc*=stride;
     int32_t prev=v->s[7];
-    for (i = 0; i < n; i+=2u) {
+    for (i = 0; i < n; i+=stride) {
         int32_t a = atmos_osc(wave, ph, inc);
         int32_t b=(morph||flow||density)?atmos_osc((wave+1u)&3u,ph2,inc2):0;
         /* Cheap triangle movement, no per-sample trigonometry or extra LFO buffers. */
@@ -152,7 +154,7 @@ static void atmos_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, 
          * at the trough. Keep the upper end bounded to avoid sign inversion. */
         int32_t attenuation = ((lfo + 32767) * breath) >> 16;
         s = mulq15(s, 32767 - clamp(attenuation, 0, 32767));
-        half_emit(out,i,voice_amp(s,m,i)*2,&prev);
+        rate_emit(out,i,voice_amp(s,m,i)*2,&prev,stride);
         ph += inc;
         ph2 += inc2;
         slow += motion_inc;
@@ -164,7 +166,7 @@ static void atmos_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, 
     v->s[1] = ic2;
     v->s[2] = seed;
     v->s[7] = prev;
-    v->vjit = 1;
+    v->vjit=render_stride_mark(stride);
 }
 static void atmos_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)
 {

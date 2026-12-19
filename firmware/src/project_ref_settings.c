@@ -17,11 +17,15 @@
 #define MPR_SETTINGS_FX_QUALITY 3u
 #define MPR_SETTINGS_FX_LITE 4u
 #define MPR_SETTINGS_PERFORMANCE 5u
+#define MPR_SETTINGS_RENDER_RATE 6u
 #if MASHINA_RENDER_EXPERIMENT
-/* bit15 present, bit14 six tracks, bits0..5 22K, bits6..11 three RX overrides. */
+/* v5: bit15 present, bit14 six tracks, bits0..5 reduced rate, bits6..11
+ * three RX overrides. v6: bits16..21 quarter-rate mask, bits22..23 policy.
+ * Old records have no extension and therefore use strict fallback OFF. */
 static int mpr_performance_valid(uint32_t v)
 {
-    if(!(v&0x8000u)||(v&0x3000u))return 0;
+    if(!(v&0x8000u)||(v&0xff003000u))return 0;
+    if(((v>>22)&3u)==3u || (((v>>16)&63u)&~(v&63u)))return 0;
     for(uint32_t k=0;k<3u;k++)if(((v>>(6u+2u*k))&3u)==3u)return 0;
     return 1;
 }
@@ -105,7 +109,7 @@ static uint32_t mpr_project_settings_encode(const project_t *p,uint8_t *data,uin
 #if MASHINA_RENDER_EXPERIMENT
     if((p->rsv & (p->rsv>>4) & 15u)!=0u)return 0;
     if(p->performance && !mpr_performance_valid(p->performance))return 0;
-    mpr_byte(&o,p->performance?MPR_SETTINGS_PERFORMANCE:(p->rsv&0xF0u)?MPR_SETTINGS_FX_LITE:p->rsv?MPR_SETTINGS_FX_QUALITY:has_fixed?MPR_SETTINGS_FIXED_VEL:MPR_SETTINGS_VERSION);
+    mpr_byte(&o,(p->performance>>16)?MPR_SETTINGS_RENDER_RATE:p->performance?MPR_SETTINGS_PERFORMANCE:(p->rsv&0xF0u)?MPR_SETTINGS_FX_LITE:p->rsv?MPR_SETTINGS_FX_QUALITY:has_fixed?MPR_SETTINGS_FIXED_VEL:MPR_SETTINGS_VERSION);
 #else
     mpr_byte(&o,has_fixed?MPR_SETTINGS_FIXED_VEL:MPR_SETTINGS_VERSION);
 #endif
@@ -154,6 +158,7 @@ static uint32_t mpr_project_settings_encode(const project_t *p,uint8_t *data,uin
     if(has_fixed || p->rsv || p->performance)mpr_write(&o,p->fixed_vel,NTRK);
     if(p->rsv || p->performance)mpr_byte(&o,p->rsv);
     if(p->performance)mpr_short(&o,p->performance);
+    if(p->performance>>16)mpr_byte(&o,p->performance>>16);
 #else
     if(has_fixed)mpr_write(&o,p->fixed_vel,NTRK);
 #endif
@@ -169,7 +174,7 @@ static int mpr_project_settings_decode(project_t *p,const uint8_t *data,uint32_t
     uint32_t version=mpr_take(&o);
     if((version!=MPR_SETTINGS_VERSION && version!=MPR_SETTINGS_FIXED_VEL
 #if MASHINA_RENDER_EXPERIMENT
-        && version!=MPR_SETTINGS_FX_QUALITY && version!=MPR_SETTINGS_FX_LITE && version!=MPR_SETTINGS_PERFORMANCE
+        && version!=MPR_SETTINGS_FX_QUALITY && version!=MPR_SETTINGS_FX_LITE && version!=MPR_SETTINGS_PERFORMANCE && version!=MPR_SETTINGS_RENDER_RATE
 #endif
         ) ||
        mpr_take(&o)!=G_COUNT ||
@@ -217,8 +222,9 @@ static int mpr_project_settings_decode(project_t *p,const uint8_t *data,uint32_t
     if(version>=MPR_SETTINGS_FIXED_VEL)mpr_read(&o,p->fixed_vel,NTRK);
     if(version==MPR_SETTINGS_FX_QUALITY){p->rsv=(uint8_t)mpr_take(&o);if(!p->rsv || p->rsv>15u)return 0;}
     if(version==MPR_SETTINGS_FX_LITE){p->rsv=(uint8_t)mpr_take(&o);if(!(p->rsv&0xF0u) || (p->rsv & (p->rsv>>4) & 15u))return 0;}
-    if(version==MPR_SETTINGS_PERFORMANCE){
+    if(version==MPR_SETTINGS_PERFORMANCE || version==MPR_SETTINGS_RENDER_RATE){
         p->rsv=(uint8_t)mpr_take(&o);p->performance=(uint16_t)mpr_take_short(&o);
+        if(version==MPR_SETTINGS_RENDER_RATE){uint32_t extra=mpr_take(&o);if(!extra)return 0;p->performance|=extra<<16;}
         if((p->rsv & (p->rsv>>4) & 15u) || !mpr_performance_valid(p->performance))return 0;
     }
 #else

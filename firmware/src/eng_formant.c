@@ -429,8 +429,10 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 /* Klatt resonator at 22.05 kHz. Q29 leaves headroom for a coefficient
  * above 2.0 at bright formants, unlike the original Q30 path.
  * f16/bw16 are physical Hz*16, exactly the original vocal resonances. */
-static __attribute__((noinline)) void fres_coef_half_q29(fres_t *r,uint32_t f16,uint32_t bw16)
+static __attribute__((noinline)) void fres_coef_rate_q29(uint32_t stride,fres_t *r,uint32_t f16,uint32_t bw16)
 {
+    /* Clamp to the original half-rate coefficient domain before scaling. */
+    if(stride==4u){f16=2u*(f16>3800u*16u?3800u*16u:f16);bw16=2u*(bw16>2500u*16u?2500u*16u:bw16);}
     int32_t s=sine_i(f16*6088u),x=(int32_t)(bw16*9562u);
     int32_t x2=(int32_t)(((int64_t)x*x)>>30),x3=(int32_t)(((int64_t)x2*x)>>30);
     int32_t x4=(int32_t)(((int64_t)x3*x)>>30);
@@ -441,6 +443,7 @@ static __attribute__((noinline)) void fres_coef_half_q29(fres_t *r,uint32_t f16,
     r->c=-(int32_t)(((int64_t)e*e)>>31);
     r->a=(1<<29)-r->b-r->c;
 }
+static inline void fres_coef_half_q29(fres_t *r,uint32_t f16,uint32_t bw16){fres_coef_rate_q29(2u,r,f16,bw16);}
 static inline int32_t fmt_half_older(int32_t current,int32_t old)
 {
     int64_t a=(int64_t)current*2-old;
@@ -450,12 +453,13 @@ static void formant_full_fallback(track_t *t,voice_t *v,int32_t *out,uint32_t n,
 {
     uint8_t *flags=fmt_half_flag(t,v);
     if(*flags&FMT_HALF_RATE){
+        uint32_t stride=(*flags&FMT_QUARTER_RATE)?4u:2u;
         /* Half-rate delay pairs span two output samples: restore a
          * one-sample delay using their midpoint before the full renderer. */
-        v->s[1]=(int32_t)(((int64_t)v->s[0]+v->s[1])>>1);
-        v->s[3]=(int32_t)(((int64_t)v->s[2]+v->s[3])>>1);
-        v->s[5]=(int32_t)(((int64_t)v->s[4]+v->s[5])>>1);
-        v->ph[2]=(uint32_t)(((int64_t)(int32_t)v->ph[1]+(int32_t)v->ph[2])>>1);
+        v->s[1]=(int32_t)(((int64_t)v->s[0]*(stride-1u)+v->s[1])>>(stride==4u?2u:1u));
+        v->s[3]=(int32_t)(((int64_t)v->s[2]*(stride-1u)+v->s[3])>>(stride==4u?2u:1u));
+        v->s[5]=(int32_t)(((int64_t)v->s[4]*(stride-1u)+v->s[5])>>(stride==4u?2u:1u));
+        v->ph[2]=(uint32_t)(((int64_t)(int32_t)v->ph[1]*(stride-1u)+(int32_t)v->ph[2])>>(stride==4u?2u:1u));
     }
     *flags=0;
     if(n){
@@ -465,6 +469,7 @@ static void formant_full_fallback(track_t *t,voice_t *v,int32_t *out,uint32_t n,
 }
 static __attribute__((noinline)) void formant_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    uint32_t stride=render_stride(t);
     const int16_t *p = t->p;
     fres_t r1, r2, r3, r4;
     int32_t fa[3], ba[3], fb[3], bb[3], k, j, buzz, oq, tilt, gv, gn, og, ogk;
@@ -477,14 +482,22 @@ static __attribute__((noinline)) void formant_render_half(track_t *t, voice_t *v
         int32_t p16;
         inc = fmt_sung(v,m,&p16);
     }
-    if(inc>HALF_INC_MAX/2u){formant_full_fallback(t,v,out,n,m);return;}
+    stride=render_guarded_stride(t,(uint64_t)inc*2u);
+    if(stride==1u){formant_full_fallback(t,v,out,n,m);return;}
     uint8_t *flags=fmt_half_flag(t,v);
     int32_t *hist=fmt_half_history(t,v),last=*hist;
-    if(!(*flags&FMT_HALF_RATE)){
+    if(!(*flags&FMT_HALF_RATE) || (stride==4u && !(*flags&FMT_QUARTER_RATE))){
         /* Previous sample delay changes from one output sample to two.
          * Bounded extrapolation preserves the approximate filter slope. */
         y2=fmt_half_older(y1,y2);y4=fmt_half_older(y3,y4);
         y6=fmt_half_older(y5,y6);y8=fmt_half_older(y7,y8);
+        if(stride==4u && !(*flags&FMT_HALF_RATE)){
+            y2=fmt_half_older(y1,y2);y4=fmt_half_older(y3,y4);
+            y6=fmt_half_older(y5,y6);y8=fmt_half_older(y7,y8);
+        }
+    } else if(stride==2u && (*flags&FMT_QUARTER_RATE)){
+        y2=(int32_t)(((int64_t)y1+y2)>>1);y4=(int32_t)(((int64_t)y3+y4)>>1);
+        y6=(int32_t)(((int64_t)y5+y6)>>1);y8=(int32_t)(((int64_t)y7+y8)>>1);
     }
     /* vowel: VOWEL -> VOWL2 over TALK after note-on; ENV / LFO -> FLT move both */
     k = 0;
@@ -521,10 +534,10 @@ static __attribute__((noinline)) void formant_render_half(track_t *t, voice_t *v
         fa[j] = clamp(f, 60 * 16, 7000 * 16);
         ba[j] = clamp(b, 20 * 16, 1500 * 16);
     }
-    fres_coef_half_q29(&r1, (uint32_t)fa[0], (uint32_t)ba[0]);
-    fres_coef_half_q29(&r2, (uint32_t)fa[1], (uint32_t)ba[1]);
-    fres_coef_half_q29(&r3, (uint32_t)fa[2], (uint32_t)ba[2]);
-    fres_coef_half_q29(&r4, (uint32_t)clamp((int32_t)((3300u * 16u * (uint64_t)ratio) >> 16), 60 * 16, 7000 * 16),
+    fres_coef_rate_q29(stride,&r1, (uint32_t)fa[0], (uint32_t)ba[0]);
+    fres_coef_rate_q29(stride,&r2, (uint32_t)fa[1], (uint32_t)ba[1]);
+    fres_coef_rate_q29(stride,&r3, (uint32_t)fa[2], (uint32_t)ba[2]);
+    fres_coef_rate_q29(stride,&r4, (uint32_t)clamp((int32_t)((3300u * 16u * (uint64_t)ratio) >> 16), 60 * 16, 7000 * 16),
               (uint32_t)clamp((int32_t)((((250u * 16u * (uint64_t)ratio) >> 16) * bws) >> 16), 20 * 16, 1500 * 16));
 
     /* source: BUZZ (+ SHP modulation, + velocity) -> open quotient and tilt */
@@ -542,10 +555,11 @@ static __attribute__((noinline)) void formant_render_half(track_t *t, voice_t *v
     ogk = (og >> 2) * (4 + (buzz >> 10));               /* presence k = 1 .. 4.9 */
 
     /* Combine two one-pole steps once per block, not per sample. */
-    inc*=2u;
+    inc*=stride;
     tilt=2*tilt-((tilt*tilt)>>14);
-    ogk/=2; /* difference is now over two output samples */
-    for (i = 0; i < n; i+=2u) {
+    if(stride==4u)tilt=2*tilt-((tilt*tilt)>>14);
+    ogk/=(int32_t)stride; /* difference is now over two output samples */
+    for (i = 0; i < n; i+=stride) {
         int32_t e, x, a, s;
         if (ph < tp)                                    /* opening: + sin(pi u) * Tn / Tp */
             e = (sine_i(((ph >> 16) * rp) << 1) * 17644) >> 15;
@@ -575,7 +589,7 @@ static __attribute__((noinline)) void formant_render_half(track_t *t, voice_t *v
         y7 = clamp(a, -(1 << 28), 1 << 28);             /* int32 state stays far from overflow */
         s = soft_knee(clamp((int32_t)(((int64_t)y7 * og + (int64_t)(y7 - y8) * ogk) >> 21), -200000, 200000), 24000);
         ph += inc;
-        half_emit(out,i,voice_amp(s,m,i)*2,&last);
+        rate_emit(out,i,voice_amp(s,m,i)*2,&last,stride);
     }
     v->ph[0] = ph;
     v->ph[1] = (uint32_t)y7;
@@ -588,12 +602,13 @@ static __attribute__((noinline)) void formant_render_half(track_t *t, voice_t *v
     v->s[4] = y5;
     v->s[5] = y6;
     v->s[6] = lp;
-    *hist=last;*flags=FMT_HALF_RATE|FMT_HALF_ACTUAL;
+    *hist=last;*flags=FMT_HALF_RATE|FMT_HALF_ACTUAL|(stride==4u?FMT_QUARTER_RATE:0);
 }
 
 static void __attribute__((noinline)) formant_word_render_half(track_t *t, voice_t *v, int32_t *out, uint32_t n,
                                                           const vmod_t *m)
 {
+    uint32_t stride=render_stride(t);
     static const uint8_t BW0[3] = {80, 100, 160};      /* the bandwidths of F1 F2 F3 at x1 (Hz) */
     const int16_t *p = t->p;
     const sing_t *sg = sing_view(t);
@@ -620,12 +635,20 @@ static void __attribute__((noinline)) formant_word_render_half(track_t *t, voice
     }
     /* Preserve the same safety limit as vowel rendering at very high
      * fundamentals; normal WORDS, including frication, run at 22K. */
-    if(inc>HALF_INC_MAX/2u){formant_full_fallback(t,v,out,n,m);return;}
+    stride=render_guarded_stride(t,(uint64_t)inc*2u);
+    if(stride==1u){formant_full_fallback(t,v,out,n,m);return;}
     uint8_t *flags=fmt_half_flag(t,v);
     int32_t *hist=fmt_half_history(t,v),last=*hist;
-    if(!(*flags&FMT_HALF_RATE)){
+    if(!(*flags&FMT_HALF_RATE) || (stride==4u && !(*flags&FMT_QUARTER_RATE))){
         y2=fmt_half_older(y1,y2);y4=fmt_half_older(y3,y4);
         y6=fmt_half_older(y5,y6);y8=fmt_half_older(y7,y8);
+        if(stride==4u && !(*flags&FMT_HALF_RATE)){
+            y2=fmt_half_older(y1,y2);y4=fmt_half_older(y3,y4);
+            y6=fmt_half_older(y5,y6);y8=fmt_half_older(y7,y8);
+        }
+    } else if(stride==2u && (*flags&FMT_QUARTER_RATE)){
+        y2=(int32_t)(((int64_t)y1+y2)>>1);y4=(int32_t)(((int64_t)y3+y4)>>1);
+        y6=(int32_t)(((int64_t)y5+y6)>>1);y8=(int32_t)(((int64_t)y7+y8)>>1);
     }
     jd = (hum * 3) >> 4;                                 /* +-12 / 4096 at the most */
     jr = v->vjit;                                        /* (the period under way: as it began) */
@@ -649,12 +672,12 @@ static void __attribute__((noinline)) formant_word_render_half(track_t *t, voice
         fa[j] = clamp(f, 60 * 16, 7000 * 16);
         ba[j] = clamp(b, 20 * 16, 1500 * 16);
     }
-    fres_coef_half_q29(&r1, (uint32_t)fa[0], (uint32_t)ba[0]);
-    fres_coef_half_q29(&r2, (uint32_t)fa[1], (uint32_t)ba[1]);
-    fres_coef_half_q29(&r3, (uint32_t)fa[2], (uint32_t)ba[2]);
+    fres_coef_rate_q29(stride,&r1, (uint32_t)fa[0], (uint32_t)ba[0]);
+    fres_coef_rate_q29(stride,&r2, (uint32_t)fa[1], (uint32_t)ba[1]);
+    fres_coef_rate_q29(stride,&r3, (uint32_t)fa[2], (uint32_t)ba[2]);
     fw = clamp(sg->gf * 16, 0, 32767);                  /* frication's weight: F4 its resonance (SHIFT not on it), */
     r4r = ratio + (uint32_t)((((int32_t)65536 - (int32_t)ratio) * fw) >> 15);   /* no presence on the noise */
-    fres_coef_half_q29(&r4, (uint32_t)clamp((int32_t)(((uint32_t)clamp(sg->ff, 200, 7600) * 16u * (uint64_t)r4r) >> 16),
+    fres_coef_rate_q29(stride,&r4, (uint32_t)clamp((int32_t)(((uint32_t)clamp(sg->ff, 200, 7600) * 16u * (uint64_t)r4r) >> 16),
                                    60 * 16, 7600 * 16),
               (uint32_t)clamp((int32_t)(((uint32_t)clamp(sg->fb, 50, 5000) * 16u * (uint64_t)r4r) >> 16), 20 * 16,
                               5000 * 16));
@@ -677,10 +700,11 @@ static void __attribute__((noinline)) formant_word_render_half(track_t *t, voice
     og = (int32_t)(((int64_t)og * fmt_ratio((60 * 16 - p16) / 4)) >> 16);
     ogk = (int32_t)(((int64_t)((og >> 2) * (6 + (buzz >> 11))) * (32767 - fw)) >> 15);   /* (0.9.8: less presence) */
     /* Articulation still updates at the full control-block rate. */
-    inc*=2u;incq=(int32_t)(inc>>12);incj=inc+(uint32_t)(incq*jr);
-    dgv*=2;dga*=2;dgf*=2;ogk/=2;
+    inc*=stride;incq=(int32_t)(inc>>12);incj=inc+(uint32_t)(incq*jr);
+    dgv*=(int32_t)stride;dga*=(int32_t)stride;dgf*=(int32_t)stride;ogk/=(int32_t)stride;
     tilt=2*tilt-((tilt*tilt)>>14);
-    for (i = 0; i < n; i+=2u) {
+    if(stride==4u)tilt=2*tilt-((tilt*tilt)>>14);
+    for (i = 0; i < n; i+=stride) {
         int32_t e, x, a, s, nz, fz;
         if (ph < tp)
             e = (sine_i(((ph >> 16) * rp) << 1) * 17644) >> 15;
@@ -721,7 +745,7 @@ static void __attribute__((noinline)) formant_word_render_half(track_t *t, voice
             incj = inc + (uint32_t)(incq * jr);
             shim = 32768 + (jr * 128);
         }
-        half_emit(out,i,voice_amp(s,m,i)*2,&last);
+        rate_emit(out,i,voice_amp(s,m,i)*2,&last,stride);
     }
     v->ph[0] = ph;
     v->ph[1] = (uint32_t)y7;
@@ -735,7 +759,7 @@ static void __attribute__((noinline)) formant_word_render_half(track_t *t, voice
     v->s[4] = y5;
     v->s[5] = y6;
     v->s[6] = lp;
-    *hist=last;*flags=FMT_HALF_RATE|FMT_HALF_ACTUAL;
+    *hist=last;*flags=FMT_HALF_RATE|FMT_HALF_ACTUAL|(stride==4u?FMT_QUARTER_RATE:0);
 }
 
 static void formant_dispatch(track_t *t,voice_t *v,int32_t *out,uint32_t n,const vmod_t *m)

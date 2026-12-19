@@ -90,6 +90,8 @@ jobs:
           }
           run_gate render_equivalence render_equivalence
           run_gate render_experiment compile_run render_experiment_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
+          run_gate render_rate_policy compile_run render_rate_policy_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
+          run_gate flat_rate_ui compile_run flat_rate_ui_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
           run_gate synth_only compile_run synth_only_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
           run_gate synth_record_policy compile_run synth_record_policy_test
           run_gate fx_quality_modes compile_run fx_quality_modes_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
@@ -110,7 +112,10 @@ jobs:
               diff -u build/host/voice_split_serial.txt build/host/voice_split_parallel.txt &&
               build/host/voice_split_test serial half > build/host/voice_half_serial.txt &&
               build/host/voice_split_test split half > build/host/voice_half_parallel.txt &&
-              diff -u build/host/voice_half_serial.txt build/host/voice_half_parallel.txt
+              diff -u build/host/voice_half_serial.txt build/host/voice_half_parallel.txt &&
+              build/host/voice_split_test serial quarter > build/host/voice_quarter_serial.txt &&
+              build/host/voice_split_test split quarter > build/host/voice_quarter_parallel.txt &&
+              diff -u build/host/voice_quarter_serial.txt build/host/voice_quarter_parallel.txt
           }
           run_gate same_track_voice_split split_equivalence
           run_gate weighted_polyphony compile_run weighted_polyphony_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1

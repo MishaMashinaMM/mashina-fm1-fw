@@ -164,3 +164,35 @@ FM6 computes 16 operator samples per 32-sample control block, keeps operator/pit
 ### Governor experiment: rate-aware admission and actual FM6 operator work
 
 From published 55caff8. FULL allocation and synthesis stay unchanged. LOFI/NOISE completed 22K blocks cost 2 rather than 3 units. PHASE/FM6/LOFI/NOISE can reserve the guaranteed CTL half-rate cost immediately on note-on (vjit=2 pending, distinct from proof); other engines retain FULL charge until rendering confirms it. Partial-block dispatch and engine crossfades restore conservative costs. FM6 counts the operators whose loops really execute (including gain ramp-down); at most three active operators earn one additional unit of discount after a completed 22K block. The existing VOICE flags byte is reused per FM6 voice, no new RAM or persistence. Admission, aggregate work, victims and multicore tie-break estimates use the same accounting. Unchanged global governor thresholds, emergency protection, physical slots, FX and synthesis. Timing-based weights deferred until hardware observations validate this conservative model; existing per-track elapsed timing includes mixing and FX and is not a safe direct per-voice estimator. Added simultaneous chord burst, pending proof, fallback and actual operator-count checks.
+
+## Flat-project preview: 11K engine rate and RATE FALLBACK
+
+Hold PLAY to open PERFORMANCE. ALGORITHM selects the track; K1 steps through FULL
+(44.1 kHz), 22K (22.05 kHz) and 11K (11.025 kHz). Release all notes on that track
+before changing its mode. The track rows show requested modes; the footer
+`F/22/11` counts the full-, half- and quarter-rate active voices from their
+last completed render. The DAC, control tick and shared FX sample rate are
+unchanged. Each 11K engine evaluates 8 synthesis samples per 32 output samples
+with linear interpolation. Available on all nine melodic engines.
+
+Hold HOME, select the SYSTEM tab's RATE page, and use K1 (RATE FB):
+- OFF: always render at the selected rate, even if high-pitched or harmonically
+  rich sounds alias. This is the flat firmware's default.
+- 22K: guarded 11K voices may rise to 22K, never FULL; explicitly selected 22K
+  voices stay at 22K.
+- FULL: guarded 11K voices may rise to 22K or FULL; selected 22K voices may
+  rise to FULL. The guard uses actual effective oscillator increments (including
+  detune, ring/sync ratios or shimmer where applicable). VOICE reserves a lower
+  fundamental limit for its vocal excitation. PHASER, FM6, LOFI and NOISE already
+  intentionally use bandwidth-limited reduced-rate synthesis without pitch-based
+  promotion. Reduced-rate guards do not react to CPU pressure.
+
+The mode and fallback policy belong to the project, including the unsaved
+RESTORE LAST snapshot. MPR settings v6 adds one byte to v5 when needed; existing
+v1-v5 records remain readable with strict fallback in the flat preview. The
+Web Library transports the opaque settings bytes as before. Voice weights use
+the actual rate and conservative quarter-rate discounts, not a promise of
+device-measured polyphony. Native tests cover all presets, policy boundaries,
+phase advancement, cost accounting, project recall and the extended codec.
+Device timing, sound quality and headroom still require the hardware build
+and physical FM1 testing.
