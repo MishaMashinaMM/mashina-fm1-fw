@@ -32,8 +32,10 @@ assert.doesNotMatch(emulator, /id="sample-bank-controls"|id="sample-play"|id="sa
 assert.doesNotMatch(emulator, /withSampleBank|encodeSampleBank|sampleKit:|factory-voices\.json/, 'MASHINA emulator must not load sample kits');
 assert.match(workflow, /python3 tools\/build\.py --release 1\.0/, 'site must package MASHINA v1.0 firmware');
 assert.match(workflow,/MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1/);
-assert.match(readme,/32 USER.*96 LIBRARY/);
-assert.match(readme,/8 projects × 4 sections/);
+assert.match(readme,/32 .*USER.*96 .*LIBRARY/);
+assert.match(readme,/27 independent projects/);
+assert.match(workflow,/--flat-release/);
+assert.match(workflow,/MASHINA_FLAT_PROJECTS=1/);
 assert.doesNotMatch(installer,/web-library\/initialize\.html/);
 assert.match(workflow, /(?:sh|bash) web\/emu\/build\.sh/, 'site must build the MASHINA emulator');
 assert.doesNotMatch(workflow, /\bweb\/(?:STABLE|PREVIEW|CLASSIC)\b/, 'site must not publish pinned upstream firmware');

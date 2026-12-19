@@ -199,18 +199,26 @@ def main(pkg, version, out, prev=None):
             '<p style="border:2px solid #f90;padding:14px;font-weight:bold">' + warning + '</p>',
             installer_html, count=1)
         assert inserted == 1 and warning in installer_html, "missing clean-install warning banner"
-    if os.getenv("MASHINA_FLAT_PREVIEW") == "ONE-FM1-BACKUP-FIRST":
+    flat_preview = os.getenv("MASHINA_FLAT_PREVIEW") == "ONE-FM1-BACKUP-FIRST"
+    flat_release = os.getenv("MASHINA_FLAT_RELEASE") == "27-PROJECT-BACKUP-FIRST"
+    if flat_preview and flat_release:
+        raise SystemExit("choose one flat site mode")
+    if (pkg.parent.name == "flat-package") != (flat_preview or flat_release):
+        raise SystemExit("flat package and site mode must match")
+    if flat_preview or flat_release:
         if version != "1.0" or pkg.parent.name != "flat-package":
             raise SystemExit("flat preview site must use the isolated flat package")
-        warning = ("MASHINA 27-PROJECT DEVICE TEST — FIRST INSTALL FROM THE OLD LAYOUT ERASES "
+        title = "MASHINA 27-PROJECT DEVICE TEST" if flat_preview else "MASHINA 27-PROJECT RELEASE"
+        warning = (title + " — FIRST INSTALL FROM THE OLD LAYOUT ERASES "
                    "USER presets, projects, global settings, Bluetooth pairings and unsaved session. "
                    "Old backups are not compatible with this new layout. Back up the old firmware with its own tools. "
-                   "Test on ONE FM1 only. Compatible flat-project updates retain data. "
+                   + ("Test on ONE FM1 only. " if flat_preview else "") +
+                   "Compatible flat-project updates retain data. "
                    "Keep power and USB connected during installation and initialization.")
         click = '$("go").addEventListener("click", async () => {\n  if (writing) return;'
         assert installer_html.count(click) == 1
         installer_html = installer_html.replace(click, click + "\n  if (!confirm(" + json.dumps(warning) + ")) return;")
-        installer_html = installer_html.replace("v1.0 · MASHINA · BUILD", "v1.0 · MASHINA 27-PROJECT TEST · BUILD")
+        installer_html = installer_html.replace("v1.0 · MASHINA · BUILD", "v1.0 · MASHINA 27-PROJECT" + (" TEST" if flat_preview else "") + " · BUILD")
         installer_html, inserted = re.subn(r'(<body\b[^>]*>)', lambda m: m.group(1) +
             '<p style="border:2px solid #f90;padding:14px;font-weight:bold">' + warning + '</p>',
             installer_html, count=1)
@@ -265,6 +273,23 @@ def main(pkg, version, out, prev=None):
             manager = public_manager.read_text(encoding="utf-8")
             manager = manager.replace('href="initialize.html" hidden>Initialize storage', 'href="./guide.html" hidden>Storage information')
             public_manager.write_text(manager, encoding="utf-8")
+    if flat_release or flat_preview:
+        (fw / "PROJECT_LAYOUT").write_text("flat-27\n", encoding="utf-8")
+        # Preserve the old tool at an explicit legacy route for pre-upgrade backups.
+        library = out / "web-library"
+        legacy = library / "legacy-library.html"
+        (library / "index.html").replace(legacy)
+        old_html = legacy.read_text(encoding="utf-8")
+        old_html = re.sub(r'(<body\b[^>]*>)', lambda m: m.group(1) +
+            '<p style="border:2px solid #f90;padding:12px">LEGACY 8 × A–D — use only with old firmware to back up before installing 27-project MASHINA. <a href="./index.html">Current Web Library</a></p>',
+            old_html, count=1)
+        legacy.write_text(old_html, encoding="utf-8")
+        flat = (library / "flat-library.html").read_text(encoding="utf-8")
+        flat = flat.replace('href="./index.html">Legacy 8 × A–D library', 'href="./legacy-library.html">Legacy 8 × A–D library')
+        if flat_release:
+            flat = flat.replace("Development workspace", "27-project release")
+        for page_name in ("index.html", "flat-library.html"):
+            (library / page_name).write_text(flat, encoding="utf-8")
     shutil.copy(HERE / "404.html", out / "404.html")
     (out / "index.html").write_text(
         '<!doctype html><meta charset="utf-8"><title>MASHINA</title>'

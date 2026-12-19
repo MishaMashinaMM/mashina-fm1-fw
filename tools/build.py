@@ -452,9 +452,10 @@ def main():
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
     ap.add_argument("--flat-check-only", action="store_true", help="compile/link flat v1.0 target, never package")
     ap.add_argument("--flat-preview", action="store_true", help="isolated branch-only one-device test package")
+    ap.add_argument("--flat-release", action="store_true", help="public 27-project v1.0 package from main")
     a = ap.parse_args()
-    if a.flat_check_only or a.flat_preview:
-        if a.release != "1.0" or (a.flat_check_only and a.flat_preview):
+    if a.flat_check_only or a.flat_preview or a.flat_release:
+        if a.release != "1.0" or sum((a.flat_check_only, a.flat_preview, a.flat_release)) != 1:
             raise SystemExit("choose one flat build mode with --release 1.0")
         if a.flat_preview and not (
             os.environ.get("GITHUB_REF") == "refs/heads/flat-projects-cleanup"
@@ -463,6 +464,13 @@ def main():
             and os.environ.get("MASHINA_CLEAN_PREVIEW", "0") == "0"
         ):
             raise SystemExit("flat preview requires isolated branch and explicit preview authorization")
+        if a.flat_release and not (
+            os.environ.get("GITHUB_REF") == "refs/heads/main"
+            and os.environ.get("GITHUB_EVENT_NAME") in ("push", "workflow_dispatch")
+            and os.environ.get("MASHINA_FLAT_RELEASE") == "27-PROJECT-BACKUP-FIRST"
+            and os.environ.get("MASHINA_CLEAN_PREVIEW", "0") == "0"
+        ):
+            raise SystemExit("flat release requires main and explicit release authorization")
         os.environ["MASHINA_FLAT_PROJECTS"] = "1"
     elif os.environ.get("MASHINA_FLAT_PROJECTS") == "1":
         raise SystemExit("flat hardware builds require explicit preview or compile-only mode")
@@ -592,7 +600,7 @@ def main():
         print("  FAIL ", e)
     if errors:
         raise SystemExit("build: checks failed")
-    if a.flat_check_only or a.flat_preview:
+    if a.flat_check_only or a.flat_preview or a.flat_release:
         for line in syms.splitlines():
             if line.split() and line.split()[-1] in ("proj_slot", "song_idx"):
                 raise SystemExit("retired project/song allocation linked: " + line)
@@ -608,7 +616,7 @@ def main():
         pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY, fm1pkg_make.LIB96_LAYOUT_TAG), ota, PRODUCT)
         (preview / name).write_bytes(pkg)
         (preview / "SOURCE_COMMIT").write_text(os.environ.get("GITHUB_SHA", "") + "\n")
-        print(f"FLAT DEVICE PREVIEW: {len(img)} application bytes, {len(pkg)} package bytes; first layout transition clears incompatible data.")
+        print(f"FLAT {'PUBLIC RELEASE' if a.flat_release else 'DEVICE PREVIEW'}: {len(img)} application bytes, {len(pkg)} package bytes; first layout transition clears incompatible data.")
         return 0
     if lib96_compile:
         print(f"LIB96 COMPILE ONLY: {len(img)} application bytes; no installable package.")

@@ -495,6 +495,9 @@ const parse = {
     /* (JIANT 0.8.5) 'Y' 1 n, the last tag: LYRIC (cmd 39), a track's lyric of at most n bytes; 0 = none */
     const ty = trailer.length - 3;
     o.lyric = ty >= 0 && trailer[ty] === 0x59 && trailer[ty + 1] === 1 ? trailer[ty + 2] : 0;
+    // Flat-project INFO capability Z/2/27/1; old A-D controls cannot
+    // represent this bank. The matching Web Library owns project/backup actions.
+    o.flatProjects = trailer.some((b,i)=>b===0x5A && trailer[i+1]===2 && trailer[i+2]===27 && trailer[i+3]===1);
     return o;
   },
   [CMD.LYRIC](a) { const r = new Reader(a); return { track: r.b(), rc: r.b(), text: r.s() }; },
@@ -3190,7 +3193,7 @@ async function load(d) {
       d.names[e] = r.names;
       d.titles[e] = r.titles;
     }
-    for (let k = 0; k < 4; k++) {                    /* PROJECT op 2: is the slot used */
+    for (let k = 0; !d.info.flatProjects && k < 4; k++) { /* PROJECT op 2: is the slot used */
       try { d.slotUsed[k] = parse[CMD.PROJECT](await sessionRequest(d, req.project(2, k))).used; }
       catch (e) { if (e.message === "closed") throw e; }
     }
@@ -3564,6 +3567,12 @@ function renderSlots() {
   renderBackup();
   const box = $("slots");
   box.replaceChildren();
+  const flat = !!dev?.info?.flatProjects;
+  $("p-projects").querySelector('[data-t="projHelp"]').hidden = flat;
+  if (flat) {
+    box.append(el("a", { href:"../../web-library/flat-library.html", text:"27 projects and complete backups → Web Library" }));
+    return;
+  }
   for (let i = 0; i < 4; i++) {
     const u = dev.slotUsed[i];
     box.append(el("span", { text: String.fromCharCode(65 + i) }),
@@ -3633,9 +3642,10 @@ setInterval(async () => {
 
 /* Complete archives remain on this computer; no project is uploaded to a server. */
 function renderBackup() {
-  const referenceLayout=/\bv0\.(?:14|15)\b/i.test(dev?.info?.version||"");
+  const referenceLayout=!!dev?.info?.flatProjects || /\bv0\.(?:14|15)\b/i.test(dev?.info?.version||"");
   const caps = referenceLayout?0:(dev?.info?.backupCaps || 0);
   $("library-backup-link").hidden=!referenceLayout;
+  $("library-backup-link").querySelector("a").href=dev?.info?.flatProjects?"../../web-library/flat-library.html":"../../web-library/";
   $("backup-export").disabled = !(caps & 1);
   $("backup-import").disabled = !(caps & 2);
   $("backup-help").textContent = referenceLayout?"":t(caps & 1 ? "backupHelp" : "backupOld");

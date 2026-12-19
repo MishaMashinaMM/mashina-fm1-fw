@@ -46,7 +46,7 @@ Use the displayed K knob to adjust a setting. HOME exits the menu. **LEARN CLEAR
 
 **LEVELER (K4 on AUDIO):** OFF disables automatic gain compensation, preserving natural note and chord dynamics. LITE applies gentle compensation (approximately −3 to +2 dB); FULL (default) retains the original behavior (approximately −9 to +6 dB). All modes retain peak limiting and soft clipping, so very loud chords may still be attenuated. The setting takes effect during playback. Exit with HOME to save it globally across restarts; it is not saved per project. **BPM LOCK** is now K4 on MIDI.
 
-**RESTORE LAST (SYSTEM):** when enabled, FM1 remembers your latest eligible performance setup, including mixer, EQ, FX QUALITY, TRACKS (4/6), latched mutes, MIDI routing, per-track FULL/22K modes, tuning, timing and macros, after you stop playing and leave it idle. Give it time to save before switching off; it does not save every adjustment immediately. Save edited sounds to USER and save important projects explicitly. RESTORE LAST is not a substitute for a complete backup.
+**RESTORE LAST (SYSTEM):** when enabled, FM1 remembers your latest eligible performance setup, including mixer, EQ, FX QUALITY, TRACKS (4/6), latched mutes, MIDI routing, per-track FULL/22K modes, tuning, timing and macros, after you stop playing and leave it idle. Give it time to save before switching off; it does not save every adjustment immediately. Sound edits are included in the restored session. With RESTORE LAST OFF, project 01 is loaded at startup (factory startup sounds if empty). Save important projects explicitly. RESTORE LAST is not a substitute for a complete backup.
 
 
 ## 2. External MIDI and the six-track mixer
@@ -146,7 +146,7 @@ The 96 factory LIBRARY sounds cover all ten melodic engines. Many presets are na
 
 ## 4. Performance monitor and sound quality
 
-Hold **PLAY** to open the performance monitor. All six tracks are visible, with their preset, engine, quality mode, held/active voices (H/V) and CPU load. Tracks 5 and 6 show OFF when only four tracks are enabled. Turn **ALGORITHM** to select an enabled track; the orange marker identifies your selection. This selection does not change the track you were editing before opening the monitor. Turn **K1** left for **FULL**, right for **22K**. All ten engines support both modes, including VOICE with WORDS. FULL preserves the original sound. Some sounds or notes may automatically use FULL when necessary. Release all notes and wait for their sound to fade before changing mode. 22K can make dense layers easier to play, with less high-frequency detail or a different tonal character. If notes are being cut, try 22K on the more demanding tracks, then reduce FX quality in GLO > FX QUALITY or turn off unused effects and EQ. Available polyphony depends on the sounds and settings; it is not a fixed number. The setting is independent for each track. SAVE PROJECT stores all six quality modes together with FX QUALITY, EQ, TRACKS (4/6), track mutes, levels, pan and MIDI routing (including CC88–90 live routing) for the selected A–D section. LOAD and LIVE RECALL restore these settings together. RESTORE LAST also remembers them. Older sections without saved modes load in FULL and keep the current track count. Momentary SOLO is not saved. Tap PLAY or another section button to leave the monitor.
+Hold **PLAY** to open the performance monitor. All six tracks are visible, with their preset, engine, quality mode, held/active voices (H/V) and CPU load. Tracks 5 and 6 show OFF when only four tracks are enabled. Turn **ALGORITHM** to select an enabled track; the orange marker identifies your selection. This selection does not change the track you were editing before opening the monitor. Turn **K1** left for **FULL**, right for **22K**. All ten engines support both modes, including VOICE with WORDS. FULL preserves the original sound. Some sounds or notes may automatically use FULL when necessary. Release all notes and wait for their sound to fade before changing mode. 22K can make dense layers easier to play, with less high-frequency detail or a different tonal character. If notes are being cut, try 22K on the more demanding tracks, then reduce FX quality in GLO > FX QUALITY or turn off unused effects and EQ. Available polyphony depends on the sounds and settings; it is not a fixed number. The setting is independent for each track. SAVE PROJECT stores all six quality modes together with FX QUALITY, EQ, TRACKS (4/6), track mutes, levels, pan and MIDI routing (including CC88–90 live routing) for the selected project. LOAD and LIVE RECALL restore these settings together. RESTORE LAST also remembers them. Momentary SOLO is not saved. Tap PLAY or another section button to leave the monitor.
 
 MASHINA is a melodic synthesizer. For drum kits and finger drumming, use [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw).
 
@@ -215,7 +215,7 @@ Open **GLO → MIX → FX QUALITY**. K1 DIST, K2 CHORUS, K3 DELAY, K4 REVERB eac
 
 ### Saving and loading
 
-Use **SAVE** for edited sounds, project slots and the library. Each A–D section stores preset references, mixer and MIDI settings, zones, tuning, timing and macros, plus FX QUALITY, EQ, GLO → MAP settings and per-track FULL/22K modes. If you load a different project without saving, unsaved adjustments may be lost.
+Use **SAVE** for edited sounds, project slots and the library. Each project stores all six sounds with their edits, mixer and MIDI settings, zones, tuning, timing and macros, plus FX QUALITY, EQ, GLO → MAP settings and per-track FULL/22K modes. If you load a different project without saving, unsaved adjustments may be lost.
 
 **SAVE → LIBRARY → TOOLS** provides four actions:
 
@@ -228,7 +228,7 @@ Use **SAVE** for edited sounds, project slots and the library. Each A–D sectio
 
 ### Live Recall
 
-**Long-press REC** to enable Live Recall. Then tap **FX**, **SEL**, **ENV**, or **LFO** to recall saved project slots **A**, **B**, **C**, or **D**. Long-press REC again to leave Live Recall mode. Previously sounding notes stop when you change sections.
+**Long-press REC** to enable Live Recall. Then press one of the 27 physical keys to recall project **01–27**; empty slots do nothing. Long-press REC again to leave Live Recall mode. Previously sounding notes stop when you change projects.
 
 ### Panic mode
 
@@ -245,40 +245,31 @@ Use **SAVE** for edited sounds, project slots and the library. Each A–D sectio
 | Bank | Positions | MIDI Program Change (0-based) | Storage |
 | --- | --- | --- | --- |
 | USER | 001–032 | 0–31 | Edit and save sounds on FM1; replace, move or export them in Web Library |
-| LIBRARY | 033–128 | 32–127 | 96 factory-backed sounds; replace or revert to factory presets in Web Library |
+| LIBRARY | 033–128 | 32–127 | 96 permanent, read-only factory sounds |
 
-Open **SAVE → PRESETS**. K4 selects **BANK: ALL / USER / LIB**; K1 and the PRESETS encoder navigate positions; K2 selects an engine; K3 marks or unmarks the current favorite. USER positions stay numbered even when empty. LIBRARY sounds are loaded and played like USER sounds, but saving an edited sound requires a USER slot. The offline factory collection contains 96 melodic sounds, including FM6. To keep edits to a sound, save the sound to USER first.
+Open **SAVE → PRESETS**. K4 selects **BANK: ALL / USER / LIB**; K1 and the PRESETS encoder navigate positions; K2 selects an engine; K3 marks or unmarks the current favorite. USER positions stay numbered even when empty. LIBRARY sounds are loaded and played like USER sounds, but saving a reusable edited sound requires a USER slot. Project SAVE stores the edited sound directly. The offline factory collection contains 96 melodic sounds, including FM6. Save to USER only if you want to create a reusable preset. A project can keep the edits without a separate USER save.
 
 ### Saving an edited preset on FM1
 
-Select a track and edit its sound. Open **SAVE → USER** (SOUND group). K1 selects slot 001–032, K2 LOAD loads it, K3 ERASE clears it after confirmation, K4 SAVE stores the selected track's sound. Select the action with its knob and press OCT+ to execute; enter a name and confirm. Occupied slots require overwrite confirmation. Saving assigns the USER slot to the track. **T1: ASSIGN PRESET** means load a numbered preset; **T1: SAVE PRESET** means save the modified sound first. The number identifies the affected track.
+Select a track and edit its sound. Open **SAVE → USER** (SOUND group). K1 selects slot 001–032, K2 LOAD loads it, K3 ERASE clears it after confirmation, K4 SAVE stores the selected track's sound. Select the action with its knob and press OCT+ to execute; enter a name and confirm. Occupied slots require overwrite confirmation. Saving assigns the USER slot to the track.
 
-### Eight projects, four sections each (A–D)
+### 27 independent projects (01–27)
 
-When saving a project, Tn: SAVE SOUND! means track n has unsaved sound edits. Save the sound first; SAVE TO USER SLOT means the edited LIBRARY sound must be saved to a USER slot. To use different sounds in different projects, use different preset slots. Mixer, routing and other project settings can be saved directly.
+Open **SAVE → PROJECT**, select 01–27 with K1, use K3 LOAD or K4 SAVE and confirm with OCT+. Enter a name when saving. Each project stores the actual six sounds, even edited factory sounds, with no need to save separate presets. An asterisk after a preset name indicates that the sound differs from its stored preset. Changes to USER slots never change a saved project.
 
-
-Projects store references to the numbered presets rather than copies of sounds. Each of the eight projects has four sections, A–D, with up to six track references and independent performance settings: track levels and pan, TRACKS (4/6), latched mutes and MIDI routing (GLO → MAP, including CC88–90 live routing), note/velocity zones, fixed velocity, transpose, fine tuning, note delay, CC macros, the four FX QUALITY settings (OFF / LITE / FULL), all three EQ gains and EQ ON/OFF, and FULL/22K mode for each track. LOAD and LIVE RECALL restore these settings together. Momentary SOLO is not saved. Replacing a sound in a numbered position changes it wherever that position is referenced. Save an edited sound to USER before saving a project; unsaved sound edits are not embedded in the project. If you need two versions of a sound, save them to two distinct USER slots. **REC (hold) + FX / SEL / ENV / LFO** recalls A / B / C / D of the selected project. Clearing a referenced USER slot in Web Library is blocked if it would leave a missing sound.
+The snapshot also saves levels and pan, TRACKS (4/6), latched mutes and MIDI routing (GLO → MAP, including CC88–90 live routing), note/velocity zones, fixed velocity, transpose, fine tuning, note delay, CC macros, FX QUALITY, EQ and FULL/22K mode. Momentary SOLO is not saved. Hold REC to enter Live Recall, then press one of the 27 keys; hold REC again to return to playing.
 
 ### Web Library: manage sounds, projects and complete performances
 
-Open the [MASHINA Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/) in desktop Chrome or Edge; connect via USB MIDI and stop playing during transfers. The left side contains device positions; the right side is an independent offline collection.
+Open [MASHINA Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/) in Chrome or Edge. Connect by USB MIDI and stop playing. Click **Connect FM1** and wait for verified readings. The 27-project manager uses the following tabs:
 
-1. Click **Connect FM1** in BACKUP. The progress dialog shows automatic reading and verification; wait until complete. No files are downloaded unless you choose **Save complete backup**. Successful writes update the displayed device data automatically. Use **Refresh device data** if you change the device outside the browser.
-
-   Use **Add factory sounds** or **Add device sounds** to populate Available presets. **Import JSON** merges sounds; **Open collection** replaces the list. Remove with × or **Remove selected**. **Save collection** asks for a filename and saves the entire remaining list. A sound collection can be used in either USER or LIBRARY. Double-click a preset or project name to edit it inline; Enter or clicking outside saves, Escape cancels. Names use 1–12 printable ASCII characters. Device edits are staged until **Write USER changes**, **Write LIBRARY changes** or **Write PROJECT changes**; offline edits are immediate. Rename a project label to rename all occupied A–D sections.
-2. In **USER** or **LIBRARY**, import JSON, search and filter the source list, or choose factory/device sounds. Drag onto a numbered destination to replace it; drag between device slots to move or swap. LIBRARY overrides may be reset to their factory sound. The queue lists changes and affected project references. Applying changes to currently loaded sounds reloads the current performance. Stop playing before applying.
-3. Click one row, Ctrl-click to toggle individual items, Shift-click to select a range, Ctrl+A to select all matching source items (even on other pages) or occupied device positions, Escape to clear. Drag any selected item to place a group in consecutive destinations. If it cannot fit, nothing is staged. Device groups swap displaced items into vacated positions. Drag selected device rows into the collection and **Save collection** to keep them in JSON. Collections may contain thousands of sounds or projects, independent of the FM1 capacity.
-4. In **PROJECTS**, drag complete A–D projects or individual A–D chips into the destination project. References are numerical: ensure the corresponding sounds are installed. The saved project collection does not embed those sounds.
-5. In **BACKUP**, **Save complete performance** includes USER, LIBRARY overrides, all eight projects, current performance and settings, including staged edits. Open a complete file offline to arrange it without FM1; later use **Write complete backup** to restore it. Only explicit Write actions write to the device.
-
-See the [Web Library guide](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/guide.html) for backup/restore details. A preset or project collection is not a full device backup. The USB device now appears as **MASHINA**; reselect MIDI ports in your DAW if necessary.
+- **USER:** import or capture sounds with Add factory sounds / Add device sounds, select a destination, queue changes and press Write USER changes. Save collection exports the offline collection. Factory LIBRARY slots are read-only.
+- **PROJECTS:** import JSON or Add device projects; choose a project and a destination, queue changes, review them and press Write PROJECT changes. A project file contains the six sounds as well as settings. Save collection exports the offline collection.
+- **BACKUP:** Save 27-project backup exports the whole project bank. Save complete device backup includes all 27 projects, all 32 USER slots, global settings and the unsaved performance. Choose complete device backup and Restore complete backup to restore it; stop playing and keep USB connected throughout. Restore writes individual objects, not one atomic transaction.
 
 ### First installation and updates
 
-Use the [installer](https://mishamashinamm.github.io/mashina-fm1-fw/webapp/installer/) and leave FM1 powered until it starts. Installing v1.0 over another firmware or an incompatible older MASHINA version (including v0.14) automatically clears presets, projects and settings. Save anything you want to keep beforehand. Compatible updates retain data. No separate initialization is necessary.
-
-Back up before updating. Old drum sounds cannot be played in this firmware; projects referencing replaced LIBRARY sounds may sound different. Restore compatible melodic sounds individually and check your projects.
+First installation from old MASHINA (8 × A–D) or other firmware clears incompatible USER presets, projects, global settings, Bluetooth pairings and unsaved performance. Before flashing, use the old firmware's [legacy Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/legacy-library.html) to back up anything important. Old project and full-device backup files cannot be restored directly into the new layout. Keep the unit powered until initialization completes. Compatible flat-project updates retain data.
 
 ## 8. Example live configurations
 

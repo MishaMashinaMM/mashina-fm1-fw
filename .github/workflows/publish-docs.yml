@@ -57,6 +57,7 @@ jobs:
           from pathlib import Path
           a=json.loads(Path("build/pages/firmware/versions.json").read_text())
           assert a and a[0]["version"].removeprefix("v") == "1.0"
+          assert Path("build/pages/firmware/PROJECT_LAYOUT").read_text().strip() == "flat-27"
           assert (Path("build/pages/firmware") / a[0]["file"]).is_file()
           PY
             then
