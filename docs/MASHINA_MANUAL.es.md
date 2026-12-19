@@ -8,7 +8,7 @@ MASHINA convierte el M-VAVE FM1 en un módulo de sonido de seis pistas para tecl
 
 Girando **SELECT** se cambia de página; **ALGORITHM** selecciona una pista cuando no tiene una función específica. **K1–K4** modifican los valores visibles. **OCT−/OCT+** cambian la octava del teclado del FM1.
 
-Para abrir el menú mantené **HOME**; sus páginas son **SCREEN**, **AUDIO**, **MIDI**, **USB**, **CONTROLS** y **SYSTEM**. En **AUDIO → TRACKS** elegís cuatro o seis pistas activas. **MIDI → LEARN** permite aprender controles; **LEARN CLEAR** borra asignaciones. **SYSTEM → ABOUT** presenta información del equipo.
+Para abrir el menú mantené **HOME**; sus páginas son **SCREEN**, **AUDIO**, **MIDI**, **USB**, **CONTROLS**, **RATE** y **SYSTEM**. En **AUDIO → TRACKS** elegís cuatro o seis pistas activas. **MIDI → LEARN** permite aprender controles; **LEARN CLEAR** borra asignaciones. **SYSTEM → ABOUT** presenta información del equipo.
 
 ### Referencia completa de controles
 
@@ -187,7 +187,19 @@ Estos motores siguen disponibles junto a los nuevos. Elegí un preset para escuc
 
 ### Monitor de interpretación
 
-Mantené **PLAY** para abrir el monitor de interpretación. Se ven las seis pistas con su preset, motor, calidad, voces mantenidas/activas (H/V) y carga de CPU. Las pistas 5 y 6 muestran OFF si solo hay cuatro habilitadas. Girá **ALGORITHM** para elegir una pista habilitada; la marca naranja indica la selección. No cambia la pista que estabas editando antes de abrir el monitor. Girá **K1** a la izquierda para **FULL**, a la derecha para **22K**. Los diez motores admiten ambos modos, incluso VOICE con WORDS. FULL conserva el sonido original. Algunos sonidos o notas pueden pasar automáticamente a FULL cuando sea necesario. Soltá todas las notas y esperá a que se apague el sonido antes de cambiar. 22K facilita las capas densas, con menos detalle en los agudos o un carácter sonoro distinto. Si se cortan notas, probá 22K en las pistas más exigentes y luego reducí la calidad de efectos en GLO > FX QUALITY o desactivá los efectos y el EQ que no necesites. La polifonía disponible depende de los sonidos y ajustes; no es una cifra fija. El ajuste es independiente por pista. En SAVE → PROJECT, elegí 01–27 con K1; K3 LOAD o K4 SAVE, confirmá con OCT+. Cada proyecto contiene los seis sonidos con sus cambios y los ajustes de interpretación (mixer, MIDI, zonas, afinación, macros, FX QUALITY, EQ y FULL/22K). No hace falta guardar los sonidos en USER primero. Un asterisco indica un preset modificado; cambiar un preset no altera proyectos guardados.
+Mantené **PLAY** para abrir PERFORMANCE. Las seis pistas muestran el preset, motor, modo solicitado, voces mantenidas/activas (H/V) y carga de CPU. T5 y T6 muestran OFF con cuatro pistas activas. Girá **ALGORITHM** para seleccionar una pista habilitada (marca naranja) sin cambiar la pista que editabas. Soltá todas las notas y esperá a que se apague el sonido; con **K1** recorré **FULL** (44,1 kHz), **22K** (22,05 kHz) y **11K** (11,025 kHz). A la izquierda sube la calidad, a la derecha baja la frecuencia. Los diez motores melódicos admiten los tres modos. F/22/11 indica las voces activas a cada frecuencia real. Tocá PLAY u otra tecla de sección para salir.
+
+FULL conserva el sonido original; 22K y 11K reducen el trabajo del motor, con posibles cambios en el timbre, los agudos y aliasing. El DAC, el reloj de control y los efectos compartidos mantienen su frecuencia. Si se cortan notas, reducí la frecuencia de las pistas más exigentes, luego la calidad de FX o apagá el EQ innecesario. La polifonía depende de sonidos, efectos, frecuencia y CPU; no es fija.
+
+**Rate fallback (RATE FB):** mantené HOME, elegí la página RATE de SYSTEM con SELECT y usá K1.
+
+| Opción | Comportamiento |
+| --- | --- |
+| **OFF** (predeterminada) | Respeta estrictamente la frecuencia elegida; se admite aliasing en notas altas o sonidos ricos en armónicos. |
+| **22K** | Una voz a 11K puede subir a 22K si lo requiere la protección espectral del motor; nunca a FULL. |
+| **FULL** | Una voz a 11K puede subir a 22K o FULL; una a 22K puede subir a FULL si lo requiere dicha protección. |
+
+El aumento de frecuencia depende del tono efectivo y las protecciones del motor, no de la carga de CPU; no es automático para todos los motores. La fila muestra el modo solicitado y F/22/11 las frecuencias reales. SAVE PROJECT y LOAD/LIVE RECALL conservan los seis modos y RATE FB, y RESTORE LAST conserva los cambios sin guardar tras un período de reposo. SOLO momentáneo no se guarda.
 
 MASHINA se centra en síntesis melódica. Para baterías y percusión usá [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw).
 
@@ -248,7 +260,7 @@ Para **CC85–87**, utilizá **canal 13 para T1, 14 para T2, 15 para T3**. Un va
 
 Las barras verticales ecualizan **la mezcla final, incluidos los efectos**. K1 LOW, K2 MID y K3 HIGH (±15 dB); K4 ON/OFF. Guardá el proyecto.
 
-En SAVE → PROJECT, elegí 01–27 con K1; K3 LOAD o K4 SAVE, confirmá con OCT+. Cada proyecto contiene los seis sonidos con sus cambios y los ajustes de interpretación (mixer, MIDI, zonas, afinación, macros, FX QUALITY, EQ y FULL/22K). No hace falta guardar los sonidos en USER primero. Un asterisco indica un preset modificado; cambiar un preset no altera proyectos guardados.
+En SAVE → PROJECT, elegí 01–27 con K1; K3 LOAD o K4 SAVE, confirmá con OCT+. Cada proyecto contiene los seis sonidos con sus cambios y los ajustes de interpretación (mixer, MIDI, zonas, afinación, macros, FX QUALITY, EQ y FULL/22K/11K). No hace falta guardar los sonidos en USER primero. Un asterisco indica un preset modificado; cambiar un preset no altera proyectos guardados. Cada proyecto guarda los seis modos FULL/22K/11K y RATE FB con los seis sonidos editados.
 
 Mantené REC para entrar en Live Recall; pulsá una de las 27 teclas para cargar el proyecto 01–27. Mantené REC otra vez para tocar normalmente.
 
@@ -279,7 +291,7 @@ En **GLO → MIX → FX QUALITY**, K1 DIST, K2 CHORUS, K3 DELAY y K4 REVERB sele
 | K3 | **NEW PROJECT** — crear proyecto |
 | K4 | **CPU TEST** — prueba de CPU |
 
-Cada sección guarda referencias a presets, mezcla, MIDI, zonas, afinación, tiempos, macros, FX QUALITY, EQ, ajustes de GLO → MAP y modos FULL/22K por pista. Al cargar otro proyecto sin guardar podés perder cambios.
+Cada proyecto guarda los seis modos FULL/22K/11K y RATE FB con los seis sonidos editados.
 
 ### Live Recall
 
@@ -303,7 +315,7 @@ Elegí una pista y editá el sonido. Abrí **SAVE → USER** (SOUND). K1 elige 0
 
 ### 27 proyectos independientes (01–27)
 
-En SAVE → PROJECT, elegí 01–27 con K1; K3 LOAD o K4 SAVE, confirmá con OCT+. Cada proyecto contiene los seis sonidos con sus cambios y los ajustes de interpretación (mixer, MIDI, zonas, afinación, macros, FX QUALITY, EQ y FULL/22K). No hace falta guardar los sonidos en USER primero. Un asterisco indica un preset modificado; cambiar un preset no altera proyectos guardados.
+En SAVE → PROJECT, elegí 01–27 con K1; K3 LOAD o K4 SAVE, confirmá con OCT+. Cada proyecto contiene los seis sonidos con sus cambios y los ajustes de interpretación (mixer, MIDI, zonas, afinación, macros, FX QUALITY, EQ y FULL/22K/11K). No hace falta guardar los sonidos en USER primero. Un asterisco indica un preset modificado; cambiar un preset no altera proyectos guardados. Cada proyecto guarda los seis modos FULL/22K/11K y RATE FB con los seis sonidos editados.
 
 Mantené REC para entrar en Live Recall; pulsá una de las 27 teclas para cargar el proyecto 01–27. Mantené REC otra vez para tocar normalmente.
 

@@ -48,7 +48,7 @@ static void policy(void){
 }
 static void fixtures(void){
     const uint32_t engines[]={ENGI_ANALOG,ENGI_ATMOS,ENGI_INDUSTRIAL,ENGI_BRASS,
-        ENGI_PHASE,ENGI_VOICE,ENGI_FM6,ENGI_LOFI,ENGI_NOISE};
+        ENGI_PHASE,ENGI_VOICE,ENGI_FM6,ENGI_LOFI,ENGI_NOISE,ENGI_WHEEL};
     render_rate_fallback=RATE_FB_OFF;
     for(uint32_t k=0;k<sizeof engines/sizeof engines[0];k++){
         uint32_t eng=engines[k];

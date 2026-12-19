@@ -47,7 +47,7 @@ for lang in ("es", "ja", "ru", "sr", "hi"):
                   "Save 27-project backup", "Web Library"):
         assert token in content, f"{lang}: missing v0.15 preset topic {token}"
     for token in ("MIXER", "ROUTE", "ZONES", "TUNING", "ATMOS", "BRASS",
-                  "INDUSTRIAL", "FX QUALITY", "22K", "BLUETOOTH INIT", "SEQ",
+                  "INDUSTRIAL", "FX QUALITY", "22K", "11K", "RATE FB", "BLUETOOTH INIT", "SEQ",
                   "PLAY", "REC", "MIDI Learn", "CC85", "CC86", "CC87",
                   "CC88", "CC89", "CC90", "PANIC", "EQ", "INIT SOUND",
                   "CLEAR SLOT", "NEW PROJECT", "CPU TEST"):

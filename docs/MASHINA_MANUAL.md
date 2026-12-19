@@ -36,6 +36,7 @@ On most sections, **press a section button once** to open it, turn **SELECT** to
 | **MIDI** | MIDI output, MIDI Learn, clear learned controls, **BPM LOCK** |
 | **USB** | USB audio, USB level |
 | **CONTROLS** | Hold time, knob speedup, FX latch, calibration |
+| **RATE** (SYSTEM tab) | RATE FB (OFF / 22K / FULL) |
 | **SYSTEM** | Restore last, CPU cores, CPU clock, ABOUT |
 
 Panel buttons stay fully bright while active or held, and glow steadily at a lower level otherwise. Keyboard note, scale and map indications remain functional.
@@ -46,7 +47,7 @@ Use the displayed K knob to adjust a setting. HOME exits the menu. **LEARN CLEAR
 
 **LEVELER (K4 on AUDIO):** OFF disables automatic gain compensation, preserving natural note and chord dynamics. LITE applies gentle compensation (approximately −3 to +2 dB); FULL (default) retains the original behavior (approximately −9 to +6 dB). All modes retain peak limiting and soft clipping, so very loud chords may still be attenuated. The setting takes effect during playback. Exit with HOME to save it globally across restarts; it is not saved per project. **BPM LOCK** is now K4 on MIDI.
 
-**RESTORE LAST (SYSTEM):** when enabled, FM1 remembers your latest eligible performance setup, including mixer, EQ, FX QUALITY, TRACKS (4/6), latched mutes, MIDI routing, per-track FULL/22K modes, tuning, timing and macros, after you stop playing and leave it idle. Give it time to save before switching off; it does not save every adjustment immediately. Sound edits are included in the restored session. With RESTORE LAST OFF, project 01 is loaded at startup (factory startup sounds if empty). Save important projects explicitly. RESTORE LAST is not a substitute for a complete backup.
+**RESTORE LAST (SYSTEM):** when enabled, FM1 remembers your latest eligible performance setup, including mixer, EQ, FX QUALITY, TRACKS (4/6), latched mutes, MIDI routing, per-track FULL/22K/11K modes and RATE FB, tuning, timing and macros, after you stop playing and leave it idle. Give it time to save before switching off; it does not save every adjustment immediately. Sound edits are included in the restored session. With RESTORE LAST OFF, project 01 is loaded at startup (factory startup sounds if empty). Save important projects explicitly. RESTORE LAST is not a substitute for a complete backup.
 
 
 ## 2. External MIDI and the six-track mixer
@@ -146,7 +147,19 @@ The 96 factory LIBRARY sounds cover all ten melodic engines. Many presets are na
 
 ## 4. Performance monitor and sound quality
 
-Hold **PLAY** to open the performance monitor. All six tracks are visible, with their preset, engine, quality mode, held/active voices (H/V) and CPU load. Tracks 5 and 6 show OFF when only four tracks are enabled. Turn **ALGORITHM** to select an enabled track; the orange marker identifies your selection. This selection does not change the track you were editing before opening the monitor. Turn **K1** left for **FULL**, right for **22K**. All ten engines support both modes, including VOICE with WORDS. FULL preserves the original sound. Some sounds or notes may automatically use FULL when necessary. Release all notes and wait for their sound to fade before changing mode. 22K can make dense layers easier to play, with less high-frequency detail or a different tonal character. If notes are being cut, try 22K on the more demanding tracks, then reduce FX quality in GLO > FX QUALITY or turn off unused effects and EQ. Available polyphony depends on the sounds and settings; it is not a fixed number. The setting is independent for each track. SAVE PROJECT stores all six quality modes together with FX QUALITY, EQ, TRACKS (4/6), track mutes, levels, pan and MIDI routing (including CC88–90 live routing) for the selected project. LOAD and LIVE RECALL restore these settings together. RESTORE LAST also remembers them. Momentary SOLO is not saved. Tap PLAY or another section button to leave the monitor.
+Hold **PLAY** to open PERFORMANCE. All six tracks show their preset, engine, requested quality mode, held/active voices (H/V) and CPU load. T5 and T6 show OFF in four-track mode. Turn **ALGORITHM** to select an enabled track (the orange marker); this does not change the track you were editing. Release all notes and wait for their sound to fade, then turn **K1** to step through **FULL** (44.1 kHz), **22K** (22.05 kHz) and **11K** (11.025 kHz). Turn left for higher quality and right for lower rates. All ten melodic engines support these rates. The F/22/11 footer counts actual full-, half- and quarter-rate active voices. Tap PLAY or another section button to leave the monitor.
+
+FULL preserves the original sound; 22K and 11K reduce engine work and can change the high-frequency detail, aliasing and tone. The DAC, control tick and shared FX sample rate stay unchanged. If notes are cut, reduce the rate on demanding tracks, and then the FX quality or EQ if necessary. The polyphony increase depends on the sounds, rates, effects and CPU load, not a fixed number.
+
+**Rate fallback (RATE FB):** hold HOME, choose the SYSTEM tab's RATE page with SELECT, then use K1.
+
+| Setting | Behavior |
+| --- | --- |
+| **OFF** (default) | Strict: every voice stays at its selected rate, even if high notes or rich harmonics introduce aliasing. |
+| **22K** | An 11K voice may rise to 22K when its engine's pitch/spectral guard requires it. Never rises from 11K or 22K to FULL. |
+| **FULL** | Guarded 11K voices may rise to 22K or FULL; guarded 22K voices may rise to FULL. |
+
+A permitted promotion is conditional, not automatic: it depends on actual oscillator frequencies/engine-specific spectral guards, not CPU pressure. Several reduced-rate engines do not promote based on pitch. The monitor row still shows the requested rate; F/22/11 shows the actual rates after rendering. SAVE PROJECT and LOAD/LIVE RECALL retain all six selected rates and RATE FB with the project; RESTORE LAST remembers the unsaved settings after idle. Momentary SOLO is not saved.
 
 MASHINA is a melodic synthesizer. For drum kits and finger drumming, use [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw).
 
@@ -215,7 +228,7 @@ Open **GLO → MIX → FX QUALITY**. K1 DIST, K2 CHORUS, K3 DELAY, K4 REVERB eac
 
 ### Saving and loading
 
-Use **SAVE** for edited sounds, project slots and the library. Each project stores all six sounds with their edits, mixer and MIDI settings, zones, tuning, timing and macros, plus FX QUALITY, EQ, GLO → MAP settings and per-track FULL/22K modes. If you load a different project without saving, unsaved adjustments may be lost.
+Use **SAVE** for edited sounds, project slots and the library. Each project stores all six sounds with their edits, mixer and MIDI settings, zones, tuning, timing and macros, plus FX QUALITY, EQ, GLO → MAP settings and per-track FULL/22K/11K modes and RATE FB. If you load a different project without saving, unsaved adjustments may be lost.
 
 **SAVE → LIBRARY → TOOLS** provides four actions:
 
@@ -257,7 +270,7 @@ Select a track and edit its sound. Open **SAVE → USER** (SOUND group). K1 sele
 
 Open **SAVE → PROJECT**, select 01–27 with K1, use K3 LOAD or K4 SAVE and confirm with OCT+. Enter a name when saving. Each project stores the actual six sounds, even edited factory sounds, with no need to save separate presets. An asterisk after a preset name indicates that the sound differs from its stored preset. Changes to USER slots never change a saved project.
 
-The snapshot also saves levels and pan, TRACKS (4/6), latched mutes and MIDI routing (GLO → MAP, including CC88–90 live routing), note/velocity zones, fixed velocity, transpose, fine tuning, note delay, CC macros, FX QUALITY, EQ and FULL/22K mode. Momentary SOLO is not saved. Hold REC to enter Live Recall, then press one of the 27 keys; hold REC again to return to playing.
+The snapshot also saves levels and pan, TRACKS (4/6), latched mutes and MIDI routing (GLO → MAP, including CC88–90 live routing), note/velocity zones, fixed velocity, transpose, fine tuning, note delay, CC macros, FX QUALITY, EQ and FULL/22K/11K mode and RATE FB. Momentary SOLO is not saved. Hold REC to enter Live Recall, then press one of the 27 keys; hold REC again to return to playing.
 
 ### Web Library: manage sounds, projects and complete performances
 

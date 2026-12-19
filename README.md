@@ -21,11 +21,12 @@ Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan 
 | **Keyboard splits and velocity layers** | Independent note and velocity zones per track; fixed velocity OFF or 1–127, transpose ±36 semitones, fine tuning ±50 cents and note delay 0–50 ms. |
 | **Sound shaping** | Engine-specific EDIT, envelopes, LFO, modulation, scales, chords and arpeggios. |
 | **Effects and EQ** | Distortion, chorus, delay and reverb with independent global OFF / LITE / FULL quality settings and individual track sends. Three-band EQ shapes the complete mix, including effects; a master DJ Filter is available on MIXER. Track pan and stereo/mono analog output remain available. |
-| **Performance monitor** | Hold PLAY to view all six tracks, voice activity and CPU load. Select a track with ALGORITHM; turn K1 left for FULL or right for 22K when the track is silent. Available for all ten engines, including VOICE with WORDS. Use FULL for the original sound or 22K for more playing headroom and a potentially different tonal character. SAVE PROJECT stores these choices alongside FX quality, EQ, track count, mutes, levels and MIDI routing for each project. |
+| **Performance monitor** | Hold PLAY to view all six tracks, voice activity and CPU load. Choose an enabled track with ALGORITHM and turn K1 through FULL (44.1 kHz), 22K (22.05 kHz) and 11K (11.025 kHz) once notes have stopped. The F/22/11 footer shows the actual rates of active voices. Reduced rates trade high-frequency detail for playing headroom; the DAC and shared effects remain at their existing rates. |
+| **Rate fallback** | Hold HOME → SYSTEM → RATE, K1 (RATE FB). OFF (default) strictly preserves each selected rate; 22K permits 11K voices to step up to 22K only; FULL permits guarded promotion up to FULL. The policy and six requested rates are saved in each project and RESTORE LAST. |
 | **Master leveler** | Hold HOME → AUDIO → K4 LEVELER. OFF preserves natural playing dynamics, LITE gently balances loudness, FULL (default) retains the original automatic gain compensation. Peak protection remains active in all modes. |
 | **Hands-on MIDI control** | 32 project-specific CC macros, MIDI Learn, sound variation/reset and live channel switching for T1–T3. |
 | **128 preset positions** | 32 writable USER (001–032) and 96 read-only factory LIBRARY (033–128). MIDI Program Change 0–127. |
-| **27 independent projects** | Each includes all six sound snapshots and its own mixer, MIDI routing, zones, tuning, CC macros, FX QUALITY, EQ, TRACKS (4/6), latched mutes and per-track FULL/22K modes. Hold REC to enter Live Recall, then press one of the 27 keys. |
+| **27 independent projects** | Each includes all six sound snapshots and its own mixer, MIDI routing, zones, tuning, CC macros, FX QUALITY, EQ, TRACKS (4/6), latched mutes and per-track FULL/22K/11K modes, and RATE FB. Hold REC to enter Live Recall, then press one of the 27 keys. |
 | **RESTORE LAST** | ON resumes the last performance, including unsaved sound edits after idle; OFF starts at project 01 (factory startup if empty). Leave FM1 idle before powering off and save important projects explicitly. |
 | **Web Library** | Manage USER presets and 27 independent projects; browse factory sounds, stage changes, and export or restore collections and complete device backups. |
 | **Live interface** | High-contrast controls, bright active buttons and GLO + OCT− panic shortcut. USB MIDI identity: MASHINA. |
@@ -40,11 +41,13 @@ Open **GLO → MIX → EQ** to adjust LOW (50 Hz), MID (700 Hz) and HIGH (10 kHz
 
 For consistent note dynamics when playing chords or layers, hold **HOME → AUDIO** and use **K4 LEVELER**: OFF disables automatic gain compensation, LITE applies gentler compensation (approximately −3 to +2 dB), and FULL retains the original behavior (approximately −9 to +6 dB). The peak limiter and soft clipper remain active. Exit with HOME to retain the global setting across restarts; loading a project does not change it. BPM LOCK is now on MIDI, K4.
 
+For dense layers, choose 22K or 11K on the tracks where a reduced-rate tonal character is acceptable. RATE FB controls pitch/spectral guards, not a CPU-load-driven quality change. A higher permitted rate is used only when a guard requires it; higher rates may reduce available polyphony. Actual voice cost and effects determine capacity, so no fixed polyphony increase is guaranteed.
+
 ## Presets and projects
 
 The [Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/) manages 32 editable USER presets, 96 read-only factory sounds and 27 independent projects. Many factory sounds are named after philosophers and thinkers.
 
-Each project stores all six sounds, including edits, plus mixer, MIDI routing (including CC88–90 overrides), TRACKS (4/6), latched mutes, zones, velocity, tuning, delay, CC macros, FX QUALITY, EQ and per-track FULL/22K mode. Momentary SOLO is not saved.
+Each project stores all six sounds, including edits, plus mixer, MIDI routing (including CC88–90 overrides), TRACKS (4/6), latched mutes, zones, velocity, tuning, delay, CC macros, FX QUALITY, EQ and per-track FULL/22K/11K modes, and RATE FB. Momentary SOLO is not saved.
 
 Saving a project never requires saving sound edits as a USER preset first. Changes to a preset do not alter a saved project; an asterisk identifies a sound differing from its source preset.
 
