@@ -3062,6 +3062,13 @@ static void ui_input_frame(void)
             break;
         case B_OCTDN:
         case B_OCTUP: {
+#if MASHINA_USB_BACKUP
+            if(usb_backup_page()){
+                if(b==B_OCTUP)usb_backup_request=1;
+                else if(usb_backup_host)usb_backup_request=2;
+                break;
+            }
+#endif
             uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
             if (act_cols() || layer_set_open() || gen_on())   /* action pages: enter / back (below); SET layers: OCT-; GEN */
                 break;
@@ -3135,6 +3142,10 @@ static void ui_input_frame(void)
      * and the page under it (HOME's sound, motion recorded), PRESETS could load a sound. They stay for the next pass */
     kq |= lay;
     if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
+#if MASHINA_USB_BACKUP
+        if(usb_backup_page()){} /* PRESET selects files only inside the USB browser. */
+        else
+#endif
         if (gen_on())
             gen_knob(0, s);                             /* (GEN: its GENRE, the generator's preset) */
         else if (!ui.home && !ui.menu && !dlg_on() && cur_page()->graph == GR_TRK &&

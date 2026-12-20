@@ -497,6 +497,10 @@ static void scr_shown(void)                            /* after the frame: the r
 
 static const page_t *page_over;   /* a quick layer's own four knobs (ui_layer.c), while it edits or draws them */
 static const page_t *cur_page(void) { return page_over ? page_over : &PAGES[ui.page]; }
+#if MASHINA_USB_BACKUP
+static int usb_backup_page(void){return !ui.home&&!ui.menu&&!ui.layer&&!ui.confirm&&str_eq(cur_page()->title,"USB STORAGE");}
+static void usb_backup_page_draw(void);
+#endif
 /* The SAVE sound pages address a track, rather than a whole project. */
 static int save_sound_header(const page_t *pg)
 {

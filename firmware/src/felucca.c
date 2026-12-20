@@ -132,6 +132,12 @@
 #error "FELUCCA_OTA needs FELUCCA_FLASH"
 #endif
 
+/* Optional target-only USB mass storage. Host/legacy builds keep their
+ * existing device-mode behavior; never enable with a read-only layout. */
+#ifndef MASHINA_USB_BACKUP
+#define MASHINA_USB_BACKUP (MASHINA_FLAT_PROJECTS && FELUCCA_FLASH && FELUCCA_OTA && FELUCCA_LIB32)
+#endif
+
 /* ------------------------------------------------------------- HAL --- */
 #include <stdint.h>
 #include "fm1_time.h"
@@ -215,4 +221,8 @@
 #include "console.c"
 #endif
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
+#if MASHINA_USB_BACKUP
+#include "usb_full_restore.c"
+#include "usb_storage_loader.c"
+#endif
 #include "main.c"

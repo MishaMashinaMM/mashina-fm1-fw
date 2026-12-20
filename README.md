@@ -51,6 +51,13 @@ Each project stores all six sounds, including edits, plus mixer, MIDI routing (i
 
 Saving a project never requires saving sound edits as a USER preset first. Changes to a preset do not alter a saved project; an asterisk identifies a sound differing from its source preset.
 
+### USB backup restore (device preview)
+
+See the [USB backup test guide](docs/usb-backup-restore.md) for preparing
+multiple complete .MFB backups and restoring a set from a powered FAT32 USB
+stick without a computer or reboot. The experimental branch must pass the
+target build and a physical FM1 test before public deployment.
+
 ## Install or try in a browser
 
 Use the [FM1 web installer](https://mishamashinamm.github.io/mashina-fm1-fw/webapp/installer/), [emulator](https://mishamashinamm.github.io/mashina-fm1-fw/emu/) or [web editor](https://mishamashinamm.github.io/mashina-fm1-fw/webapp/editor/). Read the [User Manual](https://mishamashinamm.github.io/mashina-fm1-fw/manual/) in English, Serbian, Spanish, Russian, Japanese or Hindi.

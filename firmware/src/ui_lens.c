@@ -82,6 +82,9 @@ static const nv_t CE_GLO[] = {NV("MIXER", 0, 0, 0), NV("ZONES", 0, 0, 0), NV("TU
 #if (defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT) || (defined(MASHINA_EMU_BLE) && MASHINA_EMU_BLE)
                               , NV("BLUETOOTH", 0, 2, 2)
 #endif
+#if MASHINA_USB_BACKUP
+                              , NV("USB STORAGE", 0, 2, 2)
+#endif
 };
 static const ng_t CG_GLO[] = {{"MIX", 0}, {"GLOBAL", 0}, {"SYSTEM", 0}};
 static const nv_t CE_ENV[] = {NV("ENV", "TRACKS", 0, 0), NV("ENV DEST", "TRACKS DEST", 0, 0), NV("ENV", 0, 1, 1),

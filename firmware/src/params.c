@@ -739,6 +739,9 @@ static const page_t PAGES[] = {
     {"BLUETOOTH", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF,0xFF,0xFF,0xFF}},
 #endif
     {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {ID_LPHS, 0xFF, 0xFF, 0xFF}},   /* (0.9.18) PHASE: where TRIG starts (FREE: dimmed) */
+#if MASHINA_USB_BACKUP
+    {"USB STORAGE", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF,0xFF,0xFF,0xFF}},
+#endif
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */

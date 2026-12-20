@@ -264,8 +264,15 @@ static volatile uint32_t fm1_ms;                    /* also declared by core.h; 
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
 static volatile uint8_t midi_in_overflow;               /* audio ISR discards a broken stream and releases notes */
 
+#if MASHINA_USB_BACKUP
+static volatile uint8_t usb_backup_active;
+static uint8_t usb_backup_host,usb_backup_request;
+#endif
 static int midi_enqueue(uint32_t pkt, uint32_t source)
 {
+#if MASHINA_USB_BACKUP
+    if(usb_backup_active)return 1;
+#endif
     uint32_t at = mi_w % MQ;
     if (midi_in_overflow)
         return 0;
@@ -1884,6 +1891,9 @@ static int usb_retry_due(uint32_t now_ms)              /* (apart: the host tests
 }
 static void usb_retry(uint32_t now_ms)
 {
+#if MASHINA_USB_BACKUP
+    if(usb_backup_host)return;
+#endif
     if (!usb_retry_due(now_ms))
         return;
     usb.retries++;

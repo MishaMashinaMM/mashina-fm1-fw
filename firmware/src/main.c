@@ -460,6 +460,9 @@ static void fm1_main(void)
         felucca_dbg.home = ui.home;
         felucca_dbg.stage = 1;
         ui_input();
+#if MASHINA_USB_BACKUP
+        usb_backup_service();
+#endif
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
         mel_ble_poll();
 #endif

@@ -511,14 +511,13 @@ static int ed_flat_state_handle(uint32_t cmd,const uint8_t *a,uint32_t n)
  * A/B commits protect each bank; the base record and FM6 sidecar are
  * separate objects. Best-effort rollback if the companion write fails.
  * No live engine reload, no project write, no source identity removal. */
-static uint32_t ed_flat_user_write(const uint8_t *a,uint32_t n)
+static uint32_t ed_flat_user_record(uint32_t slot,const uint8_t *raw,uint32_t n,int dry)
 {
-    if(!n || a[0]>=UP_SLOTS || (n!=1u && n!=1u+LIB_WIRE_PAYLOAD))return 1;
-    uint32_t slot=a[0];
+    if(slot>=UP_SLOTS || (n && n!=LIB_ENTRY))return 1;
     up_rec_t next,old;
-    uint8_t pk[FM6_PACKED],raw[LIB_ENTRY];
-    if(n>1u){
-        if(lib_unpack7(a+1,n-1u,raw)!=LIB_ENTRY || !lib_record_valid(raw))return 2;
+    uint8_t pk[FM6_PACKED];
+    if(n){
+        if(!lib_record_valid(raw))return 2;
         memcpy(&next,raw,sizeof next);
         if(!up_valid(&next) || !fpc_engine_ok(next.engine))return 2;
         if(next.engine==ENGI_FM6){
@@ -526,9 +525,10 @@ static uint32_t ed_flat_user_write(const uint8_t *a,uint32_t n)
             if(!fpc_fm_valid(pk))return 2;
         }else for(uint32_t i=sizeof next;i<LIB_ENTRY;i++)if(raw[i])return 2;
     }
+    if(dry)return 0;
     if(!flash_ok || !fps_dir.ready || !clean_layout_normal_writes)return 4;
     if(ed_flash_stop())return 3;
-    if(n==1u){
+    if(!n){
         if(!up_used(slot))return 0;
         uint32_t rc=up_put(slot,0)?4u:0u;
         ui.force=1;return rc;
@@ -541,6 +541,7 @@ static uint32_t ed_flat_user_write(const uint8_t *a,uint32_t n)
     int need_side=next.engine==ENGI_FM6 &&
         (!side_valid || !(old_used&(1u<<slot)) ||
          old_side.tag!=upf_tag(&next) || memcmp(old_side.pk,raw+sizeof next,UPF_PK));
+    if(old_valid && !need_side && !memcmp(&old,&next,sizeof next))return 0;
     if(up_put(slot,&next))return 4;
     if(need_side){
         upf_set(slot,pk);
@@ -556,6 +557,42 @@ static uint32_t ed_flat_user_write(const uint8_t *a,uint32_t n)
     }
     ui.force=1;
     return 0;
+}
+static uint32_t ed_flat_user_write(const uint8_t *a,uint32_t n)
+{
+    if(!n || a[0]>=UP_SLOTS || (n!=1u && n!=1u+LIB_WIRE_PAYLOAD))return 1;
+    uint8_t raw[LIB_ENTRY];
+    if(n>1u && lib_unpack7(a+1,n-1u,raw)!=LIB_ENTRY)return 2;
+    return ed_flat_user_record(a[0],raw,n==1u?0u:LIB_ENTRY,0);
+}
+/* Shared checked project commit; dry mode never touches the NOR. */
+static uint32_t ed_flat_project_record(uint32_t slot,uint32_t n,int dry)
+{
+    if(slot>=FLAT_PROJECT_COUNT || n>FPC_MAX || (n&&n<FPC_SETTINGS_OFF+4u))return 2;
+    uint32_t old;
+    if(!mpr_enter(DBG_MPR_COMMIT,&old))return 3;
+    int rc=FPT_OK;
+    if(n){
+        fpc_meta_t m;
+        uint32_t guard=mpr_audio_guard();
+        rc=fpt_decode(slot,ED_BK_RAW,n,&proj_scratch,&m);
+        motion_unguard(guard);
+    }
+    if(!rc && !dry){
+        uint32_t sector=fps_dir.sector[slot];
+        fps_header_t h;
+        if(sector==FPS_NONE && !n){}
+        else if(sector!=FPS_NONE && fps_validate(sector,&h)==1 &&
+                h.slot==slot && h.length==n && h.crc==st_crc32(ED_BK_RAW,n)){}
+        else{
+            rc=fpt_commit(slot,ED_BK_RAW,n);
+            fpl_catalog_invalidate();proj_wire_gen++;
+            if(!rc && proj_cur==slot){proj_cur=PROJ_NO_SLOT;live.cur=-1;}
+            ui.force=1;
+        }
+    }
+    mpr_leave(old);
+    return rc==FPT_OK?0u:rc==FPT_INVALID?2u:4u;
 }
 static uint32_t ed_flat_seq[FLAT_PROJECT_COUNT];
 static uint8_t ed_flat_sector[FLAT_PROJECT_COUNT];
@@ -586,23 +623,7 @@ static uint32_t ed_flat_write(const uint8_t *a,uint32_t n)
         ed_bk_put=0;
         if(ed_flash_stop())return 3;
         if(ed_bk_pos!=ed_bk_len || st_crc32(ED_BK_RAW,ed_bk_len)!=ed_bk_crc)return 2;
-        uint32_t old;
-        if(!mpr_enter(DBG_MPR_COMMIT,&old))return 3;
-        int rc=FPT_OK;
-        if(ed_bk_len){
-            fpc_meta_t m;
-            uint32_t guard=mpr_audio_guard();
-            rc=fpt_decode(a[1],ED_BK_RAW,ed_bk_len,&proj_scratch,&m);
-            motion_unguard(guard);
-        }
-        if(!rc){
-            rc=fpt_commit(a[1],ED_BK_RAW,ed_bk_len);
-            fpl_catalog_invalidate();proj_wire_gen++;
-            if(!rc && proj_cur==a[1]){proj_cur=PROJ_NO_SLOT;live.cur=-1;}
-            ui.force=1;
-        }
-        mpr_leave(old);
-        return rc==FPT_OK?0u:rc==FPT_INVALID?2u:4u;
+        return ed_flat_project_record(a[1],ed_bk_len,0);
     }
     if(n<9u || a[6]>15u || ed_bk_r32(a+2)!=ed_bk_pos)return 1;
     uint32_t count=ed_unpack7(a+7,n-7u,ed_bk_buf,sizeof ed_bk_buf);
