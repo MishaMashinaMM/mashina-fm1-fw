@@ -233,7 +233,8 @@ jobs:
           cp build/felucca.symbols.txt build/legacy-felucca.symbols.txt
           export MASHINA_FLAT_PREVIEW=ONE-FM1-BACKUP-FIRST
           python3 tools/build.py --release 1.0 --flat-preview 2>&1 | tee build-flat-firmware.log
-          python3 tools/check_app_flash_headroom.py build/felucca.bin 16384
+          # 4 KiB engineering reserve for the flat USB backup build; physical slot unchanged.
+          python3 tools/check_app_flash_headroom.py build/felucca.bin 4096
           cp build/felucca.symbols.txt build/flat-felucca.symbols.txt
           # Old compatible loader tag -> new flat app: no user-sector erases
           # until firmware ownership preflight on the first boot.

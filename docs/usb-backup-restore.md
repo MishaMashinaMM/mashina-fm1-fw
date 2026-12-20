@@ -51,4 +51,8 @@ The new host tests exercise corrupt and CRC-valid malformed inputs, read
 errors, actual simulated NOR restore and separate unsaved live state, FAT32
 short/long names and fragmentation. The branch preview workflow requires
 the normal target linker/flash-headroom checks and does not publish Pages.
+The flat firmware uses a 4 KiB application flash engineering reserve (as
+previously approved for performance-v2). The physical app slot remains
+584,336 bytes, and all linker, packager, RAM and storage bounds are unchanged.
+The legacy comparison package retains its 16 KiB reserve.
 Physical powered-OTG and Bluetooth behavior must still be tested.
