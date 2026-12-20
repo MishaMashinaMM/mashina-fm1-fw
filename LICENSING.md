@@ -59,6 +59,8 @@ All by Hügelton Instruments (Leo Kuroshita), in this tree:
 | Skiff by illuminus5 (<https://github.com/illuminus5/skiff>), a Felucca fork: the designs of JIANT 0.9.12's 12 voices with the second core and the factory presets' sound types (written anew; no code copied) | GPL-3.0-only | credit only (`firmware/src/voice.c`, `firmware/src/core.h`) |
 | MIDI LEARN from Felucca 1.5 by Leo Kuroshita (Hügelton Instruments), ported and modified for JIANT 0.9.12 | GPL-3.0-only | `firmware/src/midi_learn.c`, `firmware/src/midi_control.c` |
 
+| PHREAK by dag (<https://github.com/dagnazty/phreak-fm1/blob/a5b32b3c1ed9b4618fc6dfc0089ddec3646a615d/firmware/src/usbstick.c>), via MASHINA DRUM SAMPLER: USB mass-storage host transport / HAL | GPL-3.0-only | `firmware/src/usb_storage_host.h`, `firmware/hal/fm1_usb.h` |
+
 On the device, HOME held > ABOUT opens the information screen; turning PRESETS scrolls on into
 CREDITS, a short list of these authors, licences and source URLs.
 

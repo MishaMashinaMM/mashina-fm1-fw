@@ -54,6 +54,7 @@ jobs:
           node tests/flat_projects_backup_test.mjs
           node tests/flat_user_backup_test.mjs
           node tests/flat_device_backup_test.mjs
+          node tests/usb_full_backup_test.mjs
           node --check web/flat-library-manager.mjs
           python -m py_compile web/make_site.py
           mv build/emu build/emu-flat
@@ -81,6 +82,8 @@ jobs:
           render_equivalence() {
             local original="$RUNNER_TEMP/mashina-render-baseline"
             git worktree add --detach "$original" 45fdd369cfe470a2528932c59d47fa647007cb52 || return 1
+            # Compare optimizations against the same intentional FULL-rate arithmetic fixes.
+            git -C "$original" apply "$PWD/tests/historical_render_safety.patch" || return 1
             cp tests/engine_render_equivalence.c "$original/tests/"
             cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -I"$PWD/build/gen" -I"$original/firmware/src" -o build/host/render_original "$original/tests/engine_render_equivalence.c" -lm &&
             # Historical comparison uses identical slot geometry, including percussion allocation order.
@@ -93,6 +96,7 @@ jobs:
           run_gate render_equivalence render_equivalence
           run_gate render_experiment compile_run render_experiment_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
           run_gate render_rate_policy compile_run render_rate_policy_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
+          run_gate melodic_factory_rates compile_run melodic_factory_rate_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -fsanitize=signed-integer-overflow -fno-sanitize-recover=all
           run_gate flat_rate_ui compile_run flat_rate_ui_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1
           run_gate synth_only compile_run synth_only_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
           run_gate synth_record_policy compile_run synth_record_policy_test
@@ -107,6 +111,8 @@ jobs:
           run_gate flat_project_io compile_run flat_project_io_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
           run_gate flat_project_live compile_run flat_project_live_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
           run_gate flat_project_cutover compile_run flat_project_cutover_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1 -DMASHINA_FLAT_PROJECTS=1
+          run_gate usb_full_restore compile_run usb_full_restore_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1 -DMASHINA_FLAT_PROJECTS=1
+          run_gate usb_storage_fat compile_run usb_storage_fat_test
           split_equivalence() {
             cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/voice_split_test tests/voice_split_test.c -lm &&
               build/host/voice_split_test serial > build/host/voice_split_serial.txt &&
@@ -233,7 +239,8 @@ jobs:
           cp build/felucca.symbols.txt build/legacy-felucca.symbols.txt
           export MASHINA_FLAT_RELEASE=27-PROJECT-BACKUP-FIRST
           python3 tools/build.py --release 1.0 --flat-release 2>&1 | tee build-flat-firmware.log
-          python3 tools/check_app_flash_headroom.py build/felucca.bin 16384
+          # 4 KiB engineering reserve for the flat USB backup build; physical slot unchanged.
+          python3 tools/check_app_flash_headroom.py build/felucca.bin 4096
           cp build/felucca.symbols.txt build/flat-felucca.symbols.txt
           # Old compatible loader tag -> new flat app: no user-sector erases
           # until firmware ownership preflight on the first boot.
@@ -251,6 +258,8 @@ jobs:
           test -s build/flat-site/web-library/index.html
           grep -q '27 independent projects' build/flat-site/web-library/index.html
           test -s build/flat-site/web-library/legacy-library.html
+          test -s build/flat-site/web-library/usb-full-backup.mjs
+          grep -q 'Export USB Backup (.MFB)' build/flat-site/web-library/index.html
           mv build/emu build/emu-legacy-publish
           mv build/emu-flat build/emu
           cp -r build/flat-site/webapp build/flat-site/firmware build/flat-site/web-library build/emu/

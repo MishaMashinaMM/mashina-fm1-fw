@@ -340,9 +340,9 @@ static __attribute__((noinline)) void fm6_op_run(int32_t *out, const int32_t *in
     int32_t dg = (g2 - g1 + (FM6_N >> 1)) >> FM6_LG_N, g = g1;
     uint32_t i;
     if (in && add)
-        FM6_OP_LOOP(phase + in[i], +=)
+        FM6_OP_LOOP((int32_t)((uint32_t)phase+(uint32_t)in[i]), +=)
     else if (in)
-        FM6_OP_LOOP(phase + in[i], =)
+        FM6_OP_LOOP((int32_t)((uint32_t)phase+(uint32_t)in[i]), =)
     else if (add)
         FM6_OP_LOOP(phase, +=)
     else
@@ -359,7 +359,7 @@ static __attribute__((noinline)) void fm6_op_fb(int32_t *out, int32_t phase, int
         int32_t s = (y0 + y) >> (shift + 1);
         g += dg;
         y0 = y;
-        y = (int32_t)(((int64_t)fm6_sin(phase + s) * g) >> 15);
+        y = (int32_t)(((int64_t)fm6_sin((int32_t)((uint32_t)phase+(uint32_t)s)) * g) >> 15);
         out[i] = add ? out[i] + y : y;
         phase = (int32_t)((uint32_t)phase + (uint32_t)freq);
     }
@@ -406,7 +406,9 @@ static int fm6_core_render(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb
 }
 
 #if MASHINA_RENDER_EXPERIMENT
-/* Operator buses contain 16 or 8 samples for the same 32-sample control tick. */
+/* Operator buses contain 16 or 8 samples for the same 32-sample control tick.
+ * The rounding term in both gain ramps must be signed: stride is unsigned,
+ * so an unsigned addition/right shift would turn falling gains into spikes. */
 #define FM6_OP_HALF_LOOP(PH, STORE)                                                    \
     for (i = 0; i < (FM6_N/stride); i++) {                                               \
         g += dg;                                                                \
@@ -416,7 +418,7 @@ static int fm6_core_render(int32_t *out, fm6_op_t *op, uint32_t alg, int32_t *fb
 static __attribute__((noinline)) void fm6_op_run_half(int32_t *out, const int32_t *in, int32_t phase, int32_t freq,
                                                  int32_t g1, int32_t g2, int add,uint32_t stride)
 {
-    int32_t dg = (g2 - g1 + ((FM6_N/stride) >> 1)) >> (FM6_LG_N-(stride==4u?2u:1u)), g = g1;
+    int32_t dg = (g2 - g1 + ((int32_t)(FM6_N/stride) >> 1)) >> (FM6_LG_N-(stride==4u?2u:1u)), g = g1;
     uint32_t i;
     freq=(int32_t)((uint32_t)freq*stride);
     if (in && add)
@@ -434,7 +436,7 @@ static __attribute__((noinline)) void fm6_op_run_half(int32_t *out, const int32_
 static __attribute__((noinline)) void fm6_op_fb_half(int32_t *out, int32_t phase, int32_t freq, int32_t g1, int32_t g2,
                                                 int32_t *fb, int32_t shift, int add,uint32_t stride)
 {
-    int32_t dg = (g2 - g1 + ((FM6_N/stride) >> 1)) >> (FM6_LG_N-(stride==4u?2u:1u)), g = g1, y0 = fb[0], y = fb[1];
+    int32_t dg = (g2 - g1 + ((int32_t)(FM6_N/stride) >> 1)) >> (FM6_LG_N-(stride==4u?2u:1u)), g = g1, y0 = fb[0], y = fb[1];
     uint32_t i;
     freq=(int32_t)((uint32_t)freq*stride);
     for (i = 0; i < (FM6_N/stride); i++) {

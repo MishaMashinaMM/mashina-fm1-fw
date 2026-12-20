@@ -79,6 +79,8 @@ jobs:
           render_equivalence() {
             local original="$RUNNER_TEMP/mashina-render-baseline"
             git worktree add --detach "$original" 45fdd369cfe470a2528932c59d47fa647007cb52 || return 1
+            # Compare optimizations against the same intentional FULL-rate arithmetic fixes.
+            git -C "$original" apply "$PWD/tests/historical_render_safety.patch" || return 1
             cp tests/engine_render_equivalence.c "$original/tests/"
             cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -I"$PWD/build/gen" -I"$original/firmware/src" -o build/host/render_original "$original/tests/engine_render_equivalence.c" -lm &&
             # Historical comparison uses identical slot geometry, including percussion allocation order.

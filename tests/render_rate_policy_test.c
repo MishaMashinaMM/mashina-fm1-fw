@@ -46,6 +46,100 @@ static void policy(void){
     render_rate_fallback=RATE_FB_FULL;assert(render_guarded_stride(t,HALF_INC_MAX+1u)==1);
     t->v[0].active=1;assert(!render_half_set(0,RATE_11K));t->v[0].active=0;
 }
+/* A falling signed gain must never become an unsigned logical shift.
+ * With a stationary quarter-cycle oscillator and a step divisible by CTL,
+ * the reduced-rate gain ramp must match the corresponding FULL samples. */
+static void fm6_gain_ramps(void){
+    for(uint32_t stride=2;stride<=4;stride*=2){
+        for(uint32_t falling=0;falling<2;falling++){
+            int32_t g1=falling?16384:4096,g2=falling?4096:16384;
+            for(uint32_t add=0;add<2;add++){
+                int32_t full[CTL],reduced[CTL],in[CTL]={0};
+                for(uint32_t i=0;i<CTL;i++)full[i]=reduced[i]=123;
+                fm6_op_run(full,in,1<<22,0,g1,g2,add);
+                fm6_op_run_half(reduced,in,1<<22,0,g1,g2,add,stride);
+                for(uint32_t i=0;i<CTL/stride;i++)
+                    assert(reduced[i]==full[(i+1)*stride-1]);
+                int32_t fb1[2]={0},fb2[2]={0};
+                for(uint32_t i=0;i<CTL;i++)full[i]=reduced[i]=123;
+                fm6_op_fb(full,1<<22,0,g1,g2,fb1,15,add);
+                fm6_op_fb_half(reduced,1<<22,0,g1,g2,fb2,15,add,stride);
+                for(uint32_t i=0;i<CTL/stride;i++)
+                    assert(reduced[i]==full[(i+1)*stride-1]);
+            }
+        }
+    }
+}
+/* Bright BRASS formants at 11K can require a positive input coefficient
+ * greater than 2.0: Q30 wraps it negative. Exercise the real renderer's
+ * first resonator update from zero state, with nonzero excitation. */
+static void brass_resonance(void){
+    clean();track_t *t=&trk[0];host_preset(t,ENGI_BRASS,0);
+    t->p[P_E0]=0;t->p[P_E1]=127;t->p[P_E2]=0;t->p[P_E3]=0;
+    t->p[P_E4]=64;t->p[P_E5]=127;t->p[P_E6]=0;t->p[P_E7]=0;
+    t->p[BR_FAT]=t->p[BR_GRIND]=t->p[BR_METAL]=t->p[BR_CRUSH]=0;
+    render_rate_fallback=RATE_FB_OFF;
+    for(uint32_t rate=RATE_22K;rate<=RATE_11K;rate++){
+        assert(render_half_set(0,rate));
+        uint32_t stride=render_stride(t);
+        for(uint32_t note=60;note<=84;note+=24){
+            voice_t *v=&t->v[0];memset(v,0,sizeof *v);
+            v->note=note;v->vel=127;v->s[5]=32767;v->ph[0]=0xc0000000u;
+            vmod_t m={0};m.pitch16=note*16;m.inc=pitch_inc(m.pitch16);
+            m.amp0=m.amp1=16000;m.shape=64<<8;
+            int32_t src=clamp(mulq15((osc_saw(v->ph[0],m.inc*stride)*32767)>>15,32767),-16000,16000);
+            int32_t f2=2180+63*13+(m.pitch16-60*16)/4;
+            fres_t r;fres_coef_rate_q29(stride,&r,(uint32_t)f2*16u,480u*16u);
+            assert(r.a>0 && (int64_t)r.a+r.b+r.c==(1ll<<29));
+            if(stride==4u)assert(r.a>(1<<30));
+            int32_t expected=(int32_t)(((int64_t)r.a*src*64+(1ll<<28))>>29);
+            assert(expected>0);
+            int32_t out[CTL]={0};
+            brass_render_half(t,v,out,stride,&m);
+            assert(v->s[2]>=expected-2 && v->s[2]<=expected+2);
+        }
+    }
+}
+/* A large shift in WORDS must leave frication between the shifted
+ * ratio and unity, not wrap above the original ratio. */
+static void words_frication(void){
+    const uint32_t ratios[]={4096u,65536u,149856u,fmt_ratio(767)};
+    for(uint32_t i=0;i<sizeof ratios/sizeof ratios[0];i++){
+        uint32_t r=ratios[i];
+        for(int32_t w=0;w<=32768;w+=256){
+            uint32_t want=(uint32_t)(((uint64_t)r*(32768-w)+(uint64_t)65536*w)>>15);
+            assert(fmt_frication_ratio(r,w)==want);
+        }
+        assert(fmt_frication_ratio(r,32767)==
+               (uint32_t)(((uint64_t)r+(uint64_t)65536*32767)>>15));
+    }
+}
+/* FULL pink/brown pole states observed overflowing in the native factory
+ * sweep. Seed those same positive states and check every rate's bounds. */
+static void noise_color_bounds(void){
+    clean();track_t *t=&trk[0];host_preset(t,ENGI_NOISE,0);
+    t->p[P_E0]=NZ_ANLG;t->p[P_E1]=127;t->p[P_E2]=64;t->p[P_E3]=0;
+    t->p[P_E4]=t->p[P_E5]=t->p[P_E6]=t->p[P_E7]=0;
+    render_rate_fallback=RATE_FB_OFF;
+    for(uint32_t rate=RATE_FULL;rate<=RATE_11K;rate++){
+        assert(render_half_set(0,rate));
+        voice_t *v=&t->v[0];memset(v,0,sizeof *v);v->note=60;
+        noise_note_on(t,v);
+        v->s[4]=66436;v->s[5]=68479;v->s[7]=66360;
+        vmod_t m={0};m.pitch16=60*16;m.inc=pitch_inc(m.pitch16);
+        m.amp0=m.amp1=16000;m.shape=64<<8;
+        int32_t out[CTL]={0};
+        if(rate==RATE_FULL)noise_render(t,v,out,1,&m);
+        else noise_render_half(t,v,out,render_stride(t),&m);
+        assert(v->s[4]>0 && v->s[4]<=60000);
+        assert(v->s[5]>0 && v->s[5]<=60000);
+        assert(v->s[7]>0 && v->s[7]<=60000);
+    }
+    for(int32_t w=0;w<=32768;w+=256){
+        assert(noise_color_mix(-60000,60000,w)==-60000+(int32_t)(((int64_t)120000*w)>>15));
+        assert(noise_color_mix(60000,-60000,w)==60000+(int32_t)(((int64_t)-120000*w)>>15));
+    }
+}
 static void fixtures(void){
     const uint32_t engines[]={ENGI_ANALOG,ENGI_ATMOS,ENGI_INDUSTRIAL,ENGI_BRASS,
         ENGI_PHASE,ENGI_VOICE,ENGI_FM6,ENGI_LOFI,ENGI_NOISE,ENGI_WHEEL};
@@ -93,7 +187,12 @@ static void fixtures(void){
     }
 }
 int main(void){
-    policy();fixtures();
+    fm6_gain_ramps();brass_resonance();words_frication();noise_color_bounds();policy();fixtures();
+    clean();track_t *t=&trk[0];host_preset(t,ENGI_FM6,0);
+    assert(render_half_set(0,RATE_22K));fm6_trim[0]=248;
+    assert(render_half_set(0,RATE_22K));assert(fm6_trim[0]==248);
+    t->v[0].active=1;assert(!render_half_set(0,RATE_FULL));assert(fm6_trim[0]==248);
+    t->v[0].active=0;assert(render_half_set(0,RATE_FULL));assert(fm6_trim[0]==0);
     puts("11K rate policy: all engine fixtures and policy/weight checks passed");
     return 0;
 }

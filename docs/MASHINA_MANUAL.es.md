@@ -325,6 +325,16 @@ RESTORE LAST ON recupera el último estado, incluso cambios sin guardar después
 
 Abrí Web Library en Chrome o Edge, conectá por USB MIDI y pulsá Connect FM1. En USER usá Add factory sounds / Add device sounds, elegí destino, encolá y pulsá Write USER changes. En PROJECTS importá JSON o Add device projects, elegí destino, encolá y pulsá Write PROJECT changes. Save collection exporta la colección. En BACKUP, Save 27-project backup exporta todos los proyectos y Save complete device backup incluye también los 32 USER, ajustes y estado sin guardar. Restore complete backup restaura los objetos uno a uno; no desconectes el USB.
 
+### Restaurar una copia completa desde USB
+
+1. En **Web Library → BACKUP**, pulsá **Save complete device backup** o elegí una copia JSON completa con **Choose complete device backup**. Después pulsá **Export USB Backup (.MFB)**.
+2. Usá una memoria USB formateada en FAT32. Creá la carpeta **MASHINA** en la raíz y copiá allí el archivo .MFB. Podés guardar varias copias con nombres distintos.
+3. Desconectá la computadora, dejá de tocar y soltá todas las teclas. Conectá la memoria mediante un adaptador USB OTG alimentado. Abrí **GLO → SYSTEM → USB STORAGE**.
+4. Pulsá **OCT+** para buscar copias, girá **PRESET** para elegir una, pulsá **OCT+** para cargar y otra vez **OCT+** para confirmar; **OCT−** cancela.
+5. Esperá **BACKUP VERIFIED**. Podés tocar sin reiniciar ni usar SAVE. USB MIDI/audio no está disponible en modo host. Para volver al modo dispositivo, pulsá OCT− en USB STORAGE, desconectá el adaptador cuando se indique y pulsá OCT− de nuevo.
+
+La restauración sustituye los 27 proyectos, las 32 posiciones USER (también las vacías), los ajustes globales y la actuación sin guardar. No incluye los sonidos de fábrica ni los emparejamientos Bluetooth. Mantené la alimentación y la memoria conectada hasta finalizar. Conservá la copia JSON completa por separado; si falla una escritura, repetí la restauración con la copia original.
+
 ### Instalación inicial
 
 La primera instalación desde el sistema antiguo A–D u otro firmware borra los datos incompatibles, incluidos USER, proyectos, ajustes y conexiones Bluetooth. Guardá una copia con la antigua biblioteca antes de instalar. Los respaldos completos y proyectos antiguos no se pueden restaurar directamente. Las actualizaciones compatibles conservan datos.

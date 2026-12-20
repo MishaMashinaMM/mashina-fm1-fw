@@ -333,6 +333,16 @@ RESTORE LAST ON は待機後に未保存の変更も復元します。OFF は保
 
 Chrome または Edge で Web Library を開き、USB MIDI で Connect FM1。USER では Add factory sounds / Add device sounds、保存先、キュー、Write USER changes。PROJECTS では JSON を読み込むか Add device projects を選び、保存先を指定し Write PROJECT changes。Save collection はコレクション保存です。BACKUP の Save 27-project backup は全プロジェクト、Save complete device backup は32 USER、設定、未保存の演奏も保存します。Restore complete backup では接続を維持してください。
 
+### USB メモリーから完全バックアップを復元
+
+1. **Web Library → BACKUP** で **Save complete device backup** を選ぶか、**Choose complete device backup** から既存の完全 JSON バックアップを選びます。続いて **Export USB Backup (.MFB)** を押します。
+2. USB メモリーを FAT32 でフォーマットし、ルートに **MASHINA** フォルダーを作成して .MFB ファイルをコピーします。異なる名前で複数のバックアップを保存できます。
+3. コンピューターを外し、演奏を止め、すべての鍵盤を離します。給電対応 USB OTG アダプターでメモリーを接続し、**GLO → SYSTEM → USB STORAGE** を開きます。
+4. **OCT+** で一覧を開き、**PRESET** で選択、**OCT+** で読み込み、再度 **OCT+** で確定。**OCT−** でキャンセルします。
+5. **BACKUP VERIFIED** が表示されるまで待ちます。再起動や追加の SAVE は不要です。ホストモードでは USB MIDI／オーディオは使用できません。デバイスモードに戻すには USB STORAGE で OCT− を押し、指示に従ってアダプターを外して再度 OCT− を押します。
+
+復元すると全27プロジェクト、全32 USER スロット（空スロットを含む）、グローバル設定、未保存の演奏状態が置き換わります。ファクトリー音色と Bluetooth ペアリングは含まれません。完了まで電源や USB メモリーを外さないでください。完全 JSON バックアップも別途保管し、書き込み失敗時は元のバックアップで復元し直してください。
+
 ### 初回導入
 
 旧 A–D または他のファームウェアからの初回導入で USER、プロジェクト、設定、Bluetooth ペアリングなどの互換性のないデータが消去されます。旧版用ライブラリで事前にバックアップしてください。旧プロジェクト・完全バックアップは直接復元できません。互換更新はデータを保持します。

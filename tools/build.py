@@ -241,7 +241,7 @@ def build_app():
                  "FELUCCA_FLASH_DIAG", "FELUCCA_LIB32", "FELUCCA_LIB32_WRITE", "FELUCCA_LIB96",
                  "FELUCCA_PROJECT_REFS", "FELUCCA_PROJECT_REFS_WRITE",
                  "FELUCCA_PROJECT_REFS_FORMAT", "FELUCCA_CLEAN_INSTALL_LAYOUT",
-                 "FELUCCA_INITIALIZED_UPDATE", "FELUCCA_PUBLIC_LAYOUT", "MASHINA_BLE_EXPERIMENT", "MASHINA_CLEAN_PREVIEW", "MASHINA_FLAT_PROJECTS"):
+                 "FELUCCA_INITIALIZED_UPDATE", "FELUCCA_PUBLIC_LAYOUT", "MASHINA_BLE_EXPERIMENT", "MASHINA_CLEAN_PREVIEW", "MASHINA_FLAT_PROJECTS", "MASHINA_USB_BACKUP"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
@@ -458,7 +458,7 @@ def main():
         if a.release != "1.0" or sum((a.flat_check_only, a.flat_preview, a.flat_release)) != 1:
             raise SystemExit("choose one flat build mode with --release 1.0")
         if a.flat_preview and not (
-            os.environ.get("GITHUB_REF") == "refs/heads/flat-projects-cleanup"
+            os.environ.get("GITHUB_REF") in ("refs/heads/flat-projects-cleanup", "refs/heads/usb-backup-restore")
             and os.environ.get("GITHUB_EVENT_NAME") == "push"
             and os.environ.get("MASHINA_FLAT_PREVIEW") == "ONE-FM1-BACKUP-FIRST"
             and os.environ.get("MASHINA_CLEAN_PREVIEW", "0") == "0"
