@@ -56,3 +56,18 @@ previously approved for performance-v2). The physical app slot remains
 584,336 bytes, and all linker, packager, RAM and storage bounds are unchanged.
 The legacy comparison package retains its 16 KiB reserve.
 Physical powered-OTG and Bluetooth behavior must still be tested.
+
+## FM6 reduced-rate audio regression
+
+Hardware testing reported white noise at 22K and reduced level even after
+switching to FULL. The existing FM6 reduced-rate operator gain interpolation
+used an unsigned rounding term, causing falling gain ramps to become huge
+positive steps. Both the feedback and ordinary operator paths now use a
+signed rounding term. Switching rate on a silent FM6 track also clears the
+previous rate's peak trim; the new rate recalculates attenuation normally.
+No automatic rate promotion or changes to project formats. The native
+regression reproduces the bad ramp before the fix and checks rising/falling
+ramps at both reduced rates against FULL. In a separate native factory-patch
+probe, eight of ten FM6 patches previously reached the 30 dB trim limit at
+reduced rates; none reached it after the fix (three pitches, 4096 blocks
+each). Hardware confirmation of the full reported noise symptom is pending.

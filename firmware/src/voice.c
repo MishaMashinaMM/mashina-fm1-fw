@@ -1578,6 +1578,12 @@ static int render_half_set(uint32_t k,int enabled)
         for(uint32_t i=0;i<NVOICE;i++)t->v[i].vjit=0;
     }else if(render_half_supported(t->engine))
         for(uint32_t i=0;i<NVOICE;i++){t->v[i].s[7]=0;t->v[i].vjit=0;}
+    if(t->engine==ENGI_FM6){
+        /* This rate has a different peak spectrum. Relearn the patch's
+         * attenuation from silence, rather than reusing the old rate's trim. */
+        fm6_trim[k]=0;
+        memset(fmt_half_flags[k],0,sizeof fmt_half_flags[k]);
+    }
     render_half_request[k]=(uint8_t)enabled;
     return 1;
 }

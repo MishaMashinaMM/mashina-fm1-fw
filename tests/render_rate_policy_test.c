@@ -46,6 +46,30 @@ static void policy(void){
     render_rate_fallback=RATE_FB_FULL;assert(render_guarded_stride(t,HALF_INC_MAX+1u)==1);
     t->v[0].active=1;assert(!render_half_set(0,RATE_11K));t->v[0].active=0;
 }
+/* A falling signed gain must never become an unsigned logical shift.
+ * With a stationary quarter-cycle oscillator and a step divisible by CTL,
+ * the reduced-rate gain ramp must match the corresponding FULL samples. */
+static void fm6_gain_ramps(void){
+    for(uint32_t stride=2;stride<=4;stride*=2){
+        for(uint32_t falling=0;falling<2;falling++){
+            int32_t g1=falling?16384:4096,g2=falling?4096:16384;
+            for(uint32_t add=0;add<2;add++){
+                int32_t full[CTL],reduced[CTL],in[CTL]={0};
+                for(uint32_t i=0;i<CTL;i++)full[i]=reduced[i]=123;
+                fm6_op_run(full,in,1<<22,0,g1,g2,add);
+                fm6_op_run_half(reduced,in,1<<22,0,g1,g2,add,stride);
+                for(uint32_t i=0;i<CTL/stride;i++)
+                    assert(reduced[i]==full[(i+1)*stride-1]);
+                int32_t fb1[2]={0},fb2[2]={0};
+                for(uint32_t i=0;i<CTL;i++)full[i]=reduced[i]=123;
+                fm6_op_fb(full,1<<22,0,g1,g2,fb1,15,add);
+                fm6_op_fb_half(reduced,1<<22,0,g1,g2,fb2,15,add,stride);
+                for(uint32_t i=0;i<CTL/stride;i++)
+                    assert(reduced[i]==full[(i+1)*stride-1]);
+            }
+        }
+    }
+}
 static void fixtures(void){
     const uint32_t engines[]={ENGI_ANALOG,ENGI_ATMOS,ENGI_INDUSTRIAL,ENGI_BRASS,
         ENGI_PHASE,ENGI_VOICE,ENGI_FM6,ENGI_LOFI,ENGI_NOISE,ENGI_WHEEL};
@@ -93,7 +117,12 @@ static void fixtures(void){
     }
 }
 int main(void){
-    policy();fixtures();
+    fm6_gain_ramps();policy();fixtures();
+    clean();track_t *t=&trk[0];host_preset(t,ENGI_FM6,0);
+    assert(render_half_set(0,RATE_22K));fm6_trim[0]=248;
+    assert(render_half_set(0,RATE_22K));assert(fm6_trim[0]==248);
+    t->v[0].active=1;assert(!render_half_set(0,RATE_FULL));assert(fm6_trim[0]==248);
+    t->v[0].active=0;assert(render_half_set(0,RATE_FULL));assert(fm6_trim[0]==0);
     puts("11K rate policy: all engine fixtures and policy/weight checks passed");
     return 0;
 }
