@@ -61,6 +61,13 @@ static uint32_t fmt_ratio(int32_t st16)
     return o >= 4 ? r << (o - 4) : r >> (4 - o);
 }
 
+/* Blend the shifted F4 ratio toward unity for consonant frication.
+ * Large positive SHIFT can exceed 32-bit range before the Q15 shift. */
+static inline uint32_t fmt_frication_ratio(uint32_t ratio,int32_t weight)
+{
+    return ratio+(uint32_t)(((int64_t)(65536-(int32_t)ratio)*weight)>>15);
+}
+
 /* the three formants of vowel position pos (0..127 << 8, A E I O U), Hz * 16 */
 static void vowel_at(int32_t pos, int32_t *f, int32_t *b)
 {
@@ -195,7 +202,7 @@ static void __attribute__((noinline)) formant_word_render(track_t *t, voice_t *v
     fres_coef(&r2, (uint32_t)fa[1], (uint32_t)ba[1]);
     fres_coef(&r3, (uint32_t)fa[2], (uint32_t)ba[2]);
     fw = clamp(sg->gf * 16, 0, 32767);                  /* frication's weight: F4 its resonance (SHIFT not on it), */
-    r4r = ratio + (uint32_t)((((int32_t)65536 - (int32_t)ratio) * fw) >> 15);   /* no presence on the noise */
+    r4r = fmt_frication_ratio(ratio,fw);   /* no presence on the noise */
     fres_coef(&r4, (uint32_t)clamp((int32_t)(((uint32_t)clamp(sg->ff, 200, 7600) * 16u * (uint64_t)r4r) >> 16),
                                    60 * 16, 7600 * 16),
               (uint32_t)clamp((int32_t)(((uint32_t)clamp(sg->fb, 50, 5000) * 16u * (uint64_t)r4r) >> 16), 20 * 16,
@@ -676,7 +683,7 @@ static void __attribute__((noinline)) formant_word_render_half(track_t *t, voice
     fres_coef_rate_q29(stride,&r2, (uint32_t)fa[1], (uint32_t)ba[1]);
     fres_coef_rate_q29(stride,&r3, (uint32_t)fa[2], (uint32_t)ba[2]);
     fw = clamp(sg->gf * 16, 0, 32767);                  /* frication's weight: F4 its resonance (SHIFT not on it), */
-    r4r = ratio + (uint32_t)((((int32_t)65536 - (int32_t)ratio) * fw) >> 15);   /* no presence on the noise */
+    r4r = fmt_frication_ratio(ratio,fw);   /* no presence on the noise */
     fres_coef_rate_q29(stride,&r4, (uint32_t)clamp((int32_t)(((uint32_t)clamp(sg->ff, 200, 7600) * 16u * (uint64_t)r4r) >> 16),
                                    60 * 16, 7600 * 16),
               (uint32_t)clamp((int32_t)(((uint32_t)clamp(sg->fb, 50, 5000) * 16u * (uint64_t)r4r) >> 16), 20 * 16,

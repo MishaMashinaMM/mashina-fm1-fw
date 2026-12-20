@@ -94,12 +94,23 @@ static void noise_note_on(track_t *t, voice_t *v)
     v->ph[2] = 0;
 }
 
+/* The reduced-rate renderer already bounds colour states to +/-60000.
+ * Apply the same bound at FULL: an unchecked near-unity pole can wrap
+ * negative when its state exceeds about 65k. The weighted-sum form of
+ * interpolation is exactly the Q15 lerp but avoids overflowing (b-a)*cf. */
+static inline int32_t noise_color_mix(int32_t a,int32_t b,int32_t cf)
+{
+    return (a*(32768-cf)+b*cf)>>15;
+}
+
 static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     uint32_t mode = (uint32_t)p[P_E0] & 3u, sel = ((uint32_t)p[P_E5] >> 4) & 7u, i;
     int32_t res = p[P_E3], drft = p[P_E6], crsh = mode < NZ_LFSR ? p[P_E7] : 0;
-    int32_t ic1 = v->s[0], ic2 = v->s[1], rng = v->s[2], b0 = v->s[4], b1 = v->s[5], b2 = v->s[6], br = v->s[7];
+    int32_t ic1 = v->s[0], ic2 = v->s[1], rng = v->s[2];
+    int32_t b0=clamp(v->s[4],-60000,60000),b1=clamp(v->s[5],-60000,60000);
+    int32_t b2=clamp(v->s[6],-60000,60000),br=clamp(v->s[7],-60000,60000);
     uint32_t ph = v->ph[0], reg = v->ph[1];         /* state in locals: out[] may alias v->s[] */
     int32_t drift = (int32_t)v->ph[2], d16 = 0, gain = 32767, gq, colr, cut, k, a1, a2, a3, g, bpg, mix, cf, thr = 0;
     uint32_t inc = 0, taps = NOISE_TAPS[sel];
@@ -194,15 +205,15 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         x = w;
         if (colr) {                                   /* pink: three leaky poles (Kellet), brown: a leaky integrator */
             int32_t pk;
-            b0 = ((b0 * 32690) >> 15) + ((w * 3245) >> 15);
-            b1 = ((b1 * 31555) >> 15) + ((w * 9716) >> 15);
-            b2 = ((b2 * 18678) >> 15) + ((w * 17247) >> 14);
+            b0=clamp(((b0*32690)>>15)+((w*3245)>>15),-60000,60000);
+            b1=clamp(((b1*31555)>>15)+((w*9716)>>15),-60000,60000);
+            b2=clamp(((b2*18678)>>15)+((w*17247)>>14),-60000,60000);
             pk = (b0 + b1 + b2 + ((w * 6055) >> 15)) >> 2;
             if (colr <= (64 << 8)) {
-                x = w + mulq15(pk - w, cf);
+                x = noise_color_mix(w,pk,cf);
             } else {
-                br = ((br * 32580) >> 15) + ((w * 3480) >> 15);
-                x = pk + mulq15(br - pk, cf);
+                br=clamp(((br*32580)>>15)+((w*3480)>>15),-60000,60000);
+                x = noise_color_mix(pk,br,cf);
             }
         }
         /* the SVF (dsp.c tsvf_lp, with the band-pass), rounded: at low cutoffs the floor of the shifts
@@ -247,7 +258,9 @@ static __attribute__((noinline)) void noise_render_half(track_t *t, voice_t *v, 
     const int16_t *p = t->p;
     uint32_t mode = (uint32_t)p[P_E0] & 3u, sel = ((uint32_t)p[P_E5] >> 4) & 7u, i;
     int32_t res = p[P_E3], drft = p[P_E6], crsh = mode < NZ_LFSR ? p[P_E7] : 0;
-    int32_t ic1 = v->s[0], ic2 = v->s[1], rng = v->s[2], b0 = v->s[4], b1 = v->s[5], b2 = v->s[6], br = v->s[7];
+    int32_t ic1 = v->s[0], ic2 = v->s[1], rng = v->s[2];
+    int32_t b0=clamp(v->s[4],-60000,60000),b1=clamp(v->s[5],-60000,60000);
+    int32_t b2=clamp(v->s[6],-60000,60000),br=clamp(v->s[7],-60000,60000);
     uint32_t ph = v->ph[0], reg = v->ph[1];         /* state in locals: out[] may alias v->s[] */
     int32_t drift = (int32_t)v->ph[2], d16 = 0, gain = 32767, gq, colr, cut, k, a1, a2, a3, g, bpg, mix, cf, thr = 0;
     uint32_t inc = 0, taps = NOISE_TAPS[sel];
@@ -342,15 +355,15 @@ static __attribute__((noinline)) void noise_render_half(track_t *t, voice_t *v, 
             int32_t pk;
             /* Squared decay poles preserve time constants; cap state to
              * avoid signed multiply overflow even after live COLOR edits. */
-            b0=clamp(((clamp(b0,-60000,60000)*32612)>>15)+((w*6482)>>15),-60000,60000);
-            b1=clamp(((clamp(b1,-60000,60000)*30387)>>15)+((w*19072)>>15),-60000,60000);
-            b2=clamp(((clamp(b2,-60000,60000)*10646)>>15)+((w*27078)>>14),-60000,60000);
+            b0=clamp(((b0*32612)>>15)+((w*6482)>>15),-60000,60000);
+            b1=clamp(((b1*30387)>>15)+((w*19072)>>15),-60000,60000);
+            b2=clamp(((b2*10646)>>15)+((w*27078)>>14),-60000,60000);
             pk = (b0 + b1 + b2 + ((w * 6055) >> 15)) >> 2;
             if (colr <= (64 << 8)) {
-                x = w + mulq15(pk - w, cf);
+                x = noise_color_mix(w,pk,cf);
             } else {
-                br=clamp(((clamp(br,-60000,60000)*32393)>>15)+((w*6940)>>15),-60000,60000);
-                x = pk + mulq15(br - pk, cf);
+                br=clamp(((br*32393)>>15)+((w*6940)>>15),-60000,60000);
+                x = noise_color_mix(pk,br,cf);
             }
         }
         /* the SVF (dsp.c tsvf_lp, with the band-pass), rounded: at low cutoffs the floor of the shifts

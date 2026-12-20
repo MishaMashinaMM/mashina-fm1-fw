@@ -71,3 +71,34 @@ ramps at both reduced rates against FULL. In a separate native factory-patch
 probe, eight of ten FM6 patches previously reached the 30 dB trim limit at
 reduced rates; none reached it after the fix (three pitches, 4096 blocks
 each). Hardware confirmation of the full reported noise symptom is pending.
+
+## All melodic engines: arithmetic audit
+
+The native factory sweep uses the actual UI preset loader and isolates every
+case: 89 factory patches, four MIDI notes (36/60/84/108), all three rates,
+2048 control blocks including release/retrigger, and fallback OFF. All
+1,068 cases completed without excessive output spikes, unexpected rate
+promotion on rendered voices, or signed-integer-overflow reports after these
+fixes. MARSILIO (WHEEL) is silent at every rate because its imported
+registration has all drawbars, percussion and click off; the preset is not
+changed. Expected timbre and level differences at reduced sample rates,
+especially for very high notes, are not normalized away.
+
+- BRASS: use the existing reduced-rate Q29 resonator coefficients in both
+  22K and 11K. A bright 11K formant can require an input coefficient greater
+  than 2.0, beyond signed Q30 range. FULL retains its Q30 coefficients.
+- VOICE/WORDS: widen the consonant/frication ratio interpolation before
+  shifting so large positive SHIFT does not wrap the F4 ratio.
+- NOISE: give FULL the same bounded colour-pole states as reduced-rate
+  rendering, and use overflow-safe, equivalent Q15 colour interpolation.
+- FM6: make the FULL phase modulation addition explicitly modulo 2^32,
+  matching the existing reduced-rate implementation.
+
+The targeted native regressions check the bright BRASS resonator, WORDS
+interpolation and extreme NOISE colour states. The full factory sweep also
+runs as a signed-overflow sanitizer gate. Historical render equivalence
+applies the intentional FULL-rate fixes as a small reviewed patch to the
+original optimization baseline, then still requires identical PCM/state
+digests. Serial/split equivalence remains exact at all three rates.
+No presets, project storage, fallback policies or polyphony limits were
+changed. Physical stability and CPU headroom still require the FM1.

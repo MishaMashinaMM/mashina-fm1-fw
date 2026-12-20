@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * BRASS: compact playable synthetic wind engine, SAX and TRUMPET modes.
  *
- * Uses the existing VOICE Klatt-formant coefficient builder (fres_coef),
+ * Uses VOICE's existing Klatt-formant coefficient builders,
  * ANALOG band-limited oscillators and shared softclip/voice ADSR.
  * Two resonators instead of VOICE's four; no sample data, additional
  * RAM buffers or additional effect chain. Pitch remains the played note.
@@ -120,12 +120,12 @@ static void brass_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         src = clamp(src, -16000, 16000);
         /* VOICE's two-pole resonator recurrence, but two independent formants
          * in parallel rather than four vocal-tract filters in cascade. */
-        a = (int32_t)(((int64_t)r1.a * (src << 6) +
+        a = (int32_t)(((int64_t)r1.a * (src * 64) +
                         (int64_t)r1.b * y1 + (int64_t)r1.c * y2 +
                         (1ll << 29)) >> 30);
         y2 = y1;
         y1 = clamp(a, -(1 << 25), (1 << 25));
-        b = (int32_t)(((int64_t)r2.a * (src << 6) +
+        b = (int32_t)(((int64_t)r2.a * (src * 64) +
                         (int64_t)r2.b * y3 + (int64_t)r2.c * y4 +
                         (1ll << 29)) >> 30);
         y4 = y3;
@@ -210,10 +210,10 @@ static __attribute__((noinline)) void brass_render_half(track_t *t, voice_t *v, 
         int32_t before=out[n-1u];brass_render(t,v,out,n,m);
         v->s[7]=out[n-1u]-before;return;
     }
-    /* Resonator coefficients depend on F/Fs and BW/Fs. Reuse the
-     * existing coefficient builder at twice the normalized frequency. */
-    fres_coef(&r1,(uint32_t)f1*16u*stride,(uint32_t)bw1*16u*stride);
-    fres_coef(&r2,(uint32_t)f2*16u*stride,(uint32_t)bw2*16u*stride);
+    /* Use VOICE's reduced-rate Q29 coefficients: bright 11K formants
+     * can require a > 2.0, which overflows a signed Q30 coefficient. */
+    fres_coef_rate_q29(stride,&r1,(uint32_t)f1*16u,(uint32_t)bw1*16u);
+    fres_coef_rate_q29(stride,&r2,(uint32_t)f2*16u,(uint32_t)bw2*16u);
     int32_t last=v->s[7];
     for (i = 0; i < n; i+=stride) {
         int32_t saw, pulse, src, air, s, a, b;
@@ -243,14 +243,14 @@ static __attribute__((noinline)) void brass_render_half(track_t *t, voice_t *v, 
         src = clamp(src, -16000, 16000);
         /* VOICE's two-pole resonator recurrence, but two independent formants
          * in parallel rather than four vocal-tract filters in cascade. */
-        a = (int32_t)(((int64_t)r1.a * (src << 6) +
+        a = (int32_t)(((int64_t)r1.a * (src * 64) +
                         (int64_t)r1.b * y1 + (int64_t)r1.c * y2 +
-                        (1ll << 29)) >> 30);
+                        (1ll << 28)) >> 29);
         y2 = y1;
         y1 = clamp(a, -(1 << 25), (1 << 25));
-        b = (int32_t)(((int64_t)r2.a * (src << 6) +
+        b = (int32_t)(((int64_t)r2.a * (src * 64) +
                         (int64_t)r2.b * y3 + (int64_t)r2.c * y4 +
-                        (1ll << 29)) >> 30);
+                        (1ll << 28)) >> 29);
         y4 = y3;
         y3 = clamp(b, -(1 << 25), (1 << 25));
         /* A dry core protects fundamental/body, resonant highlights add
