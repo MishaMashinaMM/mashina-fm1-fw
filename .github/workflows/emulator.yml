@@ -365,7 +365,9 @@ jobs:
           set -euo pipefail
           (cd release-assets && sha256sum -c SHA256SUMS)
           # Never move a previously published version tag or overwrite assets.
-          existing="$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.1" --jq .sha 2>/dev/null || true)"
+          # ls-remote succeeds with empty output when the tag does not exist.
+          # With pipefail, transport/authentication failures still stop publication.
+          existing="$(git ls-remote --tags origin 'refs/tags/v1.1' 'refs/tags/v1.1^{}' | awk '$2 == "refs/tags/v1.1" {tag=$1} $2 == "refs/tags/v1.1^{}" {peeled=$1} END {print (peeled != "" ? peeled : tag)}')"
           if [ -n "$existing" ] && [ "$existing" != "$GITHUB_SHA" ]; then
             echo "::error::v1.1 already points at a different commit"
             exit 1
