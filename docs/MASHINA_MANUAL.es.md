@@ -330,7 +330,7 @@ Abrí Web Library en Chrome o Edge, conectá por USB MIDI y pulsá Connect FM1. 
 1. En **Web Library → BACKUP**, pulsá **Save complete device backup** o elegí una copia JSON completa con **Choose complete device backup**. Después pulsá **Export USB Backup (.MFB)**.
 2. Usá una memoria USB formateada en FAT32. Creá la carpeta **MASHINA** en la raíz y copiá allí el archivo .MFB. Podés guardar varias copias con nombres distintos.
 3. Desconectá la computadora, dejá de tocar y soltá todas las teclas. Conectá la memoria mediante un adaptador USB OTG alimentado. Abrí **GLO → SYSTEM → USB STORAGE**.
-4. Pulsá **OCT+**, elegí **LOAD BACKUP** con PRESET y confirmá con OCT+, girá **PRESET** para elegir una, pulsá **OCT+** para cargar y otra vez **OCT+** para confirmar; **OCT−** cancela.
+4. Pulsá **OCT+**, elegí **LOAD BACKUP** con PRESETS y confirmá con OCT+, girá **PRESETS** para elegir una, pulsá **OCT+** para cargar y otra vez **OCT+** para confirmar; **OCT−** cancela.
 5. Esperá **BACKUP VERIFIED**. Podés tocar sin reiniciar ni usar SAVE. USB MIDI/audio no está disponible en modo host. Para volver al modo dispositivo, pulsá OCT− en USB STORAGE, desconectá el adaptador cuando se indique y pulsá OCT− de nuevo.
 
 La restauración sustituye los 27 proyectos, las 32 posiciones USER (también las vacías), los ajustes globales y la actuación sin guardar. No incluye los sonidos de fábrica ni los emparejamientos Bluetooth. Mantené la alimentación y la memoria conectada hasta finalizar. Conservá la copia JSON completa por separado; si falla una escritura, repetí la restauración con la copia original.

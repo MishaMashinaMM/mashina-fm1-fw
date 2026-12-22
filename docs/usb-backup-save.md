@@ -11,7 +11,7 @@ on a computer, separate from the stick used for testing.
    a MASHINA folder at its root. Connect via powered USB OTG. Disconnect
    the computer, stop playing and release the keys.
 2. Open GLO → SYSTEM → USB STORAGE. Press OCT+, choose SAVE BACKUP with
-   PRESET and press OCT+. The NAME BACKUP screen starts at BACK. Use the
+   PRESETS and press OCT+. The NAME BACKUP screen starts at BACK. Use the
    familiar naming keyboard or K1 (cursor) and K2 (character). Use 1–8
    uppercase letters, digits, hyphens or underscores; an empty name becomes
    BACK. Confirm with OCT+ or cancel with OCT−. The .MFB extension is automatic.
@@ -65,7 +65,9 @@ the modal rather than simply muting rendered output. Panic and DMA silence
 remain active, and the UI, timers and USB transport continue running. It also
 avoids the redundant audio guard when validating pure project scratch while
 the modal owns storage. No file-format change, altered flash boundary, or
-disabled watchdog. The suspected cause still requires hardware confirmation.
+disabled watchdog. Hardware retesting of that correction was reported successful. The subsequent
+USB UI revision adds framed choices, the PRESETS selection hint, and bottom
+action labels without changing USB storage or audio processing.
 
 If another reset occurs, photograph the grey crash screen if available and
 ABOUT / LAST CRASH. New stages: 60 action menu, 61 name confirmation, 62

@@ -14,7 +14,7 @@ given time; never connect a computer while the FM1 is in USB host mode.
    are supported. Short names and long names are recognized.
 4. Stop playback, disconnect USB computer and release all keys. Connect the
    stick via compatible powered OTG. Open **GLO → SYSTEM → USB STORAGE**.
-   In the save preview, press OCT+, select LOAD BACKUP with PRESET and confirm with OCT+. Select the file with PRESET, OCT+ to load, then OCT+ to confirm.
+   In the save preview, press OCT+, select LOAD BACKUP with PRESETS and confirm with OCT+. Select the file with PRESETS, OCT+ to load, then OCT+ to confirm.
    OCT− cancels.
 5. Wait for **BACKUP VERIFIED**. Resume playing without reboot or a separate SAVE.
    The USB port remains in host mode for other backups; OCT− on USB STORAGE

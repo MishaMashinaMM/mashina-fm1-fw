@@ -24,7 +24,6 @@ static void us_wait_ms(uint32_t ms)
     }
 }
 
-static void us_line(uint32_t row,const char *s,uint16_t c){draw_text_line(4,4+row*21,232,&AF_M,s,c,T_BG,0);}
 
 static uint32_t us_le(const uint8_t *p, uint32_t n)   /* little-endian, n bytes */
 {

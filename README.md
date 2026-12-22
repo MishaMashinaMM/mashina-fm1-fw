@@ -56,7 +56,7 @@ Saving a project never requires saving sound edits as a USER preset first. Chang
 
 1. In [Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/), open **BACKUP** and select **Save complete device backup** (or choose an existing complete JSON backup from the current layout).
 2. Select **Export USB Backup (.MFB)**. Copy the file into the **MASHINA** folder at the root of a FAT32 USB stick. Multiple named backups are supported.
-3. Disconnect the computer, stop playing, attach the stick through a powered OTG adapter, and open **GLO → SYSTEM → USB STORAGE**. Press OCT+, choose LOAD BACKUP with PRESET and OCT+, select the file, then press OCT+ to load and confirm.
+3. Disconnect the computer, stop playing, attach the stick through a powered OTG adapter, and open **GLO → SYSTEM → USB STORAGE**. Press OCT+, choose LOAD BACKUP with PRESETS and OCT+, select the file, then press OCT+ to load and confirm.
 4. Wait for **BACKUP VERIFIED**. No reboot or separate SAVE is needed. To return the USB port to computer/MIDI device mode, press OCT− on USB STORAGE, unplug the adapter, then press OCT− again.
 
 Restore replaces all 27 projects, all 32 USER slots (including empty slots), global settings and the unsaved performance. Factory sounds and Bluetooth pairings are not in the backup. Keep the complete JSON backup separately; do not unplug or power off during restoration. See the [USB backup guide](docs/usb-backup-restore.md) for details.
@@ -87,4 +87,4 @@ Distributed under **[GPL-3.0-only](LICENSE)**. Original author credits and third
 
 ### Direct USB backup save (preview)
 
-Open GLO → SYSTEM → USB STORAGE, press OCT+, select SAVE BACKUP with PRESET, and press OCT+. Set the name (default BACK, up to eight characters), then confirm with OCT+. **The same-name .MFB file is replaced without warning**; differently named backups remain intact. Wait for the filename marked SAVED. Use a healthy backed-up FAT32 stick with free contiguous space for the new copy, plus an unused directory entry for new names. The matching Web Library accepts these .MFB files directly. See [USB backup save preview](docs/usb-backup-save.md) before testing.
+Open GLO → SYSTEM → USB STORAGE, press OCT+, select SAVE BACKUP with PRESETS, and press OCT+. Set the name (default BACK, up to eight characters), then confirm with OCT+. **The same-name .MFB file is replaced without warning**; differently named backups remain intact. Wait for the filename marked SAVED. Use a healthy backed-up FAT32 stick with free contiguous space for the new copy, plus an unused directory entry for new names. The matching Web Library accepts these .MFB files directly. See [USB backup save preview](docs/usb-backup-save.md) before testing.
