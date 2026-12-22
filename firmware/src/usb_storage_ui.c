@@ -35,3 +35,28 @@ static void usb_ui_footer(const char *no,const char *yes){
     action_screen_footer(no,yes);
     lcd_sync();
 }
+/* Selection edits must never clear the whole LCD. The caller's old selection
+ * is invalid on entry; only then draw the persistent header and footer. */
+static void usb_ui_actions(int old,int selected){
+    if(old==selected)return;
+    if(old<0)usb_ui_select_header("USB STORAGE");
+    usb_ui_card(68,"LOAD BACKUP",!selected);
+    usb_ui_card(100,"SAVE BACKUP",selected);
+    if(old<0)usb_ui_footer("OCT- CANCEL","OCT+ SELECT");
+}
+static void usb_ui_files(const sqfat_named_t *named,uint32_t count,uint32_t old,uint32_t sel){
+    if(old==sel)return;
+    uint32_t first=(sel/7u)*7u;
+    if(old!=~0u && old/7u==sel/7u){
+        usb_ui_card(39+25*(old-first),named[old].name,0);
+        usb_ui_card(39+25*(sel-first),named[sel].name,1);
+        return;
+    }
+    if(old==~0u)usb_ui_select_header("LOAD BACKUP");
+    for(uint32_t i=0;i<7u;i++){
+        if(first+i<count)usb_ui_card(39+25*i,named[first+i].name,first+i==sel);
+        else if(old!=~0u)lcd_fill(4,39+25*i,232,24,T_BG);
+    }
+    if(old==~0u)usb_ui_footer("OCT- CANCEL","OCT+ LOAD");
+    else lcd_sync();
+}

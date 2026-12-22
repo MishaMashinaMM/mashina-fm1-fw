@@ -13,9 +13,9 @@ static void usb_backup_ble_tick(void){
     mb_lock();mb_peer_poll(0);mb_peer_poll(1);mashina_proto_select(0);mb_unlock();
 #endif
 }
+#include "usb_storage_fat.h"
 #include "usb_storage_ui.c"
 #include "usb_storage_host.h"
-#include "usb_storage_fat.h"
 #include "usb_storage_write.h"
 enum { DBG_USB_MENU=0x60, DBG_USB_NAME=0x61, DBG_USB_CAPTURE=0x62,
        DBG_USB_WRITE=0x63, DBG_USB_VERIFY=0x64, DBG_USB_PUBLISH=0x65,
@@ -109,10 +109,7 @@ static void usb_backup_browse(void){
     usb_backup_release();
     for(;;){
         if(save!=old_action){
-            usb_ui_select_header("USB STORAGE");
-            usb_ui_card(68,"LOAD BACKUP",!save);
-            usb_ui_card(100,"SAVE BACKUP",save);
-            usb_ui_footer("OCT- CANCEL","OCT+ SELECT");old_action=save;
+            usb_ui_actions(old_action,save);old_action=save;
         }
         uint32_t k=usb_backup_keys();int32_t d=panel_enc(EN_PRESET);
         if(d)save=clamp(save+d,0,1);
@@ -146,10 +143,7 @@ static void usb_backup_browse(void){
     if(rc||!count){usb_backup_finish(rc==-3?"TOO MANY BACKUPS":rc?"DIRECTORY ERROR":"NO MFB BACKUPS");return;}
     for(;;){
         if(old!=sel){
-            usb_ui_select_header("LOAD BACKUP");
-            uint32_t first=(sel/7u)*7u;
-            for(uint32_t i=first;i<count&&i<first+7u;i++)usb_ui_card(39+25*(i-first),named[i].name,i==sel);
-            usb_ui_footer("OCT- CANCEL","OCT+ LOAD");old=sel;
+            usb_ui_files(named,count,old,sel);old=sel;
         }
         uint32_t k=usb_backup_keys(),press=k&~prior;prior=k;
         int32_t delta=panel_enc(EN_PRESET);if(delta)sel=clamp((int32_t)sel+delta,0,(int32_t)count-1);

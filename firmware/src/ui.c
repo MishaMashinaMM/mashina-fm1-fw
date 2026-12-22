@@ -2096,6 +2096,10 @@ static void track_select(uint32_t i)
     ui.cursor = 0;
     ui.bank = 0;
     sync_reload = 1;
+#if MASHINA_USB_BACKUP
+    /* Track selection still works, but USB status has no track-dependent UI. */
+    if(usb_backup_page())return;
+#endif
     ui.force = 1;
     page_flash();                                    /* (0.6.51) the track's number and engine shown big */
 }
