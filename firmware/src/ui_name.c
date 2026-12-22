@@ -23,7 +23,7 @@
  * (JIANT 0.8.5) LYRIC: EDIT > WORDS, OCT+ (a VOICE track): the track's lyric (sing.c lyr_txt), the same keys, at most
  * 63 characters, the field a window of 12 that follows the cursor; KNOB 3 the dice (a phrase of the language's words
  * in place of the text, another each turn); OCT+ sets it (playing too: it is no flash write), OCT- cancels. */
-enum { NK_NONE, NK_USER_SAVE, NK_USER_RENAME, NK_PROJ_SAVE, NK_PROJ_RENAME, NK_LYRIC };
+enum { NK_NONE, NK_USER_SAVE, NK_USER_RENAME, NK_PROJ_SAVE, NK_PROJ_RENAME, NK_LYRIC, NK_USB_SAVE };
 #define NM_LEN 12u
 #define NM_MAX (LYR_LEN - 1u)                          /* the buffer: a lyric's length */
 #define NM_TAP_MS 800u                                 /* multi-tap: the next letter within this */
@@ -49,8 +49,13 @@ static struct {
     char ph[NM_LEN + 1u];                              /* what an empty name saves as / shows ("PROJECT A") */
 } nm __attribute__((section(".pool")));                /* (zero-initialised; main loop only: off the audio code's .bss) */
 
+#if MASHINA_USB_BACKUP
+#define nm_usb() (nm.kind==NK_USB_SAVE)
+#else
+#define nm_usb() 0
+#endif
 static int name_on(void) { return nm.kind != NK_NONE; }
-static uint32_t nm_len_max(void) { return nm.kind == NK_LYRIC ? NM_MAX : NM_LEN; }
+static uint32_t nm_len_max(void) { return nm.kind == NK_LYRIC ? NM_MAX : nm_usb() ? 8u : NM_LEN; }
 static void name_close(void)
 {
     if (nm.kind)
@@ -87,6 +92,13 @@ static void name_open(uint32_t kind, uint32_t slot)
     nm.slot = (uint8_t)slot;
     nm.num = nm.key = nm.rep = 0;
     b[0] = 0;
+#if MASHINA_USB_BACKUP
+    if(kind==NK_USB_SAVE){
+        memset(nm.ph,0,sizeof nm.ph);str_cpy(nm.ph,"BACK",sizeof nm.ph);
+        str_cpy(nm.s,"BACK",sizeof nm.s);
+        nm.len=nm.cur=4;ui.force=1;return;
+    }
+#endif
     if (kind == NK_LYRIC) {                            /* (0.8.5) the track's lyric */
         str_cpy(nm.ph, "TYPE A LYRIC", sizeof nm.ph);
         str_cpy(nm.s, lyr_get(slot), sizeof nm.s);
@@ -241,6 +253,7 @@ static void name_ok(void)
         a++;
     for (z -= a, b[z] = 0; z--;)
         b[z] = nm.s[a + z];
+    if(nm_usb())return; /* USB modal owns its confirmation. */
     if (nm.kind == NK_LYRIC) {                         /* (0.8.5) RAM only: playing too */
         lyr_set(nm.slot, b);
         ui_message(b[0] ? "LYRIC SET" : "LYRIC CLEARED");
@@ -340,6 +353,7 @@ static uint32_t name_leds(void)
 #define NM_CX(i) (12 + 18 * (int32_t)(i))              /* cell i: 18 x 22 at y 18 of the card */
 static void nm_title(char *b)
 {
+    if(nm_usb()){str_cpy(b,"NAME BACKUP",16);return;}
     str_cpy(b, nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE ? "SAVE " : "NAME ", 8);
     if (nm.kind == NK_LYRIC) {                         /* "LYRIC T1" */
         str_cpy(b, "LYRIC T", 8);
@@ -375,7 +389,7 @@ static void nm_draw_field(void)
     if (nm.kind == NK_LYRIC)                           /* (0.8.5) a lyric: of 63 */
         str_cpy(b + str_len(b), "/63", 4);
     nm_card(2, "LEN", b, nm.len >= nm_len_max() ? T_ACCENT : T_TEXT);
-    nm_card(3, "OCT +", nm.kind == NK_LYRIC ? "SET" : nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE ? "SAVE" : "WRITE",
+    nm_card(3, "OCT +", nm.kind == NK_LYRIC ? "SET" : nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE || nm_usb() ? "SAVE" : "WRITE",
             T_ACCENT);                                 /* (WRITE: the new name; SET: the lyric) */
 }
 static void nm_draw_panel(void)
@@ -392,7 +406,7 @@ static void nm_draw_panel(void)
     nm_title(b);
     cv_text(10, 6 - AF_X_CAP_Y, &AF_X, b, T_THEME);
     cv_text_r(230, 6 - AF_X_CAP_Y, &AF_X, nm.num ? "123" : "ABC", T_ACCENT, RGB(0,0,0));
-    for (i = 0; i < NM_LEN; i++) {                     /* the name: 12 cells */
+    for (i = 0; i < (nm_usb()?8u:NM_LEN); i++) { /* name cells */
         int32_t x = NM_CX(i);
         uint32_t q = i + w0;
         char c[2] = {empty ? nm.ph[i] : q < nm.len ? nm.s[q] : 0, 0};
@@ -411,8 +425,8 @@ static void nm_draw_panel(void)
             cv_text_in(x, 16 + CAP_IN(M, 24), 17, &AF_M, c, fg, bg);
         }
     }
-    if (nm.cur - w0 >= NM_LEN)                         /* full, the cursor past the end: a bar */
-        cv_rect(NM_CX(NM_LEN) - 1, 16, 2, 24, T_ACCENT);
+    if (nm.cur - w0 >= (nm_usb()?8u:NM_LEN)) /* cursor past end */
+        cv_rect(NM_CX(nm_usb()?8u:NM_LEN) - 1, 16, 2, 24, T_ACCENT);
     if (nm.key) {                                      /* the cycling key's characters: typed THEME, next ACCENT */
         const char *g = nm_group(nm.key - 1u);
         uint32_t n = str_len(g);
@@ -456,7 +470,7 @@ static void nm_draw_foot(void)
     const int lyric = nm.kind == NK_LYRIC;
 #if MASHINA_SYNTH_ONLY
     action_screen_footer("OCT- CANCEL",lyric?"OCT+ SET":
-        nm.kind==NK_USER_SAVE || nm.kind==NK_PROJ_SAVE?"OCT+ SAVE":"OCT+ WRITE");
+        nm.kind==NK_USER_SAVE || nm.kind==NK_PROJ_SAVE || nm_usb()?"OCT+ SAVE":"OCT+ WRITE");
 #else
     const char *section = lyric ? "EDIT" : "SAVE";
     const char *group = lyric ? "WORDS" :

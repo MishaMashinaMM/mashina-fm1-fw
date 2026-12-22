@@ -70,23 +70,38 @@ static void usb_backup_progress(void *ctx,uint32_t i,int write){
         us_line(6,"DO NOT UNPLUG",T_TEXT);
     }
 }
+/* Reuse the normal NAME keyboard and drawing, with an eight-character
+ * limit. No generic NAME confirmation can write a project in this modal. */
+static int usb_backup_name(char *name,uint32_t up,uint32_t down){
+    uint32_t grid=song.grid,k;
+    usb_backup_release();enc_drop();fm1_input_note_edges();
+    name_open(NK_USB_SAVE,0);
+    for(;;){
+        k=usb_backup_keys();name_input(fm1_input_note_edges(),0);name_draw();ui_leds();
+        if(k==down)break;
+        if(k!=up)continue;
+        nm_commit();
+        uint8_t shortname[11];
+        const char *s=nm.len?nm.s:"BACK";
+        if(!sf_short_name(s,shortname)){str_cpy(name,s,9);break;}
+        ui_message("A-Z 0-9 _ - ONLY");usb_backup_release();
+    }
+    name_close();song.grid=grid;usb_backup_release();
+    return k==up?0:-1;
+}
 static void usb_backup_save(sqfat_t *fat,uint32_t folder,uint32_t up,uint32_t down){
-    uint8_t header[MFB_HEADER];sf_save_t save;
-    usb_backup_show("SAVE FULL BACKUP","CREATE NEW MFB FILE");
-    us_line(5,"OCT+ CONFIRM",T_VALUE);us_line(7,"OCT- CANCEL",T_TEXT);
-    usb_backup_release();uint32_t k;do{k=usb_backup_keys();}while(k!=up&&k!=down);
-    usb_backup_release();if(k==down){usb_backup_finish("CANCELLED");return;}
+    uint8_t header[MFB_HEADER];sf_save_t save;char name[9];
+    if(usb_backup_name(name,up,down)){usb_backup_finish("CANCELLED");return;}
     usb_backup_show("PREPARING BACKUP","DO NOT UNPLUG");
     if(mfb_prepare(header)){usb_backup_finish("INVALID SOURCE DATA");return;}
     fat->write=usb_backup_write;fat->flush=usb_backup_flush;
-    if(sf_save_begin(&save,fat,folder,mfb_u32(header+8))){usb_backup_finish("NO SPACE / STICK ERROR");return;}
+    if(sf_save_begin(&save,fat,folder,mfb_u32(header+8),name)){usb_backup_finish("NO SPACE / STICK ERROR");return;}
     usb_backup_show("WRITING BACKUP","DO NOT UNPLUG");
-    if(mfb_emit(header,sf_save_stream,&save)||sf_sync(fat)){usb_backup_finish("SAVE FAILED / NO FILE");return;}
+    if(mfb_emit(header,sf_save_stream,&save)||sf_sync(fat)){usb_backup_finish("SAVE FAILED / NOT SAVED");return;}
     usb_backup_show("VERIFYING BACKUP","DO NOT UNPLUG");
-    if(mfb_verify(header,sf_save_read,&save)){usb_backup_finish("VERIFY FAILED / NO FILE");return;}
+    if(mfb_verify(header,sf_save_read,&save)){usb_backup_finish("VERIFY FAILED / NOT SAVED");return;}
     if(sf_save_publish(&save)){usb_backup_finish("SAVE FAILED / CHECK USB");return;}
-    uint8_t shortname[11];char msg[23]="BACK0000.MFB SAVED";
-    sf_save_name(&save,shortname);memcpy(msg,shortname,8);usb_backup_finish(msg);
+    char msg[23];str_cpy(msg,name,sizeof msg);str_cpy(msg+str_len(msg),".MFB SAVED",11);usb_backup_finish(msg);
 }
 static void usb_backup_browse(void){
     uint32_t up=1u<<panel.btn[B_OCTUP],down=1u<<panel.btn[B_OCTDN];

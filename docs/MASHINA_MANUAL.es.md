@@ -356,4 +356,4 @@ MASHINA v1.0 · M-VAVE FM1
 
 ### Guardar una copia en USB (prueba)
 
-Elegí SAVE BACKUP en USB STORAGE y confirmá con OCT+. Se crea un nuevo archivo BACK0001.MFB o el siguiente número en la carpeta MASHINA existente, sin sustituir copias anteriores. Esperá el mensaje SAVED. Usá una memoria FAT32 de prueba con espacio contiguo y una entrada de directorio libre. Web Library abre archivos MFB y los convierte a JSON.
+Elegí SAVE BACKUP en USB STORAGE y pulsá OCT+. En NAME BACKUP el nombre predeterminado es BACK. Usá las teclas o K1/K2: hasta ocho letras mayúsculas, números, guiones y guiones bajos. OCT+ guarda y OCT− cancela. **Un archivo .MFB del mismo nombre se sustituye sin aviso**; los de otros nombres se conservan. Esperá SAVED. Usá una memoria FAT32 de prueba con espacio contiguo para la nueva copia y una entrada libre si el nombre es nuevo. Web Library abre MFB y convierte a JSON.

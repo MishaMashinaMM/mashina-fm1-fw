@@ -28,7 +28,7 @@ static void format(void){
     sf_put(b+48,2,1);sf_put(b+50,2,6);b[510]=0x55;b[511]=0xaa;
     for(unsigned i=1;i<=7;i+=6){uint8_t *p=at(i);sf_put(p,4,0x41615252);sf_put(p+484,4,0x61417272);sf_put(p+488,4,42);sf_put(p+492,4,5);sf_put(p+508,4,0xaa550000);}
     link(0,0xffffff8);link(1,0xfffffff);link(2,0xfffffff);link(3,0xfffffff);link(4,0xfffffff);
-    entry(clu(2),"MASHINA    ",16,3,0);entry(clu(3),"BACK0001MFB",32,4,3);memcpy(clu(4),"old",3);
+    entry(clu(2),"MASHINA    ",16,3,0);entry(clu(3),"BACK    MFB",32,4,3);memcpy(clu(4),"old",3);
     writes=fail_write=fail_flush=0;
 }
 static sqfat_t mount(void){
@@ -39,37 +39,75 @@ static void stream(sf_save_t *v){
     assert(!sf_save_stream(v,src+525,sizeof src-525));assert(!sf_sync(v->f));
     assert(!sf_save_read(v,0,got,sizeof got)&&!memcmp(src,got,sizeof src));
 }
+static void lfn(uint8_t *e,const char *s,const uint8_t *shortent){
+    static const uint8_t at[13]={1,3,5,7,9,14,16,18,20,22,24,28,30};
+    memset(e,0,32);e[0]=0x41;e[11]=15;e[13]=sf_checksum(shortent);
+    for(unsigned i=0;i<13;i++)sf_put(e+at[i],2,i<strlen(s)?s[i]:i==strlen(s)?0:0xffff);
+}
+static void verify_named(sqfat_t *f,const char *name,unsigned expected){
+    uint32_t count;sqfat_named_t names[4];assert(!sf_named_dir(f,3,names,4,&count)&&count==expected);
+    for(unsigned i=0;i<count;i++)if(!strcmp(names[i].name,name)){
+        sqfat_file_t file={f,names[i].cluster,names[i].cluster,0,names[i].size};
+        assert(file.size==sizeof src&&!sf_file(&file,0,got,sizeof got)&&!memcmp(src,got,sizeof src));return;
+    }
+    assert(0);
+}
 int main(void){
     disk=malloc(BLOCKS*512u);assert(disk);
     for(unsigned i=0;i<sizeof src;i++)src[i]=(uint8_t)(i*13+i/512);
     format();sqfat_t f=mount();sf_save_t v;
-    assert(!sf_save_begin(&v,&f,3,sizeof src)&&v.num==2&&v.first==5&&v.count==4&&!writes);
-    stream(&v);assert(!memcmp(clu(3),"BACK0001MFB",11)&&!clu(3)[32]);
-    assert(!sf_save_publish(&v));assert(!memcmp(clu(3)+32,"BACK0002MFB",11));
+    assert(!sf_save_begin(&v,&f,3,sizeof src,"STUDIO")&&!v.replace&&v.first==5&&v.count==4&&!writes);
+    stream(&v);assert(!memcmp(clu(3),"BACK    MFB",11)&&!clu(3)[32]);
+    assert(!sf_save_publish(&v));assert(!memcmp(clu(3)+32,"STUDIO  MFB",11));
     assert(!memcmp(clu(4),"old",3)&&!memcmp(at(FAT),at(FAT+FATSZ),512));
     assert(sf_le(at(1)+488,4)==0xffffffff&&sf_le(at(7)+492,4)==0xffffffff);
-    uint32_t count;sqfat_named_t names[3];assert(!sf_named_dir(&f,3,names,3,&count)&&count==2);
-    sqfat_file_t file={&f,names[1].cluster,names[1].cluster,0,names[1].size};
-    assert(!sf_file(&file,0,got,sizeof got)&&!memcmp(src,got,sizeof src));
-    assert(!sf_save_begin(&v,&f,3,sizeof src)&&v.num==3&&v.first==9);
-    stream(&v);assert(!sf_save_publish(&v));
-    puts("PASS: sequential names, prior file preserved, streamed data, two FAT copies, FSInfo, reader interoperability");
-    format();f=mount();fail_flush=1;assert(sf_save_begin(&v,&f,3,sizeof src)&&!writes);
-    format();f=mount();assert(!sf_save_begin(&v,&f,3,sizeof src));fail_write=1;
-    assert(sf_save_stream(&v,src,sizeof src)&&!clu(3)[32]&&!sf_next(&f,5));
-    format();f=mount();assert(!sf_save_begin(&v,&f,3,sizeof src));stream(&v);
-    fail_write=writes+2;assert(sf_save_publish(&v)&&!clu(3)[32]);
+    verify_named(&f,"STUDIO",2);
+    assert(!sf_save_begin(&v,&f,3,sizeof src,"BACK")&&v.replace&&v.first==9);
+    stream(&v);assert(!memcmp(clu(4),"old",3)&&sf_next(&f,4)>=0x0ffffff8);
+    assert(!sf_save_publish(&v));assert(!sf_next(&f,4)&&!memcmp(at(FAT),at(FAT+FATSZ),512));
+    verify_named(&f,"BACK",2);verify_named(&f,"STUDIO",2);
+    for(unsigned i=0;i<20;i++){
+        src[i]^=1;assert(!sf_save_begin(&v,&f,3,sizeof src,"BACK")&&v.replace);
+        unsigned old=sf_le(v.old+26,2);stream(&v);assert(!sf_save_publish(&v));
+        assert(!sf_next(&f,old));verify_named(&f,"BACK",2);
+    }
+    puts("PASS: named saves, repeated silent replacement without leaks, old file until verified, FAT mirrors and FSInfo");
+    format();f=mount();fail_flush=1;assert(sf_save_begin(&v,&f,3,sizeof src,"BACK")&&!writes);
+    format();f=mount();assert(!sf_save_begin(&v,&f,3,sizeof src,"BACK"));fail_write=1;
+    assert(sf_save_stream(&v,src,sizeof src)&&sf_le(clu(3)+26,2)==4&&!sf_next(&f,5));
+    format();f=mount();assert(!sf_save_begin(&v,&f,3,sizeof src,"BACK"));stream(&v);
+    fail_write=writes+2;assert(sf_save_publish(&v)&&sf_le(clu(3)+26,2)==4);
+    assert(!memcmp(clu(4),"old",3)&&sf_next(&f,4)>=0x0ffffff8);
+    format();f=mount();assert(!sf_save_begin(&v,&f,3,sizeof src,"BACK"));stream(&v);
+    fail_write=writes+5;assert(sf_save_publish(&v)&&sf_le(clu(3)+26,2)==4&&!memcmp(clu(4),"old",3));
+    format();f=mount();assert(!sf_save_begin(&v,&f,3,sizeof src,"BACK"));stream(&v);
+    fail_write=writes+6;assert(sf_save_publish(&v)&&sf_le(clu(3)+26,2)==5);
+    verify_named(&f,"BACK",1);assert(sf_next(&f,4)>=0x0ffffff8);
     format();f=mount();sf_put(at(FAT+FATSZ)+5*4,4,0xfffffff);
-    assert(sf_save_begin(&v,&f,3,sizeof src)&&!writes);
+    assert(sf_save_begin(&v,&f,3,sizeof src,"BACK")&&!writes);
+    format();f=mount();sf_put(at(FAT+FATSZ)+4*4,4,0xffffff8);
+    assert(sf_save_begin(&v,&f,3,sizeof src,"BACK")&&!writes);
     format();f=mount();for(unsigned i=1;i<16;i++)entry(clu(3)+32*i,"OTHER   TXT",32,4,3);
-    assert(sf_save_begin(&v,&f,3,sizeof src)&&!writes);
-    /* The end marker is the last entry of a cluster; preserve the following
-       directory cluster's terminator even when stale bytes follow it. */
+    assert(sf_save_begin(&v,&f,3,sizeof src,"NEW")&&!writes);
+    assert(!sf_save_begin(&v,&f,3,sizeof src,"BACK"));stream(&v);assert(!sf_save_publish(&v));
     format();f=mount();link(3,20);link(20,0xfffffff);
     for(unsigned i=1;i<15;i++)entry(clu(3)+32*i,"OTHER   TXT",32,4,3);
     memset(clu(20),0xab,512);
-    assert(!sf_save_begin(&v,&f,3,sizeof src)&&v.marker==DATA+18);
+    assert(!sf_save_begin(&v,&f,3,sizeof src,"NEW")&&v.marker==DATA+18);
     stream(&v);assert(!sf_save_publish(&v)&&!clu(20)[0]);
-    puts("PASS: no writes on unsupported flush, no publication on data/FAT error, mirror disagreement or full directory; cross-cluster end marker");
+    puts("PASS: write/flush failures preserve old entry, mirror disagreement, full directory replacement, cross-cluster end marker");
+    format();f=mount();link(4,10);link(10,8);link(8,0xfffffff);sf_put(clu(3)+28,4,1300);
+    assert(!sf_save_begin(&v,&f,3,sizeof src,"BACK"));stream(&v);assert(!sf_save_publish(&v));
+    assert(!sf_next(&f,4)&&!sf_next(&f,10)&&!sf_next(&f,8));verify_named(&f,"BACK",1);
+    format();f=mount();entry(clu(3)+32,"BACK~1  MFB",32,4,3);lfn(clu(3),"Back.mfb",clu(3)+32);
+    assert(!sf_save_begin(&v,&f,3,sizeof src,"BACK")&&v.replace&&v.off==32);
+    stream(&v);assert(!sf_save_publish(&v));assert(!memcmp(clu(3)+32,"BACK~1  MFB",11));verify_named(&f,"BACK",1);
+    format();f=mount();entry(clu(3)+32,"BACK    MFB",32,4,3);lfn(clu(3),"Other.mfb",clu(3)+32);
+    assert(sf_save_begin(&v,&f,3,sizeof src,"BACK")&&!writes);
+    format();f=mount();clu(3)[11]=16;assert(sf_save_begin(&v,&f,3,sizeof src,"BACK")&&!writes);
+    format();f=mount();assert(sf_save_begin(&v,&f,3,sizeof src,"TOO-LONG9")&&!writes);
+    assert(sf_save_begin(&v,&f,3,sizeof src,"BAD/NAME")&&!writes);
+    assert(!sf_save_begin(&v,&f,3,sizeof src,"A_12-Z"));
+    puts("PASS: fragmented old chain, long-name alias preservation, collision protection and valid 8.3 names");
     free(disk);
 }

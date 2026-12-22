@@ -87,4 +87,4 @@ Distributed under **[GPL-3.0-only](LICENSE)**. Original author credits and third
 
 ### Direct USB backup save (preview)
 
-Open GLO → SYSTEM → USB STORAGE, press OCT+, select SAVE BACKUP with PRESET, and confirm with OCT+. The FM1 creates the next numbered .MFB file in the existing MASHINA folder without replacing older files. Wait for the filename marked SAVED. Use a healthy backed-up FAT32 stick with free contiguous space and an unused directory entry. The matching Web Library accepts these .MFB files directly. See [USB backup save preview](docs/usb-backup-save.md) before testing.
+Open GLO → SYSTEM → USB STORAGE, press OCT+, select SAVE BACKUP with PRESET, and press OCT+. Set the name (default BACK, up to eight characters), then confirm with OCT+. **The same-name .MFB file is replaced without warning**; differently named backups remain intact. Wait for the filename marked SAVED. Use a healthy backed-up FAT32 stick with free contiguous space for the new copy, plus an unused directory entry for new names. The matching Web Library accepts these .MFB files directly. See [USB backup save preview](docs/usb-backup-save.md) before testing.
