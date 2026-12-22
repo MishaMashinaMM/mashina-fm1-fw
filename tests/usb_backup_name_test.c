@@ -32,6 +32,12 @@ int main(void){
     for(unsigned i=0;i<7;i++)usb_ui_card(39+25*i,"LONG BACKUP FILENAME TEST.MFB",i==6);
     usb_ui_footer("OCT- CANCEL","OCT+ LOAD");
     bad+=check("USB seven file rows fit above footer",host_screen[212*240+235]==swap16(T_VALUE)&&host_screen[222*240+123]==swap16(T_VALUE));
+    usb_ui_header("USB STORAGE","POWERED USB OTG");
+    usb_ui_card(92,"CONNECT POWERED STICK",1);
+    usb_ui_card(126,"LOOKING FOR A STICK",0);
+    bad+=check("USB mount status fits below connection card",host_screen[92*240+4]==swap16(T_VALUE)&&host_screen[126*240+4]==swap16(T_RULE));
+    usb_ui_card(126,"READING THE STICK",0);
+    bad+=check("USB mount progress keeps connection card",host_screen[115*240+235]==swap16(T_VALUE)&&host_screen[149*240+235]==swap16(T_RULE));
     usb_ui_busy("RESTORING BACKUP","LIVE PERFORMANCE");
     bad+=check("USB busy screen has framed warning",host_screen[168*240+4]==swap16(T_VALUE)&&host_screen[191*240+235]==swap16(T_VALUE));
     bad+=check("USB busy screen hides previous footer",host_screen[222*240+123]==swap16(T_BG));

@@ -13,10 +13,10 @@ static void usb_backup_ble_tick(void){
     mb_lock();mb_peer_poll(0);mb_peer_poll(1);mashina_proto_select(0);mb_unlock();
 #endif
 }
+#include "usb_storage_ui.c"
 #include "usb_storage_host.h"
 #include "usb_storage_fat.h"
 #include "usb_storage_write.h"
-#include "usb_storage_ui.c"
 enum { DBG_USB_MENU=0x60, DBG_USB_NAME=0x61, DBG_USB_CAPTURE=0x62,
        DBG_USB_WRITE=0x63, DBG_USB_VERIFY=0x64, DBG_USB_PUBLISH=0x65,
        DBG_USB_DRY=0x66, DBG_USB_RESTORE=0x67, DBG_USB_EXIT=0x68,

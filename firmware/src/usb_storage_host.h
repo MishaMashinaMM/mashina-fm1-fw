@@ -11,7 +11,6 @@ static uint8_t us_sec[512] __attribute__((aligned(4)));
 static uint8_t us_buf[64], us_cbw[32];
 static uint32_t us_mps, us_bin, us_bout, us_lba = ~0u, us_tag, us_blocks;
 static const char *us_err;
-#define US_DIM RGB(110, 110, 110)
 
 static void us_wait_ms(uint32_t ms)
 {
@@ -206,7 +205,7 @@ static int us_mount(void)
     uint32_t t, i; int got;
     uint8_t *e;
     us_err = "PLUG IN A USB STICK";
-    us_line(3, "LOOKING FOR A STICK", US_DIM);
+    usb_ui_card(126, "LOOKING FOR A STICK", 0);
     us_lba = ~0u;
     fm1_usb_host_off();
     us_wait_ms(10);
@@ -245,7 +244,7 @@ static int us_mount(void)
     sie_wr(S_INDEX, US_EOUT), sie_wr(S_TXMAXP, 0xFF), sie_wr(S_TXCSR1, 0x48);   /* (the SDK's usb_h_ep_config:
                                                            * MAXP 1023, the DMA count sizes the packets), toggles to DATA0 */
     sie_wr(S_INDEX, US_EIN), sie_wr(S_RXMAXP, 0xFF), sie_wr(S_RXCSR1, 0x90);
-    us_line(3, "STICK FOUND, ASKING IT", US_DIM);
+    usb_ui_card(126, "STICK FOUND, ASKING IT", 0);
     if (us_scsi(INQ, 6, us_buf, 36) < 0)
         return us_fail(us_err[0] == 'T' ? "STICK: NO ANSWER (TIMEOUT)" : "STICK: NO ANSWER");
     for (i = 0; (t = (uint32_t)us_scsi(TUR, 6, 0, 0)) != 0; i++) {   /* ready (some sticks take a few seconds) */
@@ -254,7 +253,7 @@ static int us_mount(void)
         us_scsi(SENSE, 6, us_buf, 18);
         us_wait_ms(100);
     }
-    us_line(3, "READING THE STICK", US_DIM);
+    usb_ui_card(126, "READING THE STICK", 0);
     const uint8_t cap[10]={0x25};
     if(us_scsi(cap,10,us_buf,8)||us_buf[4]||us_buf[5]||us_buf[6]!=2||us_buf[7])return us_fail("512 BYTE SECTORS ONLY");
     us_blocks=((uint32_t)us_buf[0]<<24)|((uint32_t)us_buf[1]<<16)|((uint32_t)us_buf[2]<<8)|us_buf[3];
