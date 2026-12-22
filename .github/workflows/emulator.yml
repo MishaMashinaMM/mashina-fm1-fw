@@ -113,6 +113,13 @@ jobs:
           run_gate flat_project_cutover compile_run flat_project_cutover_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1 -DMASHINA_FLAT_PROJECTS=1
           run_gate usb_full_restore compile_run usb_full_restore_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1 -DMASHINA_FLAT_PROJECTS=1
           run_gate usb_storage_fat compile_run usb_storage_fat_test
+          run_gate usb_storage_write compile_run usb_storage_write_test
+          run_gate usb_backup_name compile_run usb_backup_name_test -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1
+          usb_backup_audio_gate() {
+            cc -O1 -w -Ibuild/gen -Ifirmware/src -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -DMASHINA_SYNTH_ONLY=1 -DMASHINA_USB_BACKUP=1 -o build/host/usb_backup_audio tests/audio_test.c -lm &&
+              build/host/usb_backup_audio usb-backup
+          }
+          run_gate usb_backup_audio usb_backup_audio_gate
           split_equivalence() {
             cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/voice_split_test tests/voice_split_test.c -lm &&
               build/host/voice_split_test serial > build/host/voice_split_serial.txt &&
@@ -260,6 +267,7 @@ jobs:
           test -s build/flat-site/web-library/legacy-library.html
           test -s build/flat-site/web-library/usb-full-backup.mjs
           grep -q 'Export USB Backup (.MFB)' build/flat-site/web-library/index.html
+          grep -q 'accept=".json,.mfb"' build/flat-site/web-library/index.html
           mv build/emu build/emu-legacy-publish
           mv build/emu-flat build/emu
           cp -r build/flat-site/webapp build/flat-site/firmware build/flat-site/web-library build/emu/

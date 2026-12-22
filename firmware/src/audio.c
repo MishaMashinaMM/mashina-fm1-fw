@@ -294,6 +294,35 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         uint32_t half = fm1_audio_free_half(), b, us;
         int32_t *o = &abuf[half * HALF_WORDS];
         fm1_audio_ack_half();                           /* (0.8.9) first: a flip during a late render stays pending */
+#if MASHINA_USB_BACKUP
+        /* The storage modal already promises silence and discards MIDI.
+         * Acknowledge DMA and the initial panic, but do not run synthesis,
+         * buses, resampling or dispatch work to core 1 while MAIN owns
+         * project scratch/NOR/USB. TIMER5 still scans keys and runs MIDI.
+         * Returning before the governor also avoids treating the pause as
+         * measured synthesis headroom. */
+        if(usb_backup_active){
+            if(panic_all_req){
+                events_block(CTL);
+                /* The DAC is already silent: no old fade can be resumed
+                 * after the modal. Retire it now rather than rendering it. */
+                for(uint32_t k=0;k<NPART;k++)for(uint32_t i=0;i<NVOICE;i++){
+                    voice_t *v=&trk[k].v[i];v->active=v->gate=v->stage=0;
+                    v->env=v->env_out=0;
+                }
+#if MASHINA_RENDER_EXPERIMENT
+                /* Discard pre-modal echo tails through the standard
+                 * bounded bus clear sequence on the next real render. */
+                memset(fx_clear_stage,1,sizeof fx_clear_stage);
+#endif
+            }
+            memset(o,0,HALF_WORDS*sizeof *o);
+            shed_req=0;audio_last_half=half;
+            audio_halves++;felucca_dbg.halves++;
+            felucca_dbg.in_audio=0;
+            return;
+        }
+#endif
         if (half == audio_last_half)                    /* and this ISR runs again at once for the other half (until */
             audio_lost++;                               /* 0.8.8 the ack after the render cleared it: every late half */
         audio_last_half = half;                         /* lost the next one, its stale audio played again and USB short) */

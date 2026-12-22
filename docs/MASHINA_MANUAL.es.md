@@ -325,13 +325,27 @@ RESTORE LAST ON recupera el último estado, incluso cambios sin guardar después
 
 Abrí Web Library en Chrome o Edge, conectá por USB MIDI y pulsá Connect FM1. En USER usá Add factory sounds / Add device sounds, elegí destino, encolá y pulsá Write USER changes. En PROJECTS importá JSON o Add device projects, elegí destino, encolá y pulsá Write PROJECT changes. Save collection exporta la colección. En BACKUP, Save 27-project backup exporta todos los proyectos y Save complete device backup incluye también los 32 USER, ajustes y estado sin guardar. Restore complete backup restaura los objetos uno a uno; no desconectes el USB.
 
+### Guardar una copia completa en USB
+
+Conectá una memoria FAT32 con la carpeta **MASHINA** en la raíz mediante un adaptador USB OTG alimentado. Desconectá la computadora, dejá de tocar y soltá todas las teclas.
+
+1. Abrí **GLO → SYSTEM → USB STORAGE**, pulsá OCT+, girá **PRESETS** para elegir **SAVE BACKUP** y pulsá OCT+.
+2. En NAME BACKUP el nombre predeterminado es **BACK**. Usá las teclas o K1 (cursor) y K2 (carácter): hasta ocho letras latinas mayúsculas, números, guiones o guiones bajos. OCT+ guarda; OCT− cancela.
+3. Esperá el nombre del archivo seguido de **SAVED**. El .MFB se guarda en MASHINA. **Un archivo .MFB del mismo nombre se sustituye sin aviso.** Los de otros nombres se conservan.
+
+Se incluyen los 27 proyectos, las 32 posiciones USER, los ajustes globales y los cambios en vivo sin guardar, pero no los sonidos de fábrica ni los emparejamientos Bluetooth. No cortes la alimentación ni desconectes la memoria durante el guardado. Necesitás espacio contiguo para la copia nueva completa y una entrada libre de directorio si el nombre es nuevo. Web Library abre .MFB y los convierte a JSON. Conservá otra copia por separado.
+
 ### Restaurar una copia completa desde USB
+
+Si ya guardaste un .MFB desde el FM1 en la carpeta MASHINA, omití los pasos 1–2.
 
 1. En **Web Library → BACKUP**, pulsá **Save complete device backup** o elegí una copia JSON completa con **Choose complete device backup**. Después pulsá **Export USB Backup (.MFB)**.
 2. Usá una memoria USB formateada en FAT32. Creá la carpeta **MASHINA** en la raíz y copiá allí el archivo .MFB. Podés guardar varias copias con nombres distintos.
 3. Desconectá la computadora, dejá de tocar y soltá todas las teclas. Conectá la memoria mediante un adaptador USB OTG alimentado. Abrí **GLO → SYSTEM → USB STORAGE**.
-4. Pulsá **OCT+** para buscar copias, girá **PRESET** para elegir una, pulsá **OCT+** para cargar y otra vez **OCT+** para confirmar; **OCT−** cancela.
+4. Pulsá **OCT+**, elegí **LOAD BACKUP** con PRESETS y confirmá con OCT+, girá **PRESETS** para elegir una, pulsá **OCT+** para cargar y otra vez **OCT+** para confirmar; **OCT−** cancela.
 5. Esperá **BACKUP VERIFIED**. Podés tocar sin reiniciar ni usar SAVE. USB MIDI/audio no está disponible en modo host. Para volver al modo dispositivo, pulsá OCT− en USB STORAGE, desconectá el adaptador cuando se indique y pulsá OCT− de nuevo.
+
+PRESETS cambia la selección; el borde naranja marca la opción o el archivo seleccionado. La pantalla de confirmación muestra su nombre.
 
 La restauración sustituye los 27 proyectos, las 32 posiciones USER (también las vacías), los ajustes globales y la actuación sin guardar. No incluye los sonidos de fábrica ni los emparejamientos Bluetooth. Mantené la alimentación y la memoria conectada hasta finalizar. Conservá la copia JSON completa por separado; si falla una escritura, repetí la restauración con la copia original.
 

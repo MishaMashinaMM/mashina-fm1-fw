@@ -6,6 +6,9 @@ given time; never connect a computer while the FM1 is in USB host mode.
 
 ## Preparation
 
+If the backup was [saved directly on the FM1](usb-backup-save.md) and is
+already in the MASHINA folder, skip steps 1–3.
+
 1. In the matching Web Library, open BACKUP. Save a complete device backup,
    or select an existing complete JSON backup from the current 27-project / 11K firmware.
 2. Select **Export USB Backup (.MFB)**. An existing backup can be converted offline.
@@ -14,8 +17,9 @@ given time; never connect a computer while the FM1 is in USB host mode.
    are supported. Short names and long names are recognized.
 4. Stop playback, disconnect USB computer and release all keys. Connect the
    stick via compatible powered OTG. Open **GLO → SYSTEM → USB STORAGE**.
-   Press OCT+ to browse, PRESET to select, OCT+ to load, then OCT+ to confirm.
-   OCT− cancels.
+   Press OCT+, select LOAD BACKUP with PRESETS and confirm with OCT+. Select the file with PRESETS, OCT+ to load, then OCT+ to confirm.
+   OCT− cancels. The orange outline marks the selected file; the confirmation
+   screen shows its name.
 5. Wait for **BACKUP VERIFIED**. Resume playing without reboot or a separate SAVE.
    The USB port remains in host mode for other backups; OCT− on USB STORAGE
    exits host mode. Unplug the adapter and press OCT− again to return to
@@ -102,7 +106,7 @@ digests. Serial/split equivalence remains exact at all three rates.
 No presets, project storage, fallback policies or polyphony limits were
 changed. The user subsequently tested the 22K factory presets, reported stable 11K playback and successfully restored a backup over powered USB. These checks do not establish a fixed hardware polyphony or CPU-headroom benchmark.
 
-## Serving a downloaded preview locally
+## Serving a downloaded installer bundle locally
 
 For the published Web Library, use the normal HTTPS site. For an extracted
 offline bundle on Windows, run this in the bundle directory if Python's

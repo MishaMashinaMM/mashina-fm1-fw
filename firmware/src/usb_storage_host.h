@@ -11,7 +11,6 @@ static uint8_t us_sec[512] __attribute__((aligned(4)));
 static uint8_t us_buf[64], us_cbw[32];
 static uint32_t us_mps, us_bin, us_bout, us_lba = ~0u, us_tag, us_blocks;
 static const char *us_err;
-#define US_DIM RGB(110, 110, 110)
 
 static void us_wait_ms(uint32_t ms)
 {
@@ -24,7 +23,6 @@ static void us_wait_ms(uint32_t ms)
     }
 }
 
-static void us_line(uint32_t row,const char *s,uint16_t c){draw_text_line(4,4+row*21,232,&AF_M,s,c,T_BG,0);}
 
 static uint32_t us_le(const uint8_t *p, uint32_t n)   /* little-endian, n bytes */
 {
@@ -144,7 +142,7 @@ static int us_bulk_in(uint8_t *d, uint32_t n)
 }
 
 /* a SCSI command, its data (if any) in: bulk-only transport (CBW, data, CSW). 0, 1 the stick refused it, -1 */
-static int us_scsi(const uint8_t *cdb, uint32_t clen, uint8_t *d, uint32_t n)
+static int us_scsi_dir(const uint8_t *cdb, uint32_t clen, uint8_t *d, uint32_t n,int write)
 {
     uint8_t *c = us_cbw;
     memset(c, 0, 31);
@@ -152,19 +150,33 @@ static int us_scsi(const uint8_t *cdb, uint32_t clen, uint8_t *d, uint32_t n)
     us_tag++;
     memcpy(c + 4, &us_tag, 4);
     memcpy(c + 8, &n, 4);
-    c[12] = n ? 0x80u : 0;
+    c[12] = n && !write ? 0x80u : 0;
     c[14] = (uint8_t)clen;
     memcpy(c + 15, cdb, clen);
     if (us_bulk_out(c, 31))
         return -1;
-    int got=n?us_bulk_in(d,n):0;
+    int got=n?(write?(us_bulk_out(d,n)?-1:(int)n):us_bulk_in(d,n)):0;
     if(got==-1)return -1;
     if (us_bulk_in(c, 13) != 13 && us_bulk_in(c, 13) != 13)  /* the CSW (again after a stall) */
         return -1;
     if(memcmp(c,"USBS",4)||us_le(c+4,4)!=us_tag)return us_fail("BAD USB REPLY");
-    if(!c[12])return got==(int)n&&!us_le(c+8,4)?0:us_fail("SHORT USB READ");
+    if(!c[12])return got==(int)n&&!us_le(c+8,4)?0:us_fail("SHORT USB TRANSFER");
     us_err = "STICK ERROR";
     return 1;                                              /* (the command went through; the stick said no) */
+}
+
+static int us_scsi(const uint8_t *cdb,uint32_t clen,uint8_t *d,uint32_t n){
+    return us_scsi_dir(cdb,clen,d,n,0);
+}
+static int us_write(uint32_t lba){
+    uint8_t cdb[10]={0x2a,0,lba>>24,lba>>16,lba>>8,lba,0,0,1,0};
+    us_lba=~0u;
+    return lba>=us_blocks?us_fail("BAD SECTOR"):us_scsi_dir(cdb,10,us_sec,512,1);
+}
+static int us_flush(void){
+    static const uint8_t cdb[10]={0x35};
+    us_lba=~0u;
+    return us_scsi(cdb,10,0,0);
 }
 
 static int us_read(uint32_t lba)                           /* a 512-byte sector into us_sec */
@@ -193,7 +205,7 @@ static int us_mount(void)
     uint32_t t, i; int got;
     uint8_t *e;
     us_err = "PLUG IN A USB STICK";
-    us_line(3, "LOOKING FOR A STICK", US_DIM);
+    usb_ui_card(126, "LOOKING FOR A STICK", 0);
     us_lba = ~0u;
     fm1_usb_host_off();
     us_wait_ms(10);
@@ -232,7 +244,7 @@ static int us_mount(void)
     sie_wr(S_INDEX, US_EOUT), sie_wr(S_TXMAXP, 0xFF), sie_wr(S_TXCSR1, 0x48);   /* (the SDK's usb_h_ep_config:
                                                            * MAXP 1023, the DMA count sizes the packets), toggles to DATA0 */
     sie_wr(S_INDEX, US_EIN), sie_wr(S_RXMAXP, 0xFF), sie_wr(S_RXCSR1, 0x90);
-    us_line(3, "STICK FOUND, ASKING IT", US_DIM);
+    usb_ui_card(126, "STICK FOUND, ASKING IT", 0);
     if (us_scsi(INQ, 6, us_buf, 36) < 0)
         return us_fail(us_err[0] == 'T' ? "STICK: NO ANSWER (TIMEOUT)" : "STICK: NO ANSWER");
     for (i = 0; (t = (uint32_t)us_scsi(TUR, 6, 0, 0)) != 0; i++) {   /* ready (some sticks take a few seconds) */
@@ -241,7 +253,7 @@ static int us_mount(void)
         us_scsi(SENSE, 6, us_buf, 18);
         us_wait_ms(100);
     }
-    us_line(3, "READING THE STICK", US_DIM);
+    usb_ui_card(126, "READING THE STICK", 0);
     const uint8_t cap[10]={0x25};
     if(us_scsi(cap,10,us_buf,8)||us_buf[4]||us_buf[5]||us_buf[6]!=2||us_buf[7])return us_fail("512 BYTE SECTORS ONLY");
     us_blocks=((uint32_t)us_buf[0]<<24)|((uint32_t)us_buf[1]<<16)|((uint32_t)us_buf[2]<<8)|us_buf[3];

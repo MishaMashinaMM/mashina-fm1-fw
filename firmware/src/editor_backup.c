@@ -411,6 +411,23 @@ static int ed_flat_settings_valid(const persist_t *p,uint32_t n)
         leds_stored_ok(p->zoom) && hold_stored_ok(p->bold) &&
         p->favorites.filter<=1u && ed_bk_panel_valid(&p->panel);
 }
+/* FPC decode only writes main-loop-owned project/meta scratch.
+ * USB modal has parked rendering at the DMA boundary; do not re-enter
+ * the audio/core park machinery for a pure validation. Ordinary editor
+ * operations keep their existing audio guard. */
+static int ed_flat_decode_checked(uint32_t slot,uint32_t n,fpc_meta_t *m){
+#if MASHINA_USB_BACKUP
+    if(usb_backup_active){
+        uint32_t old=mpr_stage(DBG_MPR_DECODE);
+        int rc=fpt_decode(slot,ED_BK_RAW,n,&proj_scratch,m);
+        mpr_stage(old);return rc;
+    }
+#endif
+    uint32_t old=mpr_stage(DBG_MPR_GUARD),guard=mpr_audio_guard();
+    mpr_stage(DBG_MPR_DECODE);
+    int rc=fpt_decode(slot,ED_BK_RAW,n,&proj_scratch,m);
+    motion_unguard(guard);mpr_stage(old);return rc;
+}
 static uint32_t ed_flat_state_commit(uint32_t id,uint32_t n,int dry)
 {
     if(id==1u){
@@ -422,9 +439,8 @@ static uint32_t ed_flat_state_commit(uint32_t id,uint32_t n,int dry)
     uint32_t body,old;
     if(!flat_live_wire_size(ED_BK_RAW,n,&body))return 2;
     if(!mpr_enter(DBG_MPR_LOAD,&old))return 3;
-    fpc_meta_t m;uint32_t guard=mpr_audio_guard();
-    int rc=fpt_decode(ED_BK_RAW[5],ED_BK_RAW,body,&proj_scratch,&m);
-    motion_unguard(guard);
+    fpc_meta_t m;
+    int rc=ed_flat_decode_checked(ED_BK_RAW[5],body,&m);
     if(!rc && !dry){
         /* Commit autosave before publishing the new sound. */
         if(st_save(OBJ_AUTOSAVE,ED_BK_RAW,n))rc=FPT_IO;
@@ -574,17 +590,17 @@ static uint32_t ed_flat_project_record(uint32_t slot,uint32_t n,int dry)
     int rc=FPT_OK;
     if(n){
         fpc_meta_t m;
-        uint32_t guard=mpr_audio_guard();
-        rc=fpt_decode(slot,ED_BK_RAW,n,&proj_scratch,&m);
-        motion_unguard(guard);
+        rc=ed_flat_decode_checked(slot,n,&m);
     }
     if(!rc && !dry){
+        mpr_stage(DBG_MPR_CHECK);
         uint32_t sector=fps_dir.sector[slot];
         fps_header_t h;
         if(sector==FPS_NONE && !n){}
         else if(sector!=FPS_NONE && fps_validate(sector,&h)==1 &&
                 h.slot==slot && h.length==n && h.crc==st_crc32(ED_BK_RAW,n)){}
         else{
+            mpr_stage(DBG_MPR_COMMIT);
             rc=fpt_commit(slot,ED_BK_RAW,n);
             fpl_catalog_invalidate();proj_wire_gen++;
             if(!rc && proj_cur==slot){proj_cur=PROJ_NO_SLOT;live.cur=-1;}

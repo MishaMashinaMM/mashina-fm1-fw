@@ -5,7 +5,7 @@ import {decodeRecord} from "./presets-library-codec.mjs";
 import {captureFlatProjects,flatProjectManifest,decodeFlatProject,placeFlatProject,flatProjectCollection,importFlatProjectCollection,readFlatProjects,stageFlatProjectChanges,applyFlatProjectChanges} from "./flat-projects-backup.mjs";
 import {flatUserRecord,flatUserBank,userCollection,importUserCollection,applyFlatUserChanges,renameSoundRecord} from "./flat-user-backup.mjs";
 import {captureFlatDevice,restoreFlatDevice,validateFlatDevice} from "./flat-device-backup.mjs";
-import {encodeUsbFullBackup} from "./usb-full-backup.mjs";
+import {encodeUsbFullBackup,decodeUsbFullBackup} from "./usb-full-backup.mjs";
 const $=id=>document.getElementById(id),equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b),number=(i,n=2)=>String(i).padStart(n,"0");
 let dev=null,busy=false,base=null,users=null,writable=false,queue=new Map(),collection=[],picked=-1,factory=[];
 let userQueue=new Map(),userRecords=[],userPicked=-1,fullSource=null;
@@ -79,6 +79,7 @@ function render(){
     $("full-export").disabled=busy||!dev||!base;
     $("full-import").disabled=busy;
     $("full-usb-export").disabled=busy||!fullSource;
+    $("full-json-export").disabled=busy||!fullSource;
     $("full-restore").disabled=busy||!dev||!writable||!base||!fullSource||!!queue.size||!!userQueue.size;
     $("full-summary").textContent=fullSource?fullSource.projects.filter(Boolean).length+" projects · "+fullSource.userPresets.filter(Boolean).length+" USER presets · live state and settings":"No backup selected.";
     for(const id of ["project-export","backup-export","collection-capture"])$(id).disabled=busy||!base;
@@ -192,7 +193,16 @@ $("full-usb-export").onclick=()=>run(()=>{
     downloadBlob("MASHINA.MFB",new Blob([bytes],{type:"application/octet-stream"}));
     status("USB backup exported. Copy the .MFB file into the MASHINA folder on a FAT32 stick.");
 });
-input("full-import",file=>{fullSource=validateFlatDevice(file);status("Complete backup validated. Review before restoring.");});
+$("full-import").onchange=e=>{
+    const file=e.target.files?.[0];e.target.value="";
+    if(file)run(async()=>{
+        fullSource=/\.mfb$/i.test(file.name)?decodeUsbFullBackup(new Uint8Array(await file.arrayBuffer())):validateFlatDevice(JSON.parse(await file.text()));
+        status("Complete backup validated. Review before restoring.");
+    });
+};
+$("full-json-export").onclick=()=>run(()=>{
+    download("mashina-complete-device.json",fullSource);status("Selected backup saved as JSON.");
+});
 $("full-restore").onclick=()=>{if(!confirm("Replace the device's USER presets, projects, settings and live performance? Save the current complete backup first."))return;
     run(async()=>{const c=dev;writable=false;
         try{const after=await restoreFlatDevice(c.request,fullSource,fullProgress);

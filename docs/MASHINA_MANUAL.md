@@ -280,13 +280,27 @@ Open [MASHINA Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-l
 - **PROJECTS:** import JSON or Add device projects; choose a project and a destination, queue changes, review them and press Write PROJECT changes. A project file contains the six sounds as well as settings. Save collection exports the offline collection.
 - **BACKUP:** Save 27-project backup exports the whole project bank. Save complete device backup includes all 27 projects, all 32 USER slots, global settings and the unsaved performance. Choose complete device backup and Restore complete backup to restore it; stop playing and keep USB connected throughout. Restore writes individual objects, not one atomic transaction.
 
+### Save a complete backup to USB
+
+Connect a backed-up FAT32 USB stick containing a **MASHINA** folder at its root through powered USB OTG. Disconnect the computer, stop playing and release all keys.
+
+1. Open **GLO → SYSTEM → USB STORAGE**, press OCT+, turn **PRESETS** to select **SAVE BACKUP** and press OCT+.
+2. In NAME BACKUP the default is **BACK**. Enter up to eight uppercase letters, digits, hyphens or underscores with the keys or K1 (cursor) and K2 (character). OCT+ saves; OCT− cancels.
+3. Wait for the filename followed by **SAVED**. The .MFB file is saved inside MASHINA. **An existing same-name .MFB is replaced without warning.** Other filenames remain intact.
+
+All 27 projects, 32 USER slots, global settings and unsaved live edits are included, but not factory sounds or Bluetooth pairings. Keep power and the stick connected throughout. Use a FAT32 stick with contiguous free space for the complete new copy and a free directory entry for a new name. Web Library can open .MFB files and save them as JSON. Keep a separate backup.
+
 ### Restore a complete backup from USB
+
+Already have a .MFB saved by FM1? Skip steps 1–2 if it is already in the MASHINA folder.
 
 1. In **Web Library → BACKUP**, choose **Save complete device backup**, or import an existing complete JSON backup with **Choose complete device backup**. Then click **Export USB Backup (.MFB)**.
 2. Format a USB stick as FAT32 and create a folder named **MASHINA** at its root. Copy the .MFB file there; you can keep several backups under different names.
 3. Disconnect the computer, stop playing and release all keys. Connect the stick using a powered USB OTG adapter. Open **GLO → SYSTEM → USB STORAGE**.
-4. Press **OCT+** to browse the backups. Turn **PRESET** to select one, press **OCT+** to load, then **OCT+** again to confirm; **OCT−** cancels.
+4. Press **OCT+**, select **LOAD BACKUP** with PRESETS and confirm with OCT+ to browse backups. Turn **PRESETS** to select one, press **OCT+** to load, then **OCT+** again to confirm; **OCT−** cancels.
 5. Wait for **BACKUP VERIFIED** before playing again. No reboot or separate SAVE is necessary. USB MIDI/audio is unavailable in host mode. To return to USB device mode, press OCT− on USB STORAGE, unplug the adapter when prompted, then press OCT− again.
+
+PRESETS changes selection; the orange outline marks the currently selected option or file. The confirmation screen shows the chosen filename.
 
 Restoring replaces **all 27 projects, all 32 USER slots (including empty slots), global settings and the unsaved live performance**. Factory sounds and Bluetooth pairings are not included. Stop playing and keep the FM1 powered and the stick connected until restoration completes. Keep the original complete JSON backup separately; a failed write may leave a partially restored set, so retry using the original backup. Bluetooth MIDI may reconnect; TRS MIDI can resume after the restore.
 

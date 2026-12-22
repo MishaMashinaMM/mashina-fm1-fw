@@ -80,6 +80,7 @@ jobs:
           # A docs-only deployment must never replace the flat manager with legacy HTML.
           test -s build/pages/web-library/usb-full-backup.mjs
           grep -q 'Export USB Backup (.MFB)' build/pages/web-library/index.html
+          grep -q 'accept=".json,.mfb"' build/pages/web-library/index.html
           cp web/mashina-nav.js web/mashina-translations.js web/mashina-manual-locale.js build/pages/
           python3 web/make_site.py manual build/pages
           python3 tools/check_pages_links.py
