@@ -458,7 +458,7 @@ def main():
         if a.release != "1.0" or sum((a.flat_check_only, a.flat_preview, a.flat_release)) != 1:
             raise SystemExit("choose one flat build mode with --release 1.0")
         if a.flat_preview and not (
-            os.environ.get("GITHUB_REF") in ("refs/heads/flat-projects-cleanup", "refs/heads/usb-backup-restore")
+            os.environ.get("GITHUB_REF") in ("refs/heads/flat-projects-cleanup", "refs/heads/usb-backup-restore", "refs/heads/usb-backup-save")
             and os.environ.get("GITHUB_EVENT_NAME") == "push"
             and os.environ.get("MASHINA_FLAT_PREVIEW") == "ONE-FM1-BACKUP-FIRST"
             and os.environ.get("MASHINA_CLEAN_PREVIEW", "0") == "0"

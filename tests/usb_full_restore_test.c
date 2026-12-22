@@ -22,6 +22,10 @@ static int read_file(void *ctx,uint32_t off,uint8_t *dst,uint32_t n){
     if(off>size||n>size-off||(fault&&reading==fault&&off>=MFB_HEADER))return -1;
     memcpy(dst,file+off,n);return 0;
 }
+static int write_file(void *ctx,const uint8_t *p,uint32_t n){
+    uint32_t *off=ctx;if(n>MFB_MAX-*off)return -1;
+    memcpy(file+*off,p,n);*off+=n;return 0;
+}
 static int restore(void){reading=0;return mashina_full_restore(read_file,0,size,0,0);}
 int main(void){
     int bad=0;memset(nor,255,sizeof nor);memset(&song,0,sizeof song);
@@ -48,6 +52,18 @@ int main(void){
     persist_t p=persist_saved;settings_export(&p);append(MFB_SETTINGS,&p,sizeof p);
     uint32_t n=flat_live_capture_unsaved();append(MFB_LIVE,ED_BK_RAW,n);
     header();memcpy(backup,file,size);
+    uint8_t generated[MFB_HEADER];uint32_t start_erases=erases,off_save=0;
+    bad+=check("export captures valid header",!mfb_prepare(generated));
+    bad+=check("export header matches independent reference",!memcmp(generated,backup,MFB_HEADER));
+    bad+=check("export streams all records",!mfb_emit(generated,write_file,&off_save)&&off_save==size);
+    bad+=check("export exactly matches Web Library record framing",!memcmp(file,backup,size));
+    bad+=check("export readback verifies",!mfb_verify(generated,read_file,0));
+    file[size-1]^=1;bad+=check("export readback rejects damage",mfb_verify(generated,read_file,0)!=0);
+    memcpy(file,backup,size);
+    TSEL->p[P_ATK]=74;off_save=0;
+    bad+=check("export rejects live changes between passes",mfb_emit(generated,write_file,&off_save)!=0);
+    TSEL->p[P_ATK]=73;memcpy(file,backup,size);
+    bad+=check("export never erases device flash",erases==start_erases);
     master_leveler=LEVELER_OFF;TSEL->p[P_ATK]=11;bad+=check("destination has unrelated project",!project_save_as(0,"OLD"));
     bad+=check("destination has unrelated USER",!up_store(1,"OLD"));
     bad+=check("delete source project on destination",!project_clear_slot(26));

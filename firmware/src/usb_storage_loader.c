@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Read-only mass storage modal, adapted from MASHINA DRUM SAMPLER.
+ * Mass storage backup modal, adapted from MASHINA DRUM SAMPLER.
  * USB device and host modes share a single SIE. Device polling remains
  * disabled until explicit exit. Existing audio guard/flash writers are
  * used with local/external musical input muted throughout the modal.
@@ -15,6 +15,7 @@ static void usb_backup_ble_tick(void){
 }
 #include "usb_storage_host.h"
 #include "usb_storage_fat.h"
+#include "usb_storage_write.h"
 static uint8_t usb_backup_mounted;
 static char usb_backup_notice[29];
 static int usb_backup_read(void *ctx,uint32_t lba){
@@ -23,6 +24,14 @@ static int usb_backup_read(void *ctx,uint32_t lba){
     if(rc)usb_backup_mounted=0;
     usb_backup_ble_tick();
     return rc;
+}
+static int usb_backup_write(void *ctx,uint32_t lba){
+    (void)ctx;int rc=us_write(lba);if(rc)usb_backup_mounted=0;
+    usb_backup_ble_tick();return rc;
+}
+static int usb_backup_flush(void *ctx){
+    (void)ctx;int rc=us_flush();if(rc)usb_backup_mounted=0;
+    usb_backup_ble_tick();return rc;
 }
 static int usb_backup_file(void *ctx,uint32_t off,uint8_t *dst,uint32_t n){
     return sf_file((sqfat_file_t *)ctx,off,dst,n);
@@ -43,7 +52,7 @@ static void usb_backup_page_draw(void){
     usb_backup_show("USB STORAGE",usb_backup_host?"USB HOST MODE":"USB DEVICE MODE");
     us_line(1,"GLO / SYSTEM",T_TEXT);
     us_line(5,"POWERED USB OTG",T_TEXT);
-    us_line(7,"OCT+ BROWSE BACKUPS",T_VALUE);
+    us_line(7,"OCT+ LOAD / SAVE",T_VALUE);
     if(usb_backup_host)us_line(8,"OCT- EXIT HOST",T_TEXT);
     if(usb_backup_notice[0])us_line(10,usb_backup_notice,T_VALUE);
     ui.force=0;
@@ -61,8 +70,39 @@ static void usb_backup_progress(void *ctx,uint32_t i,int write){
         us_line(6,"DO NOT UNPLUG",T_TEXT);
     }
 }
+static void usb_backup_save(sqfat_t *fat,uint32_t folder,uint32_t up,uint32_t down){
+    uint8_t header[MFB_HEADER];sf_save_t save;
+    usb_backup_show("SAVE FULL BACKUP","CREATE NEW MFB FILE");
+    us_line(5,"OCT+ CONFIRM",T_VALUE);us_line(7,"OCT- CANCEL",T_TEXT);
+    usb_backup_release();uint32_t k;do{k=usb_backup_keys();}while(k!=up&&k!=down);
+    usb_backup_release();if(k==down){usb_backup_finish("CANCELLED");return;}
+    usb_backup_show("PREPARING BACKUP","DO NOT UNPLUG");
+    if(mfb_prepare(header)){usb_backup_finish("INVALID SOURCE DATA");return;}
+    fat->write=usb_backup_write;fat->flush=usb_backup_flush;
+    if(sf_save_begin(&save,fat,folder,mfb_u32(header+8))){usb_backup_finish("NO SPACE / STICK ERROR");return;}
+    usb_backup_show("WRITING BACKUP","DO NOT UNPLUG");
+    if(mfb_emit(header,sf_save_stream,&save)||sf_sync(fat)){usb_backup_finish("SAVE FAILED / NO FILE");return;}
+    usb_backup_show("VERIFYING BACKUP","DO NOT UNPLUG");
+    if(mfb_verify(header,sf_save_read,&save)){usb_backup_finish("VERIFY FAILED / NO FILE");return;}
+    if(sf_save_publish(&save)){usb_backup_finish("SAVE FAILED / CHECK USB");return;}
+    uint8_t shortname[11];char msg[23]="BACK0000.MFB SAVED";
+    sf_save_name(&save,shortname);memcpy(msg,shortname,8);usb_backup_finish(msg);
+}
 static void usb_backup_browse(void){
     uint32_t up=1u<<panel.btn[B_OCTUP],down=1u<<panel.btn[B_OCTDN];
+    int save=0,old_action=-1;
+    usb_backup_release();
+    for(;;){
+        if(save!=old_action){
+            usb_backup_show("USB STORAGE",0);
+            us_line(3,"LOAD BACKUP",save?T_TEXT:T_VALUE);
+            us_line(4,"SAVE BACKUP",save?T_VALUE:T_TEXT);
+            us_line(7,"PRESET / OCT+ SELECT",T_TEXT);us_line(9,"OCT- CANCEL",T_TEXT);old_action=save;
+        }
+        uint32_t k=usb_backup_keys();int32_t d=panel_enc(EN_PRESET);
+        if(d)save=clamp(save+d,0,1);
+        if(k==down){usb_backup_finish("CANCELLED");return;}if(k==up)break;
+    }
     usb_backup_show("USB STORAGE","CONNECT POWERED STICK");
     usb_backup_release();
     int mounted=-1;
@@ -85,6 +125,7 @@ static void usb_backup_browse(void){
     sqfat_named_t *named=(sqfat_named_t *)ED_BK_RAW;
     int rc=sf_named_folder(&fat,&folder);
     if(rc||!folder){usb_backup_finish(rc?"DIRECTORY ERROR":"NO MASHINA FOLDER");return;}
+    if(save){usb_backup_save(&fat,folder,up,down);return;}
     rc=sf_named_dir(&fat,folder,named,sizeof ED_BK_RAW/sizeof *named,&count);
     if(rc||!count){usb_backup_finish(rc==-3?"TOO MANY BACKUPS":rc?"DIRECTORY ERROR":"NO MFB BACKUPS");return;}
     for(;;){

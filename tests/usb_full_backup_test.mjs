@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {bkCrc} from "../web/fm1backup.js";
-import {encodeUsbFullBackup,MFB_HEADER,MFB_RECORDS} from "../web/usb-full-backup.mjs";
+import {encodeUsbFullBackup,decodeUsbFullBackup,MFB_HEADER,MFB_RECORDS} from "../web/usb-full-backup.mjs";
 import {placeFlatProject} from "../web/flat-projects-backup.mjs";
 const raw=new Uint8Array(1860);raw.set([70,80,67,49,1,0,4,0]);raw.fill(255,8,14);raw.set([84,69,83,84],14);raw[26]=127;raw[27]=6;
 const covered=new Uint8Array(raw.length-4);covered.set(raw.slice(0,28));covered.set(raw.slice(32),28);
@@ -27,3 +27,10 @@ const broken=structuredClone(backup);broken.live.bytes[10]^=1;
 assert.throws(()=>encodeUsbFullBackup(broken));
 assert.throws(()=>encodeUsbFullBackup({...backup,format:"sampler"}));
 console.log("PASS: MFB1 header, record ordering, checksums, 27th project, detached live, and malformed JSON rejection");
+
+assert.deepEqual(decodeUsbFullBackup(out),backup);
+for(const offset of [0,8,504,508,out.length-1]){
+    const bad=out.slice();bad[offset]^=1;assert.throws(()=>decodeUsbFullBackup(bad));
+}
+assert.throws(()=>decodeUsbFullBackup(out.slice(0,-1)));
+console.log("PASS: MFB import round trip and damaged/truncated file rejection");

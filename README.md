@@ -29,7 +29,7 @@ Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan 
 | **27 independent projects** | Each includes all six sound snapshots and its own mixer, MIDI routing, zones, tuning, CC macros, FX QUALITY, EQ, TRACKS (4/6), latched mutes and per-track FULL/22K/11K modes, and RATE FB. Hold REC to enter Live Recall, then press one of the 27 keys. |
 | **RESTORE LAST** | ON resumes the last performance, including unsaved sound edits after idle; OFF starts at project 01 (factory startup if empty). Leave FM1 idle before powering off and save important projects explicitly. |
 | **Web Library** | Manage USER presets and 27 independent projects; browse factory sounds, stage changes, and export or restore collections and complete device backups. |
-| **USB backup restore** | Export complete .MFB backups in Web Library; load a selected backup from a powered FAT32 USB stick in GLO → SYSTEM → USB STORAGE, without a computer or reboot. |
+| **USB full backup** | Save directly to USB or export complete .MFB backups in Web Library; load a selected backup from a powered FAT32 USB stick in GLO → SYSTEM → USB STORAGE, without a computer or reboot. |
 | **Live interface** | High-contrast controls, bright active buttons and GLO + OCT− panic shortcut. USB MIDI identity: MASHINA. |
 
 MASHINA focuses on melodic synthesis rather than drum kits or song sequencing. For dedicated finger drumming, use [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw).
@@ -56,7 +56,7 @@ Saving a project never requires saving sound edits as a USER preset first. Chang
 
 1. In [Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/), open **BACKUP** and select **Save complete device backup** (or choose an existing complete JSON backup from the current layout).
 2. Select **Export USB Backup (.MFB)**. Copy the file into the **MASHINA** folder at the root of a FAT32 USB stick. Multiple named backups are supported.
-3. Disconnect the computer, stop playing, attach the stick through a powered OTG adapter, and open **GLO → SYSTEM → USB STORAGE**. Press OCT+ to browse, turn PRESET to select, press OCT+ to load, then OCT+ to confirm.
+3. Disconnect the computer, stop playing, attach the stick through a powered OTG adapter, and open **GLO → SYSTEM → USB STORAGE**. Press OCT+, choose LOAD BACKUP with PRESET and OCT+, select the file, then press OCT+ to load and confirm.
 4. Wait for **BACKUP VERIFIED**. No reboot or separate SAVE is needed. To return the USB port to computer/MIDI device mode, press OCT− on USB STORAGE, unplug the adapter, then press OCT− again.
 
 Restore replaces all 27 projects, all 32 USER slots (including empty slots), global settings and the unsaved performance. Factory sounds and Bluetooth pairings are not in the backup. Keep the complete JSON backup separately; do not unplug or power off during restoration. See the [USB backup guide](docs/usb-backup-restore.md) for details.
@@ -84,3 +84,7 @@ Use the [FM1 web installer](https://mishamashinamm.github.io/mashina-fm1-fw/weba
 **Felucca:** Hügelton Instruments, including Leo Kuroshita and other contributors. Additional credits are preserved in source headers, firmware ABOUT information and bundled license notices.
 
 Distributed under **[GPL-3.0-only](LICENSE)**. Original author credits and third-party licenses are retained.
+
+### Direct USB backup save (preview)
+
+Open GLO → SYSTEM → USB STORAGE, press OCT+, select SAVE BACKUP with PRESET, and confirm with OCT+. The FM1 creates the next numbered .MFB file in the existing MASHINA folder without replacing older files. Wait for the filename marked SAVED. Use a healthy backed-up FAT32 stick with free contiguous space and an unused directory entry. The matching Web Library accepts these .MFB files directly. See [USB backup save preview](docs/usb-backup-save.md) before testing.

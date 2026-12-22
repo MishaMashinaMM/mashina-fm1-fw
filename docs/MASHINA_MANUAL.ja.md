@@ -338,7 +338,7 @@ Chrome または Edge で Web Library を開き、USB MIDI で Connect FM1。USE
 1. **Web Library → BACKUP** で **Save complete device backup** を選ぶか、**Choose complete device backup** から既存の完全 JSON バックアップを選びます。続いて **Export USB Backup (.MFB)** を押します。
 2. USB メモリーを FAT32 でフォーマットし、ルートに **MASHINA** フォルダーを作成して .MFB ファイルをコピーします。異なる名前で複数のバックアップを保存できます。
 3. コンピューターを外し、演奏を止め、すべての鍵盤を離します。給電対応 USB OTG アダプターでメモリーを接続し、**GLO → SYSTEM → USB STORAGE** を開きます。
-4. **OCT+** で一覧を開き、**PRESET** で選択、**OCT+** で読み込み、再度 **OCT+** で確定。**OCT−** でキャンセルします。
+4. **OCT+** を押し、PRESET で **LOAD BACKUP** を選び OCT+ で一覧を開き、**PRESET** で選択、**OCT+** で読み込み、再度 **OCT+** で確定。**OCT−** でキャンセルします。
 5. **BACKUP VERIFIED** が表示されるまで待ちます。再起動や追加の SAVE は不要です。ホストモードでは USB MIDI／オーディオは使用できません。デバイスモードに戻すには USB STORAGE で OCT− を押し、指示に従ってアダプターを外して再度 OCT− を押します。
 
 復元すると全27プロジェクト、全32 USER スロット（空スロットを含む）、グローバル設定、未保存の演奏状態が置き換わります。ファクトリー音色と Bluetooth ペアリングは含まれません。完了まで電源や USB メモリーを外さないでください。完全 JSON バックアップも別途保管し、書き込み失敗時は元のバックアップで復元し直してください。
@@ -361,3 +361,7 @@ Chrome または Edge で Web Library を開き、USB MIDI で Connect FM1。USE
 ---
 
 MASHINA v1.0 · M-VAVE FM1
+
+### USB への完全バックアップ保存（試験版）
+
+USB STORAGE で SAVE BACKUP を選び、OCT+ で確定します。既存の MASHINA フォルダーに BACK0001.MFB または次の番号のファイルを作成し、古いバックアップを上書きしません。SAVED の表示まで待ってください。連続した空き領域と未使用のディレクトリー項目がある FAT32 メモリーを使用してください。初回は別途バックアップ済みの試験用メモリーを使用します。Web Library で MFB を開き JSON に変換できます。電源を切ったりメモリーを抜いたりしないでください。
