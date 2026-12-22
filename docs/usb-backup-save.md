@@ -55,3 +55,21 @@ is required before merging. Do not assume the USB transport is tested on
 hardware just because simulated FAT32 and MFB1 tests pass.
 
 See [restore details](usb-backup-restore.md) for format and restore semantics.
+
+## Hardware stability retest
+
+Initial device testing succeeded at saving and restoring multiple backups but
+reported intermittent resets, including WDFF with project stage 0x47. This
+revision suspends normal synthesis, bus processing and core-1 audio jobs during
+the modal rather than simply muting rendered output. Panic and DMA silence
+remain active, and the UI, timers and USB transport continue running. It also
+avoids the redundant audio guard when validating pure project scratch while
+the modal owns storage. No file-format change, altered flash boundary, or
+disabled watchdog. The suspected cause still requires hardware confirmation.
+
+If another reset occurs, photograph the grey crash screen if available and
+ABOUT / LAST CRASH. New stages: 60 action menu, 61 name confirmation, 62
+capture, 63 write, 64 verify, 65 filesystem publication, 66 restore validation,
+67 restore application, 68 exit, 69 mount, 6A audio quiet. Project sub-stages
+44 decode, 47 commit, 4B guard, 4C compare existing record; low-level flash
+stages 21–2A remain unchanged.

@@ -16,6 +16,10 @@ static void usb_backup_ble_tick(void){
 #include "usb_storage_host.h"
 #include "usb_storage_fat.h"
 #include "usb_storage_write.h"
+enum { DBG_USB_MENU=0x60, DBG_USB_NAME=0x61, DBG_USB_CAPTURE=0x62,
+       DBG_USB_WRITE=0x63, DBG_USB_VERIFY=0x64, DBG_USB_PUBLISH=0x65,
+       DBG_USB_DRY=0x66, DBG_USB_RESTORE=0x67, DBG_USB_EXIT=0x68,
+       DBG_USB_MOUNT=0x69, DBG_USB_QUIET=0x6A };
 static uint8_t usb_backup_mounted;
 static char usb_backup_notice[29];
 static int usb_backup_read(void *ctx,uint32_t lba){
@@ -63,7 +67,7 @@ static void usb_backup_finish(const char *msg){
     usb_backup_release();
 }
 static void usb_backup_progress(void *ctx,uint32_t i,int write){
-    (void)ctx;fm1_wdt_feed();usb_backup_ble_tick();
+    (void)ctx;mpr_stage(write?DBG_USB_RESTORE:DBG_USB_DRY);fm1_wdt_feed();usb_backup_ble_tick();
     if(i==0||i==MFB_USERS||i==MFB_SETTINGS||i==MFB_LIVE){
         usb_backup_show(write?"RESTORING BACKUP":"CHECKING BACKUP",
             i<MFB_USERS?"USER PRESETS":i<MFB_SETTINGS?"27 PROJECTS":i==MFB_SETTINGS?"GLOBAL SETTINGS":"LIVE PERFORMANCE");
@@ -75,7 +79,7 @@ static void usb_backup_progress(void *ctx,uint32_t i,int write){
 static int usb_backup_name(char *name,uint32_t up,uint32_t down){
     uint32_t grid=song.grid,k;
     usb_backup_release();enc_drop();fm1_input_note_edges();
-    name_open(NK_USB_SAVE,0);
+    mpr_stage(DBG_USB_NAME);name_open(NK_USB_SAVE,0);
     for(;;){
         k=usb_backup_keys();name_input(fm1_input_note_edges(),0);name_draw();ui_leds();
         if(k==down)break;
@@ -86,26 +90,27 @@ static int usb_backup_name(char *name,uint32_t up,uint32_t down){
         if(!sf_short_name(s,shortname)){str_cpy(name,s,9);break;}
         ui_message("A-Z 0-9 _ - ONLY");usb_backup_release();
     }
-    name_close();song.grid=grid;usb_backup_release();
+    mpr_stage(DBG_USB_NAME);name_close();song.grid=grid;usb_backup_release();
     return k==up?0:-1;
 }
 static void usb_backup_save(sqfat_t *fat,uint32_t folder,uint32_t up,uint32_t down){
     uint8_t header[MFB_HEADER];sf_save_t save;char name[9];
     if(usb_backup_name(name,up,down)){usb_backup_finish("CANCELLED");return;}
-    usb_backup_show("PREPARING BACKUP","DO NOT UNPLUG");
+    mpr_stage(DBG_USB_CAPTURE);usb_backup_show("PREPARING BACKUP","DO NOT UNPLUG");
     if(mfb_prepare(header)){usb_backup_finish("INVALID SOURCE DATA");return;}
     fat->write=usb_backup_write;fat->flush=usb_backup_flush;
     if(sf_save_begin(&save,fat,folder,mfb_u32(header+8),name)){usb_backup_finish("NO SPACE / STICK ERROR");return;}
-    usb_backup_show("WRITING BACKUP","DO NOT UNPLUG");
+    mpr_stage(DBG_USB_WRITE);usb_backup_show("WRITING BACKUP","DO NOT UNPLUG");
     if(mfb_emit(header,sf_save_stream,&save)||sf_sync(fat)){usb_backup_finish("SAVE FAILED / NOT SAVED");return;}
-    usb_backup_show("VERIFYING BACKUP","DO NOT UNPLUG");
+    mpr_stage(DBG_USB_VERIFY);usb_backup_show("VERIFYING BACKUP","DO NOT UNPLUG");
     if(mfb_verify(header,sf_save_read,&save)){usb_backup_finish("VERIFY FAILED / NOT SAVED");return;}
+    mpr_stage(DBG_USB_PUBLISH);fm1_wdt_feed();
     if(sf_save_publish(&save)){usb_backup_finish("SAVE FAILED / CHECK USB");return;}
     char msg[23];str_cpy(msg,name,sizeof msg);str_cpy(msg+str_len(msg),".MFB SAVED",11);usb_backup_finish(msg);
 }
 static void usb_backup_browse(void){
     uint32_t up=1u<<panel.btn[B_OCTUP],down=1u<<panel.btn[B_OCTDN];
-    int save=0,old_action=-1;
+    mpr_stage(DBG_USB_MENU);int save=0,old_action=-1;
     usb_backup_release();
     for(;;){
         if(save!=old_action){
@@ -118,7 +123,7 @@ static void usb_backup_browse(void){
         if(d)save=clamp(save+d,0,1);
         if(k==down){usb_backup_finish("CANCELLED");return;}if(k==up)break;
     }
-    usb_backup_show("USB STORAGE","CONNECT POWERED STICK");
+    mpr_stage(DBG_USB_MOUNT);usb_backup_show("USB STORAGE","CONNECT POWERED STICK");
     usb_backup_release();
     int mounted=-1;
     if(usb_backup_mounted){
@@ -199,7 +204,7 @@ static void usb_backup_service(void){
     if(usb.config&&!usb.suspended){usb_backup_set_notice("DISCONNECT COMPUTER");return;}
     if(usb.ota_req||usb.uboot_req||bootguard.failed){usb_backup_set_notice("STORAGE LOCKED");return;}
     if(fm1_in.notes){usb_backup_set_notice("RELEASE ALL KEYS");return;}
-    uint32_t f=irq_save();
+    mpr_stage(DBG_USB_QUIET);uint32_t f=irq_save();
     usb_backup_active=1;mb_start_phase=1;panic_all_req=1;
     irq_restore(f);
     uint32_t at=fm1_ticks();
@@ -225,6 +230,7 @@ static void usb_backup_service(void){
     /* Retire browser transactions before the directory borrows the wire buffer. */
     ed_bk_put=ed_bk_valid=ed_flat_list_valid=ed_flat_state_valid=0;proj_wire_gen++;
     usb_backup_browse();
+    mpr_stage(DBG_USB_EXIT);
     /* No key or MIDI held through the restore may retrigger on exit. */
     usb_backup_release();
     fm1_input_edges(0);fm1_input_note_edges();enc_drop();

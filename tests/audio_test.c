@@ -454,6 +454,26 @@ static void weighted_governor_test(void)
     check("weighted: nested tick subtraction saturates",shed_check(0)==0);
 }
 #endif
+#if MASHINA_USB_BACKUP
+static void usb_backup_pause_test(void){
+    fresh();trk[0].p[P_VOICE]=V_POLY;trk_note_on(&trk[0],60,100);
+    check("USB pause starts with an active voice",voices_busy()!=0);
+    usb_backup_active=mb_start_phase=1;panic_all_req=1;
+    memset(abuf,0x55,sizeof abuf);host_tap_n=0;host_acks_at_start=0;
+    fm1_alnk0_irq();
+    uint32_t zero=1;for(uint32_t i=0;i<HALF_WORDS;i++)zero&=abuf[i]==0;
+    check("USB pause acknowledges panic and silences DMA without rendering",
+          !panic_all_req&&zero&&!voices_busy()&&host_acks==1&&!host_tap_n&&!host_acks_at_start&&!felucca_dbg.in_audio);
+    uint32_t before=gov_hot;
+    for(uint32_t i=0;i<100;i++)fm1_alnk0_irq();
+    check("USB backup never runs normal USB render or adjusts governor",
+          host_acks==101&&!host_tap_n&&!host_acks_at_start&&gov_hot==before);
+    check("USB backup drops incoming MIDI",midi_enqueue(0x00643c90u,2)&&mi_w==mi_r);
+    usb_backup_active=mb_start_phase=0;
+    fm1_alnk0_irq();
+    check("normal rendering automatically resumes after backup",host_acks_at_start==102&&host_tap_n==CTL);
+}
+#endif
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -464,6 +484,9 @@ int main(int argc, char **argv)
         weighted_governor_test();
         return !!bad;
     }
+#endif
+#if MASHINA_USB_BACKUP
+    if(argc==2&&!strcmp(argv[1],"usb-backup")){usb_backup_pause_test();return !!bad;}
 #endif
     if (argc == 2 && !strcmp(argv[1], "mono")) {
         mono_output_test();
