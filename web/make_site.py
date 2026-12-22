@@ -182,9 +182,12 @@ def main(pkg, version, out, prev=None):
         f.unlink()
     brand = (HERE / "jiant-ui.css").read_text(encoding="utf-8")
     installer_html = html.replace("/*JIANT_UI*/", brand).replace("/*BUILD_TAG*/", release_tag)
-    if version != "1.0":
-        installer_html = installer_html.replace("v1.0 · MASHINA · BUILD", f"v{version.lstrip(chr(118))} · MASHINA · BUILD")
-    if version in ("0.15", "0.16", "1.0", "0.14-lib96test", "0.15-bletest"):
+    display_version = f"v{version.lstrip(chr(118))}"
+    if version == "1.1":
+        installer_html = installer_html.replace("v1.0", display_version)
+    elif version != "1.0":
+        installer_html = installer_html.replace("v1.0 · MASHINA · BUILD", f"{display_version} · MASHINA · BUILD")
+    if version in ("0.15", "0.16", "1.0", "1.1", "0.14-lib96test", "0.15-bletest"):
         needle = "await runInstall({ up, image, product, ui, state });"
         assert installer_html.count(needle) == 1
         installer_html = installer_html.replace(needle, 'await runInstall({ up, image, product, ui, state, cleanLib96Trial:true, confirmTrialBackup:()=>confirm(t("firstText")) });')
@@ -203,10 +206,12 @@ def main(pkg, version, out, prev=None):
     flat_release = os.getenv("MASHINA_FLAT_RELEASE") == "27-PROJECT-BACKUP-FIRST"
     if flat_preview and flat_release:
         raise SystemExit("choose one flat site mode")
+    if version == "1.1" and not (flat_preview or flat_release):
+        raise SystemExit("v1.1 site requires the checked flat package")
     if (pkg.parent.name == "flat-package") != (flat_preview or flat_release):
         raise SystemExit("flat package and site mode must match")
     if flat_preview or flat_release:
-        if version != "1.0" or pkg.parent.name != "flat-package":
+        if version not in ("1.0", "1.1") or pkg.parent.name != "flat-package":
             raise SystemExit("flat preview site must use the isolated flat package")
         title = "MASHINA 27-PROJECT DEVICE TEST" if flat_preview else "MASHINA 27-PROJECT RELEASE"
         warning = (title + " — FIRST INSTALL FROM THE OLD LAYOUT ERASES "
@@ -218,7 +223,7 @@ def main(pkg, version, out, prev=None):
         click = '$("go").addEventListener("click", async () => {\n  if (writing) return;'
         assert installer_html.count(click) == 1
         installer_html = installer_html.replace(click, click + "\n  if (!confirm(" + json.dumps(warning) + ")) return;")
-        installer_html = installer_html.replace("v1.0 · MASHINA · BUILD", "v1.0 · MASHINA 27-PROJECT" + (" TEST" if flat_preview else "") + " · BUILD")
+        installer_html = installer_html.replace(f"{display_version} · MASHINA · BUILD", f"{display_version} · MASHINA 27-PROJECT" + (" TEST" if flat_preview else "") + " · BUILD")
         installer_html, inserted = re.subn(r'(<body\b[^>]*>)', lambda m: m.group(1) +
             '<p style="border:2px solid #f90;padding:14px;font-weight:bold">' + warning + '</p>',
             installer_html, count=1)
@@ -250,7 +255,7 @@ def main(pkg, version, out, prev=None):
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt", "fm1backup.js", "factory-samples.json", "factory-voices.json", "FACTORY-VOICES.md", "FACTORY-SAMPLES.md"):
         if (HERE / f).exists():
             shutil.copy(HERE / f, ed / f)
-    if version in ("0.14", "0.15", "0.16", "1.0", "0.14-lib96test", "0.15-bletest"):
+    if version in ("0.14", "0.15", "0.16", "1.0", "1.1", "0.14-lib96test", "0.15-bletest"):
         library = out / "web-library"
         library.mkdir(parents=True, exist_ok=True)
         for src, dest in (("presets-library-manager.html", "index.html"), ("presets-library-guide.html", "guide.html"), ("initialize-library.html", "initialize.html"), ("flat-library.html", "flat-library.html")):
@@ -267,7 +272,7 @@ def main(pkg, version, out, prev=None):
         # DOM element for its harmless event binding, but do not expose a link.
         public_manager = library / "index.html"
         public_manager.write_text(public_manager.read_text(encoding="utf-8").replace('<div class="panel advanced">', '<div class="panel advanced" style="display:none">').replace('href="./advanced.html"', 'href="./guide.html"'), encoding="utf-8")
-        if version in ("0.15", "0.16", "1.0", "0.14-lib96test", "0.15-bletest"):
+        if version in ("0.15", "0.16", "1.0", "1.1", "0.14-lib96test", "0.15-bletest"):
             # This layout initializes itself before any old state is read.
             (library / "initialize.html").unlink()
             manager = public_manager.read_text(encoding="utf-8")
@@ -285,6 +290,7 @@ def main(pkg, version, out, prev=None):
             old_html, count=1)
         legacy.write_text(old_html, encoding="utf-8")
         flat = (library / "flat-library.html").read_text(encoding="utf-8")
+        flat = flat.replace("MASHINA · Independent projects", f"{display_version} · MASHINA · Independent projects")
         flat = flat.replace('href="./index.html">Legacy 8 × A–D library', 'href="./legacy-library.html">Legacy 8 × A–D library')
         if flat_release:
             flat = flat.replace("Development workspace", "27-project release")

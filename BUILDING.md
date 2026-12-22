@@ -43,11 +43,15 @@ On Linux x86-64 the toolchain runs natively and Docker is not needed.
 `JIELI_TOOLCHAIN` and `AC79_SDK` override the default locations
 (`~/.jieli/toolchain`, `~/fw-AC79_AIoT_SDK`).
 
-`./build.sh --release 1.0` makes a release build: the package identity becomes `FM-1_910`
-and the version string `v1.0`; the package is `build/felucca-1.0.fwsc`, and
-`build/release-1.0/` holds what a release ships: the package, the app
-(`felucca-1.0-app.bin`), `SHA256SUMS`, `LICENSE`, `LICENSING.md` and
-`LICENSES/` (the package contains Apache-2.0 SDK files, so the licence texts travel with it).
+The official **v1.1** 27-project package uses the explicit public flat-release
+gate on main: `MASHINA_FLAT_RELEASE=27-PROJECT-BACKUP-FIRST`,
+`python3 tools/build.py --release 1.1 --flat-release` in the official workflow.
+The package identity is `FM-1_924`, the display version is `v1.1`, and the
+package is `build/flat-package/felucca-1.1.fwsc`. The workflow checks flash
+headroom, the loader and the package hash before publishing the site and
+the GitHub Release. The separate legacy v1.0 comparison package retains
+`FM-1_917` and is never shipped as the current firmware. The release includes
+the matching web installer bundle, checksums and third-party license notices.
 
 Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `core.h` and `icons.c`):
 

@@ -1,6 +1,6 @@
 # MASHINA USB backup restoration
 
-Available in the current v1.0 27-project firmware and matching Web Library.
+Available in the current v1.1 27-project firmware and matching Web Library.
 Keep the normal complete JSON backup separately and use a powered OTG adapter. The USB port is either host or device at a
 given time; never connect a computer while the FM1 is in USB host mode.
 

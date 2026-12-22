@@ -153,7 +153,7 @@ WAVE/MIX mezclan osciladores; CUT/RES modelan el filtro; GRIND/METAL/CRUSH produ
 
 **Polifonía dinámica:** Todas las pistas comparten las voces disponibles. La cantidad depende de los sonidos, capas, efectos y tiempos de release. Incluso los presets de un mismo motor pueden tener distinta polifonía. POLY y UNISON también tienen límites de voces diferentes. Para capas densas usá la configuración de fábrica de dos núcleos a 320 MHz; reducí capas o release si se cortan notas.
 
-### Sonidos de fábrica en v1.0
+### Sonidos de fábrica en v1.1
 
 La biblioteca de fábrica contiene 96 sonidos de los diez motores melódicos. Muchos presets llevan nombres de filósofos y pensadores.
 
@@ -366,4 +366,4 @@ La primera instalación desde el sistema antiguo A–D u otro firmware borra los
 
 ---
 
-MASHINA v1.0 · M-VAVE FM1
+MASHINA v1.1 · M-VAVE FM1

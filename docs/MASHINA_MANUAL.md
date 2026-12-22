@@ -140,7 +140,7 @@ These engines are available alongside MASHINA's additions. Each has its own fact
 
 **Dynamic polyphony:** All tracks share the available voices. The number depends on sounds, layers, effects and releases. Even presets within the same engine can have different polyphony. POLY and UNISON also have different voice limits. Use the factory default of two cores at 320 MHz for dense layers; shorten releases or reduce layers if notes are cut off.
 
-### Factory sounds in v1.0
+### Factory sounds in v1.1
 
 The 96 factory LIBRARY sounds cover all ten melodic engines. Many presets are named after philosophers and thinkers.
 
@@ -321,4 +321,4 @@ First installation from old MASHINA (8 × A–D) or other firmware clears incomp
 
 ---
 
-MASHINA v1.0 · M-VAVE FM1 · Usage reference
+MASHINA v1.1 · M-VAVE FM1 · Usage reference

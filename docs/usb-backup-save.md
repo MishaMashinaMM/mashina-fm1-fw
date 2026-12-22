@@ -1,6 +1,6 @@
 # MASHINA USB backup save
 
-Available in MASHINA v1.0 (27-project firmware). Save a complete backup to a
+Available in MASHINA v1.1 (27-project firmware). Save a complete backup to a
 powered FAT32 USB stick without a computer. Keep a separate known-good backup
 on a computer or another storage device. Use the matching Web Library before
 flashing firmware.

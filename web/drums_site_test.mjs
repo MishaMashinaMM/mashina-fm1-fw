@@ -21,7 +21,7 @@ for (const href of ['emu/', 'webapp/installer/', 'webapp/editor/', 'web-library/
 assert.match(home, /<strong>MASHINA<\/strong><span>FM1 PERFORMANCE FW<\/span>/, 'homepage must have a two-line MASHINA wordmark');
 assert.match(home, /data-i18n="safety"/, 'homepage must retain firmware backup warning');
 assert.doesNotMatch(home, /not yet been verified on physical FM1 hardware|has not yet been verified on physical FM1 hardware/i, 'homepage must not claim current firmware is untested');
-assert.match(readme, /^# MASHINA .* v1\.0$/m, 'README must use the release-only title');
+assert.match(readme, /^# MASHINA .* v1\.1$/m, 'README must use the release-only title');
 assert.doesNotMatch(readme, /this visual discrepancy is \*\*not yet fixed\*\*/i, 'README must not list the corrected LIBRARY display as unresolved');
 assert.match(installer, /MASHINA v1\.0: six-track (?:external )?MIDI/, 'installer must identify the current MASHINA external MIDI performance features');
 assert.match(editor, /id="backup-export"/, 'editor must retain complete backup export');
@@ -30,7 +30,8 @@ assert.doesNotMatch(editor, /<button role="tab" data-tab="sequencer"/, 'MASHINA 
 assert.doesNotMatch(editor, /const TABS = \[[^\n]*"sequencer"/, 'disabled sequencer must not be navigable');
 assert.doesNotMatch(emulator, /id="sample-bank-controls"|id="sample-play"|id="sample-bank"/, 'MASHINA emulator must not offer sample kits');
 assert.doesNotMatch(emulator, /withSampleBank|encodeSampleBank|sampleKit:|factory-voices\.json/, 'MASHINA emulator must not load sample kits');
-assert.match(workflow, /python3 tools\/build\.py --release 1\.0/, 'site must package MASHINA v1.0 firmware');
+assert.match(workflow, /python3 tools\/build\.py --release 1\.1 --flat-release/, 'site must package MASHINA v1.1 flat firmware');
+assert.match(workflow, /gh release create v1\.1/, 'official v1.1 publication must create the GitHub release');
 assert.match(workflow,/MASHINA_EMU_REFS=1 MASHINA_EMU_LIB96=1/);
 assert.match(readme,/32 .*USER.*96 .*LIBRARY/);
 assert.match(readme,/27 independent projects/);

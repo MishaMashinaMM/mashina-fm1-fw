@@ -1,10 +1,10 @@
-# MASHINA — FM1 Performance Firmware v1.0
+# MASHINA — FM1 Performance Firmware v1.1
 
 **MASHINA** turns the **M-VAVE FM1** into a six-track synthesizer sound module for **external MIDI keyboards, pad controllers and live performance**. Layer sounds, split a keyboard into zones, shape sounds while performing and recall complete performance setups.
 
 Developed by **Misha Mashina**, based on [JIANT by Juan Ignacio Antonucci (Juan Jiant)](https://github.com/juanjiant-bit/JIANT) and [Felucca](https://github.com/hugelton/Felucca). Free software under **GPL-3.0-only**.
 
-![MASHINA v1.0 — sound engines, live controls and Web Library](docs/mashina-overview.svg?v=1.0-synth)
+![MASHINA v1.1 — sound engines, live controls and Web Library](docs/mashina-overview.svg?v=1.1-synth)
 
 ### MASHINA online
 
@@ -72,7 +72,7 @@ The stick needs contiguous free space for a complete new copy and a free directo
 
 Both methods cover all 27 projects, all 32 USER slots (including empty slots), global settings and the unsaved live performance. Factory sounds and Bluetooth pairings are not in the backup. Web Library can open .MFB files and save them as JSON. Keep a separate known-good backup; never interrupt a save or restore. [USB backup restore guide](docs/usb-backup-restore.md).
 
-### Latest v1.0 update
+### Latest v1.1 update
 
 Fixed reduced-rate FM6 noise and unexpected attenuation, BRASS resonator overflow, VOICE/WORDS formant interpolation and NOISE colour-filter overflow. All ten melodic engines are now tested across 89 factory sounds and all three rates in 1,068 automated audio cases. Physical testing confirmed 22K factory presets, stable 11K playback and USB restoration into clean project slots. The latest update adds direct USB backup saving, verified writes, the eight-character backup name editor and a responsive framed save/load interface. Save/load and the partial-redraw navigation were tested successfully on FM1.
 
@@ -82,7 +82,7 @@ Use the [FM1 web installer](https://mishamashinamm.github.io/mashina-fm1-fw/weba
 
 **Back up before updating.** First installation of the 27-project layout from the old A–D layout or another firmware clears incompatible USER presets, projects, settings, Bluetooth pairings and the unsaved session. Use the [legacy Web Library](https://mishamashinamm.github.io/mashina-fm1-fw/web-library/legacy-library.html) with the old firmware before flashing. Old full-device and project backups are not compatible; keep the old backup separately. Compatible flat-project updates retain data. Keep the FM1 powered until initialization finishes.
 
-**Current version:** v1.0.
+**Current version:** v1.1. [Release notes and downloadable firmware](https://github.com/MishaMashinaMM/mashina-fm1-fw/releases/tag/v1.1).
 
 ## Credits and licensing
 

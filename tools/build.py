@@ -450,13 +450,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--release", metavar="X.Y", help="release build: vX.Y, including v0.13 (FM-1_913)")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
-    ap.add_argument("--flat-check-only", action="store_true", help="compile/link flat v1.0 target, never package")
+    ap.add_argument("--flat-check-only", action="store_true", help="compile/link flat v1.x target, never package")
     ap.add_argument("--flat-preview", action="store_true", help="isolated branch-only one-device test package")
-    ap.add_argument("--flat-release", action="store_true", help="public 27-project v1.0 package from main")
+    ap.add_argument("--flat-release", action="store_true", help="public 27-project v1.x package from main")
     a = ap.parse_args()
     if a.flat_check_only or a.flat_preview or a.flat_release:
-        if a.release != "1.0" or sum((a.flat_check_only, a.flat_preview, a.flat_release)) != 1:
-            raise SystemExit("choose one flat build mode with --release 1.0")
+        if a.release not in ("1.0", "1.1") or sum((a.flat_check_only, a.flat_preview, a.flat_release)) != 1:
+            raise SystemExit("choose one flat build mode with --release 1.0 or 1.1")
+        if a.release == "1.1" and os.environ.get("MASHINA_CLEAN_PREVIEW", "0") != "0":
+            raise SystemExit("v1.1 must use the normal flat flash layout")
         if a.flat_preview and not (
             os.environ.get("GITHUB_REF") in ("refs/heads/flat-projects-cleanup", "refs/heads/usb-backup-restore", "refs/heads/usb-backup-save")
             and os.environ.get("GITHUB_EVENT_NAME") == "push"
@@ -472,7 +474,7 @@ def main():
         ):
             raise SystemExit("flat release requires main and explicit release authorization")
         os.environ["MASHINA_FLAT_PROJECTS"] = "1"
-    elif os.environ.get("MASHINA_FLAT_PROJECTS") == "1":
+    elif a.release == "1.1" or os.environ.get("MASHINA_FLAT_PROJECTS") == "1":
         raise SystemExit("flat hardware builds require explicit preview or compile-only mode")
     name = "felucca.fwsc"
     if a.release:
@@ -483,14 +485,15 @@ def main():
         m = re.fullmatch(r"(\d)\.(\d{1,2})(?:\.\d){0,2}(-[A-Za-z0-9]+)?", a.release)
         if not m or (len(m[2]) == 2 and m[1] != "0"):
             raise SystemExit(f"--release {a.release}: use X.Y, X.Y.Z, X.Y.Z.W or 0.YY (1–2 minor digits)")
-        PRODUCT = "FM-1_917" if a.release == "1.0" else "FM-1_9" + (m[2] if len(m[2]) == 2 else m[1] + m[2])  # v1.0 must not reuse v0.10 identity
+        # Explicit identifiers avoid collisions with older and sibling firmwares.
+        PRODUCT = {"1.0": "FM-1_917", "1.1": "FM-1_924"}.get(a.release, "FM-1_9" + (m[2] if len(m[2]) == 2 else m[1] + m[2]))
         VERSION = "v" + a.release.lower()      # e.g. v1.0, v1.1-rc1
         name = f"felucca-{a.release}.fwsc"
     # v0.14 is the first public reference-layout release. Explicitly
     # select the complete, mutually exclusive storage configuration here,
     # rather than silently distributing the old FUN storage build.
-    public96 = a.release in ("0.15", "0.16", "1.0")
-    if a.release in ("0.16", "1.0"):
+    public96 = a.release in ("0.15", "0.16", "1.0", "1.1")
+    if a.release in ("0.16", "1.0", "1.1"):
         if os.environ.get("MASHINA_BLE_EXPERIMENT", "1") != "1":
             raise SystemExit(f"v{a.release} requires Bluetooth MIDI")
         os.environ["MASHINA_BLE_EXPERIMENT"] = "1"
@@ -512,7 +515,7 @@ def main():
         and os.environ.get("MASHINA_LIB96_TRIAL") == "ONE-FM1-CLEAN-96"
     ):
         raise SystemExit("LIB96 test package requires explicit branch-only authorization")
-    public_authorized = a.release in ("0.14", "0.15", "0.16", "1.0")
+    public_authorized = a.release in ("0.14", "0.15", "0.16", "1.0", "1.1")
     if public_authorized or lib96_trial:
         release_flags = {
             "FELUCCA_LIB32": "1", "FELUCCA_LIB32_WRITE": "1",
@@ -527,7 +530,7 @@ def main():
                 raise SystemExit(f"{a.release} release requires {k}={v}")
             os.environ[k] = v
     elif os.environ.get("FELUCCA_PUBLIC_LAYOUT", "0") != "0":
-        raise SystemExit("Public layout is reserved for the v0.14/v0.15/v0.16/v1.0 release builds")
+        raise SystemExit("Public layout is reserved for the v0.14/v0.15/v0.16/v1.0/v1.1 release builds")
     if not a.release:
         # Unversioned engineering images must not impersonate the v0.14 public layout.
         PRODUCT = "FM-1_913"
